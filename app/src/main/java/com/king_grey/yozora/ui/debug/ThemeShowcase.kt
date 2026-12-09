@@ -87,7 +87,7 @@ fun ThemeShowcase(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             swatches.chunked(5).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for ((name, color) in row) {
+                    row.forEach { [name, color] ->
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Box(
                                 Modifier
