@@ -48,8 +48,8 @@ fun ThemeShowcase(
         modifier = modifier
             .fillMaxSize()
             .background(c.bg)
-            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
