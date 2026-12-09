@@ -24,6 +24,10 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
+        // Request 120Hz refresh rate for the app window
+        window.attributes = window.attributes.apply {
+            preferredRefreshRate = 120f
+        }
         setContent {
             var themeId by rememberSaveable { mutableStateOf(YozoraThemeId.Black) }
             YozoraTheme(themeId) {
