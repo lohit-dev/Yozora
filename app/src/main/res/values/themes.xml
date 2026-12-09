@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Yozora" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Dark only. Window background matches the page so nothing flashes white. -->
+    <style name="Theme.Yozora" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/yozora_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Launch theme: the animated 夜 on black, then hands over to Theme.Yozora. -->
+    <style name="Theme.Yozora.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/yozora_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_animated</item>
+        <item name="windowSplashScreenAnimationDuration">800</item>
+        <item name="postSplashScreenTheme">@style/Theme.Yozora</item>
+    </style>
 </resources>
