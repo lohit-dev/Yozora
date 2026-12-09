@@ -57,7 +57,7 @@ fun YozoraTheme(
     themeId: YozoraThemeId = YozoraThemeId.Black,
     content: @Composable () -> Unit,
 ) {
-    val colors = themeId.colors()
+    val colors = themeId.colors().animated()
     CompositionLocalProvider(LocalYozoraColors provides colors) {
         MaterialTheme(
             colorScheme = colors.toMaterial(),
