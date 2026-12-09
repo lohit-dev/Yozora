@@ -55,56 +55,93 @@ fun ThemeShowcase(
     ) {
         Column {
             Text("Yozora", style = type.headlineLarge, color = c.text)
-            Text("夜空 · theme check", style = type.bodyMedium, color = c.text2)
+            Text("夜空 · theme check & scroll test", style = type.bodyMedium, color = c.text2)
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            YozoraThemeId.entries.forEach { id ->
-                val selected = id == themeId
-                Box(
-                    modifier = Modifier
-                        .height(36.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (selected) c.btn else c.surface2)
-                        .clickable { onThemeChange(id) }
-                        .padding(horizontal = 15.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(id.label, style = type.labelMedium, color = if (selected) c.onBtn else c.text)
+        // Theme picker (horizontal scroll 1)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Select Theme", style = type.titleSmall, color = c.text2)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                YozoraThemeId.entries.forEach { id ->
+                    val selected = id == themeId
+                    Box(
+                        modifier = Modifier
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(if (selected) c.btn else c.surface2)
+                            .clickable { onThemeChange(id) }
+                            .padding(horizontal = 15.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(id.label, style = type.labelMedium, color = if (selected) c.onBtn else c.text)
+                    }
                 }
             }
         }
 
-        val swatches = listOf(
-            "bg" to c.bg, "surface" to c.surface, "surface2" to c.surface2, "line" to c.line,
-            "text" to c.text, "text2" to c.text2, "btn" to c.btn, "ok" to c.ok,
-            "warn" to c.warn, "err" to c.err,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            swatches.chunked(5).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { (name, color) ->
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(color)
-                                    .border(BorderStroke(1.dp, c.line), RoundedCornerShape(12.dp)),
-                            )
-                            Text(name, style = type.bodySmall, color = c.text2)
+        // Genre / Tag chips (horizontal scroll 2 - for extra horizontal scroll testing)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Genres (Horizontal Scroll)", style = type.titleSmall, color = c.text2)
+            val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Thriller")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                genres.forEachIndexed { index, genre ->
+                    val active = index == 0
+                    Box(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (active) c.surface2 else c.surface)
+                            .border(BorderStroke(1.dp, c.line), RoundedCornerShape(16.dp))
+                            .clickable { }
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(genre, style = type.bodySmall, color = if (active) c.text else c.text2)
+                    }
+                }
+            }
+        }
+
+        // Color swatches
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Color Tokens", style = type.titleSmall, color = c.text2)
+            val swatches = listOf(
+                "bg" to c.bg, "surface" to c.surface, "surface2" to c.surface2, "line" to c.line,
+                "text" to c.text, "text2" to c.text2, "btn" to c.btn, "ok" to c.ok,
+                "warn" to c.warn, "err" to c.err,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                swatches.chunked(5).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { (name, color) ->
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(color)
+                                        .border(BorderStroke(1.dp, c.line), RoundedCornerShape(12.dp)),
+                                )
+                                Text(name, style = type.bodySmall, color = c.text2)
+                            }
                         }
                     }
                 }
             }
         }
 
+        // Active media card
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -129,7 +166,9 @@ fun ThemeShowcase(
             }
         }
 
+        // Typography showcase
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Typography", style = type.titleSmall, color = c.text2)
             Text("Headline large 32", style = type.headlineLarge, color = c.text)
             Text("Headline medium 22", style = type.headlineMedium, color = c.text)
             Text("Title large 18", style = type.titleLarge, color = c.text)
@@ -138,11 +177,40 @@ fun ThemeShowcase(
             Text("You are all caught up", style = YozoraText.Serif, color = c.text)
             Text("1  2  3", style = YozoraText.Rank, color = c.text)
         }
+
+        // Long Vertical List (for testing vertical scroll)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Trending List (Vertical Scroll Test)", style = type.titleSmall, color = c.text2)
+            val mockShows = listOf(
+                "Jujutsu Kaisen", "Attack on Titan", "Demon Slayer", "Chainsaw Man",
+                "Vinland Saga", "Spy x Family", "Mob Psycho 100", "Steins;Gate",
+                "Fullmetal Alchemist", "Hunter x Hunter", "Death Note", "Cowboy Bebop"
+            )
+            mockShows.forEachIndexed { index, show ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(c.surface)
+                        .border(BorderStroke(1.dp, c.line), RoundedCornerShape(14.dp))
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("#${index + 1} · $show", style = type.titleMedium, color = c.text)
+                        Text("Sub · Dub · 24m", style = type.bodySmall, color = c.text2)
+                    }
+                    Text("9$index%", style = YozoraText.Mono, color = c.ok)
+                }
+            }
+        }
+
         Box(Modifier.size(40.dp))
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF0B0B0A, heightDp = 1100)
+@Preview(showBackground = true, backgroundColor = 0xFF0B0B0A, heightDp = 1500)
 @Composable
 private fun ThemeShowcasePreview() {
     YozoraTheme(YozoraThemeId.Dusk) {
