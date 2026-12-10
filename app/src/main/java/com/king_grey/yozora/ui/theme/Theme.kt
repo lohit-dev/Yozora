@@ -5,10 +5,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-val LocalYozoraColors = staticCompositionLocalOf { YozoraPalettes.Black }
+// Not static: the colours animate on a theme change, and a static local would recompose the whole tree every frame.
+val LocalYozoraColors = compositionLocalOf { AppTheme.Black.colors }
 
 /** Short accessor for screens: Yozora.colors.text */
 object Yozora {
@@ -54,14 +55,14 @@ private fun YozoraColors.toMaterial() = darkColorScheme(
 /** Yozora is dark only: no light scheme and no dynamic colour. */
 @Composable
 fun YozoraTheme(
-    themeId: YozoraThemeId = YozoraThemeId.Black,
+    theme: AppTheme = AppTheme.Black,
     content: @Composable () -> Unit,
 ) {
-    val colors = themeId.colors().animated()
+    val colors = theme.colors.animated()
     CompositionLocalProvider(LocalYozoraColors provides colors) {
         MaterialTheme(
             colorScheme = colors.toMaterial(),
-            typography = Typography,
+            typography = YozoraTypography,
             content = content,
         )
     }

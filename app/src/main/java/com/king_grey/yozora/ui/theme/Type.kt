@@ -13,7 +13,7 @@ private val Geist = YozoraFonts.Geist
  *   h1 32, h2 22, section 18, h3 17, button 15, card title 14, body 13, caption 12
  * Letter spacing is in em, like the CSS.
  */
-val Typography = Typography(
+val YozoraTypography = Typography(
     headlineLarge = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-0.035).em),
     headlineMedium = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.025).em),
     titleLarge = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 22.sp, letterSpacing = (-0.02).em),

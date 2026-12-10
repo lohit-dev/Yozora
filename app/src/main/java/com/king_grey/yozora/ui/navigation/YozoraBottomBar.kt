@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -84,7 +85,7 @@ private fun BarItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+        Icon(painterResource(tab.icon), contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
         Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, color = tint)
     }
 }

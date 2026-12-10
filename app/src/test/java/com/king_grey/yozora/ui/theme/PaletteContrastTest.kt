@@ -9,8 +9,8 @@ class PaletteContrastTest {
 
     @Test
     fun textRolesAreReadableOnEveryTheme() {
-        YozoraThemeId.entries.forEach { id ->
-            val c = id.colors()
+        AppTheme.entries.forEach { id ->
+            val c = id.colors
             assertReadable(id, "text on bg", c.text, c.bg)
             assertReadable(id, "text2 on bg", c.text2, c.bg)
             assertReadable(id, "text2 on surface", c.text2, c.surface)
@@ -18,7 +18,7 @@ class PaletteContrastTest {
         }
     }
 
-    private fun assertReadable(id: YozoraThemeId, pair: String, foreground: Color, background: Color) {
+    private fun assertReadable(id: AppTheme, pair: String, foreground: Color, background: Color) {
         val ratio = contrast(foreground, background)
         assertTrue("$id $pair has contrast $ratio, needs 4.5", ratio >= 4.5f)
     }

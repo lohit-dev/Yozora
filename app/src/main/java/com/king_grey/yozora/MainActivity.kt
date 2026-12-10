@@ -12,8 +12,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.king_grey.yozora.ui.navigation.YozoraApp
+import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.ui.theme.YozoraTheme
-import com.king_grey.yozora.ui.theme.YozoraThemeId
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,9 +29,9 @@ class MainActivity : ComponentActivity() {
             preferredRefreshRate = 120f
         }
         setContent {
-            var themeId by rememberSaveable { mutableStateOf(YozoraThemeId.Black) }
-            YozoraTheme(themeId) {
-                YozoraApp(themeId = themeId, onThemeChange = { themeId = it })
+            var theme by rememberSaveable { mutableStateOf(AppTheme.Black) }
+            YozoraTheme(theme) {
+                YozoraApp(theme = theme, onThemeChange = { theme = it })
             }
         }
     }

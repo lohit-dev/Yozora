@@ -14,8 +14,7 @@ A calm, dark-first anime streaming app for Android, built with Jetpack Compose.
 app/src/main/java/com/king_grey/yozora/
 ├── MainActivity.kt          Edge-to-edge, splash, theme state
 └── ui/
-    ├── theme/               Colour roles and palettes, theme ids, fonts, type scale, motion
-    ├── icons/               The hand-drawn icon set as ImageVectors
+    ├── theme/               Colour roles, the AppTheme options, fonts, type scale, motion
     ├── components/          Shared pieces (PillButton, fadeBottom)
     ├── navigation/          Routes, tabs, NavHost and the bottom bar
     ├── onboarding/          First screen and its poster wall
@@ -28,8 +27,10 @@ or `YozoraText`. They never use raw hex values.
 
 ## Themes
 
-Black (default), Midnight, Dusk, Forest and Ember. Switching fades every colour role.
+`AppTheme`: Black (default), Midnight, Dusk, Forest and Ember. Switching fades every colour role.
 All five palettes are checked for WCAG AA text contrast in `PaletteContrastTest`.
+
+Icons are vector drawables in `res/drawable` (`ic_*.xml`), tinted at the call site.
 
 ## Fonts
 

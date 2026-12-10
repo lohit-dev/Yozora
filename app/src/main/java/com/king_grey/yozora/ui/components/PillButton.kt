@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -24,7 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.ui.theme.Motion
@@ -40,7 +41,7 @@ fun PillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     filled: Boolean = false,
-    leadingIcon: ImageVector? = null,
+    @DrawableRes leadingIcon: Int? = null,
 ) {
     val c = Yozora.colors
     val container = if (filled) c.btn else c.surface2
@@ -70,7 +71,7 @@ fun PillButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {
-            Icon(leadingIcon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+            Icon(painterResource(leadingIcon), contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
         Text(label, style = MaterialTheme.typography.labelLarge, color = content)

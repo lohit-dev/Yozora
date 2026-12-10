@@ -14,8 +14,8 @@ import androidx.navigation.compose.rememberNavController
 import com.king_grey.yozora.ui.debug.ThemeShowcase
 import com.king_grey.yozora.ui.onboarding.OnboardingScreen
 import com.king_grey.yozora.ui.screens.PlaceholderScreen
+import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.ui.theme.Yozora
-import com.king_grey.yozora.ui.theme.YozoraThemeId
 
 /**
  * Root of the app: Onboarding, then the four tabs with the bottom bar.
@@ -23,8 +23,8 @@ import com.king_grey.yozora.ui.theme.YozoraThemeId
  */
 @Composable
 fun YozoraApp(
-    themeId: YozoraThemeId,
-    onThemeChange: (YozoraThemeId) -> Unit,
+    theme: AppTheme,
+    onThemeChange: (AppTheme) -> Unit,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -69,7 +69,7 @@ fun YozoraApp(
                 )
             }
             // Home is the theme showcase for now so themes stay switchable.
-            composable(Tab.Home.route) { ThemeShowcase(themeId = themeId, onThemeChange = onThemeChange) }
+            composable(Tab.Home.route) { ThemeShowcase(theme = theme, onThemeChange = onThemeChange) }
             composable(Tab.Search.route) { PlaceholderScreen(stringResource(Tab.Search.label)) }
             composable(Tab.Library.route) { PlaceholderScreen(stringResource(Tab.Library.label)) }
             composable(Tab.Airing.route) { PlaceholderScreen(stringResource(Tab.Airing.label)) }

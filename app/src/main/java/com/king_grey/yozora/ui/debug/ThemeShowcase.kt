@@ -26,10 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import com.king_grey.yozora.ui.theme.YozoraTheme
-import com.king_grey.yozora.ui.theme.YozoraThemeId
 
 /**
  * Temporary screen to check colours, themes and fonts on a device.
@@ -37,8 +37,8 @@ import com.king_grey.yozora.ui.theme.YozoraThemeId
  */
 @Composable
 fun ThemeShowcase(
-    themeId: YozoraThemeId,
-    onThemeChange: (YozoraThemeId) -> Unit,
+    theme: AppTheme,
+    onThemeChange: (AppTheme) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
@@ -63,18 +63,18 @@ fun ThemeShowcase(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            YozoraThemeId.entries.forEach { id ->
-                val selected = id == themeId
+            AppTheme.entries.forEach { option ->
+                val selected = option == theme
                 Box(
                     modifier = Modifier
                         .height(36.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(if (selected) c.btn else c.surface2)
-                        .clickable { onThemeChange(id) }
+                        .clickable { onThemeChange(option) }
                         .padding(horizontal = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(id.label, style = type.labelMedium, color = if (selected) c.onBtn else c.text)
+                    Text(option.label, style = type.labelMedium, color = if (selected) c.onBtn else c.text)
                 }
             }
         }
@@ -144,7 +144,7 @@ fun ThemeShowcase(
 @Preview(showBackground = true, backgroundColor = 0xFF0B0B0A, heightDp = 1100)
 @Composable
 private fun ThemeShowcasePreview() {
-    YozoraTheme(YozoraThemeId.Dusk) {
-        ThemeShowcase(themeId = YozoraThemeId.Dusk, onThemeChange = {})
+    YozoraTheme(AppTheme.Dusk) {
+        ThemeShowcase(theme = AppTheme.Dusk, onThemeChange = {})
     }
 }
