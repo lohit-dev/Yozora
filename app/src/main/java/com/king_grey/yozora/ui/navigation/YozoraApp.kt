@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -43,7 +44,11 @@ fun YozoraApp(
         // Every screen handles its own system bar insets, so the scaffold adds none.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (showBar) {
+            AnimatedVisibility(
+                visible = showBar,
+                enter = NavTransitions.BarEnter,
+                exit = NavTransitions.BarExit,
+            ) {
                 YozoraBottomBar(
                     currentRoute = route,
                     onSelect = { tab ->
@@ -57,22 +62,39 @@ fun YozoraApp(
             }
         },
     ) { inner ->
+        // Only the tabs sit above the bar. Onboarding is full screen, so the bar appearing
+        // must not resize it, or its content jumps up as you leave.
+        val tabModifier = Modifier.padding(inner)
+
         NavHost(
             navController = navController,
             startDestination = Routes.Onboarding,
-            modifier = Modifier.padding(inner),
+            enterTransition = { NavTransitions.TabEnter },
+            exitTransition = { NavTransitions.TabExit },
+            popEnterTransition = { NavTransitions.TabEnter },
+            popExitTransition = { NavTransitions.TabExit },
         ) {
-            composable(Routes.Onboarding) {
+            composable(
+                route = Routes.Onboarding,
+                exitTransition = { NavTransitions.IntroExit },
+            ) {
                 OnboardingScreen(
                     onContinueWithAniList = ::enterApp,
                     onSkip = ::enterApp,
                 )
             }
             // Home is the theme showcase for now so themes stay switchable.
-            composable(Tab.Home.route) { ThemeShowcase(theme = theme, onThemeChange = onThemeChange) }
-            composable(Tab.Search.route) { PlaceholderScreen(stringResource(Tab.Search.label)) }
-            composable(Tab.Library.route) { PlaceholderScreen(stringResource(Tab.Library.label)) }
-            composable(Tab.Airing.route) { PlaceholderScreen(stringResource(Tab.Airing.label)) }
+            composable(
+                route = Tab.Home.route,
+                enterTransition = {
+                    if (initialState.destination.route == Routes.Onboarding) NavTransitions.IntroEnter else NavTransitions.TabEnter
+                },
+            ) {
+                ThemeShowcase(theme = theme, onThemeChange = onThemeChange, modifier = tabModifier)
+            }
+            composable(Tab.Search.route) { PlaceholderScreen(stringResource(Tab.Search.label), tabModifier) }
+            composable(Tab.Library.route) { PlaceholderScreen(stringResource(Tab.Library.label), tabModifier) }
+            composable(Tab.Airing.route) { PlaceholderScreen(stringResource(Tab.Airing.label), tabModifier) }
         }
     }
 }
