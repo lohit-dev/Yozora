@@ -27,8 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,6 +51,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.king_grey.yozora.R
+import com.king_grey.yozora.ui.components.fadeBottom
+import com.king_grey.yozora.ui.icons.YozoraIcons
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraTheme
@@ -180,7 +180,7 @@ private fun OnboardingButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (filled) {
-            Icon(Icons.Outlined.Person, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+            Icon(YozoraIcons.Profile, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
         Text(label, style = MaterialTheme.typography.labelLarge, color = content)
@@ -254,15 +254,21 @@ private fun PosterColumn(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(count = Int.MAX_VALUE) { index ->
-            Image(
-                bitmap = posters[Math.floorMod(index + shift, posters.size)],
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
+            // Rounded tile on the surface colour; the image fades into it toward the bottom, like the design.
+            Box(
+                Modifier
                     .fillMaxWidth()
                     .aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(12.dp)),
-            )
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Yozora.colors.surface2),
+            ) {
+                Image(
+                    bitmap = posters[Math.floorMod(index + shift, posters.size)],
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().fadeBottom(),
+                )
+            }
         }
     }
 }
