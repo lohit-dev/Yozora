@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- AniList, Kitsu and the stream sources are all online. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To tell "offline" from "slow" and show the offline state. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
