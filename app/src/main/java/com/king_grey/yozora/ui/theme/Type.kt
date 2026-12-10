@@ -29,8 +29,8 @@ val Typography = Typography(
 
 /** Extra styles Material has no slot for. */
 object YozoraText {
-    /** Episode numbers, timers, counts. Tabular digits so they do not jitter. */
-    val Mono = TextStyle(fontFamily = YozoraFonts.GeistMono, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum")
+    /** Episode numbers, timers, counts. Monospaced, so digits do not jitter. */
+    val Mono = TextStyle(fontFamily = YozoraFonts.GeistMono, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp)
 
     /** Serif title for the end-of-Home card and empty states. */
     val Serif = TextStyle(fontFamily = YozoraFonts.ShipporiMincho, fontWeight = FontWeight.Medium, fontSize = 19.sp, lineHeight = 22.sp)

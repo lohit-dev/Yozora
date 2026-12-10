@@ -8,7 +8,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.king_grey.yozora.R
 
 /**
- * The font files live in res/font (run scripts/fetch-fonts.sh once to download them).
+ * The font files live in res/font (scripts/fetch-fonts.sh regenerates them).
  * Geist and Geist Mono are variable fonts, so one file covers every weight.
  */
 @OptIn(ExperimentalTextApi::class)
@@ -32,7 +32,10 @@ object YozoraFonts {
         variable(R.font.geist_mono, FontWeight.Medium),
     )
 
-    /** Quiet, literary moments: the end-of-Home card, empty states. */
+    /**
+     * Quiet, literary moments: the end-of-Home card, empty states.
+     * Subset to Latin, kana and 夜空 to keep the APK small; other kanji fall back to the system font.
+     */
     val ShipporiMincho = FontFamily(
         Font(R.font.shippori_mincho_medium, FontWeight.Medium),
         Font(R.font.shippori_mincho_bold, FontWeight.Bold),

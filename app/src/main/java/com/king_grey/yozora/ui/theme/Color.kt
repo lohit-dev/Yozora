@@ -23,14 +23,6 @@ data class YozoraColors(
     val err: Color,
 )
 
-enum class YozoraThemeId(val label: String, val note: String) {
-    Black("Neutral black", "Pure black, the default"),
-    Midnight("Midnight", "Deep blue-black"),
-    Dusk("Dusk", "Warm plum-black"),
-    Forest("Forest", "Green-black, easy on the eyes"),
-    Ember("Ember", "Warm brown-black"),
-}
-
 object YozoraPalettes {
     val Black = YozoraColors(
         bg = Color(0xFF0B0B0A), surface = Color(0xFF161615), surface2 = Color(0xFF222220),
@@ -62,12 +54,4 @@ object YozoraPalettes {
         btn = Color(0xFFF6EFE8), onBtn = Color(0xFF100C09),
         ok = Color(0xFF7AD3A2), warn = Color(0xFFE6B65A), err = Color(0xFFFF9A92),
     )
-}
-
-fun YozoraThemeId.colors(): YozoraColors = when (this) {
-    YozoraThemeId.Black -> YozoraPalettes.Black
-    YozoraThemeId.Midnight -> YozoraPalettes.Midnight
-    YozoraThemeId.Dusk -> YozoraPalettes.Dusk
-    YozoraThemeId.Forest -> YozoraPalettes.Forest
-    YozoraThemeId.Ember -> YozoraPalettes.Ember
 }

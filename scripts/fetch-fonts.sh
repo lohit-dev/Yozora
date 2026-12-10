@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Downloads the Yozora fonts (all SIL OFL) from the google/fonts repo into res/font.
-# Run once from the repo root:  ./scripts/fetch-fonts.sh   then commit the files.
+# Run from the repo root:  ./scripts/fetch-fonts.sh   then commit the files.
+# Needs fonttools for the Shippori Mincho subset:  pip install fonttools
 set -euo pipefail
 
 DEST="app/src/main/res/font"
@@ -27,5 +28,13 @@ fetch "$BASE/geistmono/GeistMono%5Bwght%5D.ttf"             geist_mono.ttf
 fetch "$BASE/shipporimincho/ShipporiMincho-Medium.ttf"      shippori_mincho_medium.ttf
 fetch "$BASE/shipporimincho/ShipporiMincho-Bold.ttf"        shippori_mincho_bold.ttf
 fetch "$BASE/anton/Anton-Regular.ttf"                       anton.ttf
+
+# Shippori Mincho ships ~8.5 MB per weight with the full CJK set. Keep Latin, kana and 夜空 only.
+SHIPPORI_GLYPHS="U+0020-007E,U+00A0-00FF,U+2010-2027,U+3000-303F,U+3040-309F,U+30A0-30FF,U+591C,U+7A7A"
+for weight in medium bold; do
+  file="$DEST/shippori_mincho_$weight.ttf"
+  pyftsubset "$file" --unicodes="$SHIPPORI_GLYPHS" --layout-features='*' --output-file="$file.tmp"
+  mv "$file.tmp" "$file"
+done
 
 echo "done: $(ls "$DEST" | wc -l) fonts in $DEST"

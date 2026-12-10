@@ -6,6 +6,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -69,9 +70,9 @@ fun YozoraApp(
             }
             // Home is the theme showcase for now so themes stay switchable.
             composable(Tab.Home.route) { ThemeShowcase(themeId = themeId, onThemeChange = onThemeChange) }
-            composable(Tab.Search.route) { PlaceholderScreen("Search") }
-            composable(Tab.Library.route) { PlaceholderScreen("Library") }
-            composable(Tab.Airing.route) { PlaceholderScreen("Airing") }
+            composable(Tab.Search.route) { PlaceholderScreen(stringResource(Tab.Search.label)) }
+            composable(Tab.Library.route) { PlaceholderScreen(stringResource(Tab.Library.label)) }
+            composable(Tab.Airing.route) { PlaceholderScreen(stringResource(Tab.Airing.label)) }
         }
     }
 }
