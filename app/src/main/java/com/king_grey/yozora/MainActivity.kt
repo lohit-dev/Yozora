@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.king_grey.yozora.ui.debug.ThemeShowcase
+import com.king_grey.yozora.ui.onboarding.OnboardingScreen
 import com.king_grey.yozora.ui.theme.YozoraTheme
 import com.king_grey.yozora.ui.theme.YozoraThemeId
 
@@ -30,8 +31,17 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             var themeId by rememberSaveable { mutableStateOf(YozoraThemeId.Black) }
+            // Temporary: no navigation yet, so a flag decides Onboarding or the showcase (stands in for Home).
+            var onboarded by rememberSaveable { mutableStateOf(false) }
             YozoraTheme(themeId) {
-                ThemeShowcase(themeId = themeId, onThemeChange = { themeId = it })
+                if (onboarded) {
+                    ThemeShowcase(themeId = themeId, onThemeChange = { themeId = it })
+                } else {
+                    OnboardingScreen(
+                        onContinueWithAniList = { onboarded = true },
+                        onSkip = { onboarded = true },
+                    )
+                }
             }
         }
     }
