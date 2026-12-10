@@ -8,7 +8,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.king_grey.yozora.R
 
 /**
- * The font files live in res/font (scripts/fetch-fonts.sh regenerates them).
+ * The font files live in res/font (scripts/prepare-fonts.sh regenerates them).
  * Geist and Geist Mono are variable fonts, so one file covers every weight.
  */
 @OptIn(ExperimentalTextApi::class)

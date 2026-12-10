@@ -52,7 +52,8 @@ Icons are vector drawables in `res/drawable` (`ic_*.xml`), tinted at the call si
 | Anton | Outlined rank numerals | `anton.ttf` |
 
 Shippori Mincho is subset to Latin, kana and 夜空. Any other kanji falls back to the system font.
-`scripts/fetch-fonts.sh` re-downloads and re-subsets everything (needs `pip install fonttools`).
+`scripts/prepare-fonts.sh <folder>` rebuilds `res/font` from a Google Fonts download of the four families
+(needs `pip install fonttools`). The SIL OFL licences are kept in `licenses/fonts/`.
 
 ## Build and test
 
