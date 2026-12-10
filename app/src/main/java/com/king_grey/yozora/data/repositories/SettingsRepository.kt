@@ -11,6 +11,9 @@ import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.utils.toEnumOr
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -19,7 +22,10 @@ import java.io.IOException
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 /** Reads and writes [UserSettings]. Enums are stored by name, so a removed option falls back to its default. */
-class SettingsRepository(context: Context) {
+@Singleton
+class SettingsRepository @Inject constructor(
+    @ApplicationContext context: Context,
+) {
     private val store = context.applicationContext.settingsStore
 
     val settings: Flow<UserSettings> = store.data

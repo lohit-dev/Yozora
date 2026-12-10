@@ -14,9 +14,11 @@ import com.king_grey.yozora.navigation.AppNavigation
 import com.king_grey.yozora.ui.settings.SettingsViewModel
 import com.king_grey.yozora.ui.theme.YozoraTheme
 import com.king_grey.yozora.utils.requestHighestRefreshRate
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    private val settingsViewModel: SettingsViewModel by viewModels { SettingsViewModel.Factory }
+    private val settingsViewModel: SettingsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Keep the splash up until the saved theme and navigation style are loaded.

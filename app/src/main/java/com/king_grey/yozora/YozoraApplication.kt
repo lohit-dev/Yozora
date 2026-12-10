@@ -1,8 +1,7 @@
 package com.king_grey.yozora
 
 import android.app.Application
-import com.king_grey.yozora.di.AppContainer
+import dagger.hilt.android.HiltAndroidApp
 
-class YozoraApplication : Application() {
-    val container: AppContainer by lazy { AppContainer(this) }
-}
+@HiltAndroidApp
+class YozoraApplication : Application()
