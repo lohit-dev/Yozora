@@ -9,7 +9,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 
 /**
- * Fades an image out toward the bottom, like the design's .im mask:
+ * Fades an image out toward the bottom, like the design's `.hero .im` mask (big title and home
+ * heroes only; posters in grids and the onboarding wall are not faded):
  * solid until 38%, 60% at 66%, transparent at the bottom edge.
  * Put it on the Image and give the parent a surface colour so the fade lands on something.
  */

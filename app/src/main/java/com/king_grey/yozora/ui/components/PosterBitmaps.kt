@@ -1,0 +1,43 @@
+package com.king_grey.yozora.ui.components
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Decodes the bundled stand-in posters off the main thread and keeps them in memory, so scrolling
+ * a grid never decodes on the UI thread. This goes away when covers come from AniList (an image
+ * loader will do the same job).
+ */
+object PosterBitmaps {
+    private const val CacheBytes = 24 * 1024 * 1024
+
+    private val cache = object : LruCache<Int, ImageBitmap>(CacheBytes) {
+        override fun sizeOf(key: Int, value: ImageBitmap) = value.width * value.height * 4
+    }
+
+    fun peek(@DrawableRes id: Int): ImageBitmap? = cache[id]
+
+    suspend fun load(context: Context, @DrawableRes id: Int): ImageBitmap =
+        cache[id] ?: withContext(Dispatchers.Default) {
+            BitmapFactory.decodeResource(context.resources, id).asImageBitmap().also { cache.put(id, it) }
+        }
+}
+
+/** The poster for [id], or null while it decodes. A cache hit is returned on the first frame. */
+@Composable
+fun rememberPosterBitmap(@DrawableRes id: Int): State<ImageBitmap?> {
+    val context = LocalContext.current.applicationContext
+    return produceState(initialValue = PosterBitmaps.peek(id), key1 = id) {
+        value = PosterBitmaps.load(context, id)
+    }
+}

@@ -2,10 +2,12 @@ package com.king_grey.yozora.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,6 +22,7 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.components.Enter
+import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.settings.components.AppearanceHeader
 import com.king_grey.yozora.ui.settings.components.NavPreview
 import com.king_grey.yozora.ui.settings.components.OptionCard
@@ -45,51 +48,58 @@ fun AppearanceScreen(
             .background(c.bg)
             .statusBarsPadding(),
     ) {
-        AppearanceHeader(onBack)
+        Box(Modifier.contentWidth()) { AppearanceHeader(onBack) }
+        // The scroll area is full width so swiping works anywhere; the content inside is capped and centred.
         Column(
             modifier = Modifier
                 .weight(1f)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
+                .navigationBarsPadding(),
         ) {
-            Enter(delayMs = 0) {
-                SettingsSection(stringResource(R.string.appearance_theme)) {
-                    AppTheme.entries.chunked(2).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            pair.forEach { theme ->
-                                OptionCard(
-                                    title = theme.label,
-                                    note = theme.note,
-                                    selected = theme == settings.theme,
-                                    onClick = { onThemeChange(theme) },
-                                    modifier = Modifier.weight(1f),
-                                ) { ThemePreview(theme.colors) }
+            Column(
+                modifier = Modifier
+                    .contentWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                Enter(delayMs = 0) {
+                    SettingsSection(stringResource(R.string.appearance_theme)) {
+                        AppTheme.entries.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                pair.forEach { theme ->
+                                    OptionCard(
+                                        title = theme.label,
+                                        note = theme.note,
+                                        selected = theme == settings.theme,
+                                        onClick = { onThemeChange(theme) },
+                                        modifier = Modifier.weight(1f),
+                                    ) { ThemePreview(theme.colors) }
+                                }
+                                // Keep a lone last card the same width as the others.
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
-                            // Keep a lone last card the same width as the others.
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
-            }
-            Enter(delayMs = 100) {
-                SettingsSection(stringResource(R.string.appearance_navigation)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OptionCard(
-                            title = stringResource(R.string.nav_flat),
-                            note = stringResource(R.string.nav_flat_note),
-                            selected = settings.navStyle == NavStyle.Flat,
-                            onClick = { onNavStyleChange(NavStyle.Flat) },
-                            modifier = Modifier.weight(1f),
-                        ) { NavPreview(NavStyle.Flat) }
-                        OptionCard(
-                            title = stringResource(R.string.nav_material3),
-                            note = stringResource(R.string.nav_material3_note),
-                            selected = settings.navStyle == NavStyle.Material3,
-                            onClick = { onNavStyleChange(NavStyle.Material3) },
-                            modifier = Modifier.weight(1f),
-                        ) { NavPreview(NavStyle.Material3) }
+                Enter(delayMs = 100) {
+                    SettingsSection(stringResource(R.string.appearance_navigation)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OptionCard(
+                                title = stringResource(R.string.nav_flat),
+                                note = stringResource(R.string.nav_flat_note),
+                                selected = settings.navStyle == NavStyle.Flat,
+                                onClick = { onNavStyleChange(NavStyle.Flat) },
+                                modifier = Modifier.weight(1f),
+                            ) { NavPreview(NavStyle.Flat) }
+                            OptionCard(
+                                title = stringResource(R.string.nav_material3),
+                                note = stringResource(R.string.nav_material3_note),
+                                selected = settings.navStyle == NavStyle.Material3,
+                                onClick = { onNavStyleChange(NavStyle.Material3) },
+                                modifier = Modifier.weight(1f),
+                            ) { NavPreview(NavStyle.Material3) }
+                        }
                     }
                 }
             }
