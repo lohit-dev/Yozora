@@ -1,4 +1,4 @@
-package com.king_grey.yozora.ui.navigation
+package com.king_grey.yozora.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -25,7 +25,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.king_grey.yozora.data.NavStyle
+import com.king_grey.yozora.data.models.NavStyle
+import com.king_grey.yozora.navigation.Tab
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
 

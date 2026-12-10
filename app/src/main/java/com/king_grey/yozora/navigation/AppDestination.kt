@@ -1,4 +1,4 @@
-package com.king_grey.yozora.ui.navigation
+package com.king_grey.yozora.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes

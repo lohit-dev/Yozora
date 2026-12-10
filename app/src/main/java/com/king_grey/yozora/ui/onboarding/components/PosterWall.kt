@@ -1,4 +1,4 @@
-package com.king_grey.yozora.ui.onboarding
+package com.king_grey.yozora.ui.onboarding.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -29,22 +29,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.dp
-import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.fadeBottom
+import com.king_grey.yozora.ui.onboarding.OnboardingPosters
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
-
-private val PosterRes = listOf(
-    R.drawable.onboarding_poster_1,
-    R.drawable.onboarding_poster_2,
-    R.drawable.onboarding_poster_3,
-    R.drawable.onboarding_poster_4,
-    R.drawable.onboarding_poster_5,
-    R.drawable.onboarding_poster_6,
-    R.drawable.onboarding_poster_7,
-    R.drawable.onboarding_poster_8,
-    R.drawable.onboarding_poster_9,
-)
 
 /**
  * Three columns that drift forever, the middle one the other way.
@@ -52,7 +40,7 @@ private val PosterRes = listOf(
  */
 @Composable
 fun PosterWall(modifier: Modifier = Modifier) {
-    val posters = PosterRes.map { ImageBitmap.imageResource(it) }
+    val posters = OnboardingPosters.map { ImageBitmap.imageResource(it) }
 
     // Whole wall fades in once, then keeps moving.
     val fade = remember { Animatable(0f) }

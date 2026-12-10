@@ -1,4 +1,4 @@
-package com.king_grey.yozora.ui.navigation
+package com.king_grey.yozora.navigation
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,11 +12,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.king_grey.yozora.data.NavStyle
-import com.king_grey.yozora.data.UserSettings
+import com.king_grey.yozora.data.models.NavStyle
+import com.king_grey.yozora.data.models.UserSettings
+import com.king_grey.yozora.ui.components.YozoraBottomBar
 import com.king_grey.yozora.ui.debug.ThemeShowcase
 import com.king_grey.yozora.ui.onboarding.OnboardingScreen
-import com.king_grey.yozora.ui.screens.PlaceholderScreen
+import com.king_grey.yozora.ui.placeholder.PlaceholderScreen
 import com.king_grey.yozora.ui.settings.AppearanceScreen
 import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.ui.theme.Yozora
@@ -26,7 +27,7 @@ import com.king_grey.yozora.ui.theme.Yozora
  * Add detail screens (title, player) as more composable() routes; they will not show the bar.
  */
 @Composable
-fun YozoraApp(
+fun AppNavigation(
     settings: UserSettings,
     onThemeChange: (AppTheme) -> Unit,
     onNavStyleChange: (NavStyle) -> Unit,

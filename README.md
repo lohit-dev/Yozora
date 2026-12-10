@@ -12,18 +12,25 @@ A calm, dark-first anime streaming app for Android, built with Jetpack Compose.
 
 ```
 app/src/main/java/com/king_grey/yozora/
-├── MainActivity.kt          Edge-to-edge, splash (held until settings load), refresh rate
-├── core/                    Small platform helpers (refresh rate)
-├── data/                    UserSettings, NavStyle, SettingsRepository (DataStore)
-└── ui/
-    ├── theme/               Colour roles, the AppTheme options, fonts, type scale, motion
-    ├── components/          Shared pieces (PillButton, Enter, fadeBottom)
-    ├── navigation/          Routes, tabs, NavHost and the bottom bar
-    ├── onboarding/          First screen and its poster wall
-    ├── settings/            Appearance: theme and navigation style
-    ├── screens/             Placeholders for tabs that are not built yet
-    └── debug/               ThemeShowcase, a temporary screen for checking themes and fonts
+├── MainActivity.kt          Edge-to-edge, splash (held until settings load), theme host
+├── YozoraApplication.kt     Creates the AppContainer
+├── data/
+│   ├── models/              UserSettings, NavStyle
+│   └── repositories/        SettingsRepository (DataStore)
+├── di/                      AppContainer: app-wide objects handed to ViewModel factories
+├── navigation/              AppDestination (routes, tabs), AppNavigation (NavHost), NavTransitions
+├── ui/
+│   ├── components/          Shared pieces: PillButton, Enter, fadeBottom, the two bottom bars
+│   ├── debug/               ThemeShowcase, a temporary screen for checking themes and fonts
+│   ├── onboarding/          OnboardingScreen, OnboardingSampleData, components/ (PosterWall)
+│   ├── placeholder/         Stand-in screen for tabs that are not built yet
+│   ├── settings/            AppearanceScreen, SettingsViewModel, components/ (cards, previews)
+│   └── theme/               Colour roles, the AppTheme options, fonts, type scale, motion
+└── utils/                   Refresh rate request, enum parsing
 ```
+
+Each feature folder under `ui/` holds its screen, its ViewModel and sample data, and a `components/`
+folder for the pieces that have their own file and preview.
 
 Screens read colours through `Yozora.colors` and text through `MaterialTheme.typography`
 or `YozoraText`. They never use raw hex values.

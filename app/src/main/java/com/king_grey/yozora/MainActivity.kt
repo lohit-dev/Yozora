@@ -6,26 +6,21 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import com.king_grey.yozora.core.requestHighestRefreshRate
-import com.king_grey.yozora.data.SettingsRepository
-import com.king_grey.yozora.data.UserSettings
-import com.king_grey.yozora.ui.navigation.YozoraApp
+import com.king_grey.yozora.navigation.AppNavigation
+import com.king_grey.yozora.ui.settings.SettingsViewModel
 import com.king_grey.yozora.ui.theme.YozoraTheme
-import kotlinx.coroutines.launch
+import com.king_grey.yozora.utils.requestHighestRefreshRate
 
 class MainActivity : ComponentActivity() {
-    /** Null until the saved settings are read, so the first frame already has the right theme. */
-    private var settings by mutableStateOf<UserSettings?>(null)
+    private val settingsViewModel: SettingsViewModel by viewModels { SettingsViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Keep the splash up until the saved theme and navigation style are loaded.
-        installSplashScreen().setKeepOnScreenCondition { settings == null }
+        installSplashScreen().setKeepOnScreenCondition { settingsViewModel.settings.value == null }
         super.onCreate(savedInstanceState)
         // Dark only: light icons on the status and navigation bars.
         enableEdgeToEdge(
@@ -34,17 +29,15 @@ class MainActivity : ComponentActivity() {
         )
         requestHighestRefreshRate()
 
-        val repository = SettingsRepository(applicationContext)
         setContent {
-            LaunchedEffect(Unit) { repository.settings.collect { settings = it } }
-            val scope = rememberCoroutineScope()
+            val settings by settingsViewModel.settings.collectAsState()
 
             settings?.let { current ->
                 YozoraTheme(current.theme) {
-                    YozoraApp(
+                    AppNavigation(
                         settings = current,
-                        onThemeChange = { scope.launch { repository.setTheme(it) } },
-                        onNavStyleChange = { scope.launch { repository.setNavStyle(it) } },
+                        onThemeChange = settingsViewModel::setTheme,
+                        onNavStyleChange = settingsViewModel::setNavStyle,
                     )
                 }
             }

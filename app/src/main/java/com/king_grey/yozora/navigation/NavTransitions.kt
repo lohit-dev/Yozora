@@ -1,4 +1,4 @@
-package com.king_grey.yozora.ui.navigation
+package com.king_grey.yozora.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition

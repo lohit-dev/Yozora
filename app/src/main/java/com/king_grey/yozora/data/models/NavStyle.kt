@@ -1,4 +1,4 @@
-package com.king_grey.yozora.data
+package com.king_grey.yozora.data.models
 
 /** Which bottom bar the app shows. Chosen in Appearance. */
 enum class NavStyle {

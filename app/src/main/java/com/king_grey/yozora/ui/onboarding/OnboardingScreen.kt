@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.PillButton
+import com.king_grey.yozora.ui.onboarding.components.PosterWall
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraTheme
 

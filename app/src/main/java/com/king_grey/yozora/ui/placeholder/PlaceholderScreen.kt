@@ -1,4 +1,4 @@
-package com.king_grey.yozora.ui.screens
+package com.king_grey.yozora.ui.placeholder
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box

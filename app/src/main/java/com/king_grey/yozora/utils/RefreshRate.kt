@@ -1,4 +1,4 @@
-package com.king_grey.yozora.core
+package com.king_grey.yozora.utils
 
 import android.app.Activity
 import android.os.Build

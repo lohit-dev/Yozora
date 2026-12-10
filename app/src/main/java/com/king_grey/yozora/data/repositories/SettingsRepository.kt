@@ -1,4 +1,4 @@
-package com.king_grey.yozora.data
+package com.king_grey.yozora.data.repositories
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -7,17 +7,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.king_grey.yozora.data.models.NavStyle
+import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.theme.AppTheme
+import com.king_grey.yozora.utils.toEnumOr
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.IOException
-
-/** Everything the user can change in Settings. Add new options here with a default. */
-data class UserSettings(
-    val theme: AppTheme = AppTheme.Black,
-    val navStyle: NavStyle = NavStyle.Flat,
-)
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -48,7 +45,3 @@ class SettingsRepository(context: Context) {
         val NavStyle = stringPreferencesKey("nav_style")
     }
 }
-
-/** The enum whose name matches this string, or [default] when missing or unknown. */
-internal inline fun <reified E : Enum<E>> String?.toEnumOr(default: E): E =
-    enumValues<E>().firstOrNull { it.name == this } ?: default

@@ -1,5 +1,6 @@
-package com.king_grey.yozora.data
+package com.king_grey.yozora.utils
 
+import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
