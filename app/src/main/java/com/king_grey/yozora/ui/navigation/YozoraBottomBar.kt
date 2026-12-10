@@ -1,0 +1,89 @@
+package com.king_grey.yozora.ui.navigation
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.king_grey.yozora.ui.theme.Motion
+import com.king_grey.yozora.ui.theme.Yozora
+
+/**
+ * Flat docked bar from the design: page-coloured, no pill, no divider.
+ * Icon over a 13 sp label; the selected tab is full text colour, the rest text2.
+ */
+@Composable
+fun YozoraBottomBar(
+    currentRoute: String?,
+    onSelect: (Tab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = Yozora.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(c.bg)
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp)
+            .height(70.dp),
+    ) {
+        Tab.entries.forEach { tab ->
+            BarItem(
+                tab = tab,
+                selected = tab.route == currentRoute,
+                onClick = { onSelect(tab) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BarItem(
+    tab: Tab,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = Yozora.colors
+    val tint by animateColorAsState(
+        targetValue = if (selected) c.text else c.text2,
+        animationSpec = tween(Motion.Short, easing = Motion.Standard),
+        label = "tabTint",
+    )
+    Column(
+        modifier = modifier
+            .height(70.dp)
+            .selectable(
+                selected = selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .padding(top = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+        Text(tab.label, style = MaterialTheme.typography.labelMedium, color = tint)
+    }
+}
