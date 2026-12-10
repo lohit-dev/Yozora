@@ -31,6 +31,7 @@ import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraTheme
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * First screen. A slowly moving poster wall, one line of copy, two buttons.
@@ -110,7 +111,7 @@ fun OnboardingScreen(
 private fun Modifier.enter(delayMs: Int): Modifier {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(delayMs.toLong())
+        delay(delayMs.toLong().milliseconds)
         progress.animateTo(1f, tween(Motion.Long, easing = Motion.Decelerate))
     }
     return graphicsLayer {
