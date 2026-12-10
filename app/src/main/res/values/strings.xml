@@ -6,6 +6,15 @@
     <string name="tab_library">Library</string>
     <string name="tab_airing">Airing</string>
 
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_theme">THEME</string>
+    <string name="appearance_navigation">NAVIGATION</string>
+    <string name="nav_flat">Flat</string>
+    <string name="nav_flat_note">The Yozora bar, no pill</string>
+    <string name="nav_material3">Material 3</string>
+    <string name="nav_material3_note">Pill indicator, stock look</string>
+    <string name="back">Back</string>
+
     <string name="onboarding_headline">Every anime.\nOne calm place.</string>
     <string name="onboarding_body">Browse seasons, keep your list in sync and pick up exactly where you stopped, on any device.</string>
     <string name="onboarding_continue">Continue with AniList</string>

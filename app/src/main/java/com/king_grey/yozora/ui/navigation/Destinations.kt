@@ -6,6 +6,9 @@ import com.king_grey.yozora.R
 
 object Routes {
     const val Onboarding = "onboarding"
+
+    /** Theme and navigation style. Not a tab, so the bar hides while it is open. */
+    const val Appearance = "appearance"
 }
 
 /** The four tabs in the bottom bar. Detail screens (title, player) are not tabs and hide the bar. */

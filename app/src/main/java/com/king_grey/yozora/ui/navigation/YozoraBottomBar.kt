@@ -25,15 +25,30 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.king_grey.yozora.data.NavStyle
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
+
+/** The bottom bar in the style the user picked in Appearance. */
+@Composable
+fun YozoraBottomBar(
+    style: NavStyle,
+    currentRoute: String?,
+    onSelect: (Tab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when (style) {
+        NavStyle.Flat -> FlatNavBar(currentRoute, onSelect, modifier)
+        NavStyle.Material3 -> MaterialNavBar(currentRoute, onSelect, modifier)
+    }
+}
 
 /**
  * Flat docked bar from the design: page-coloured, no pill, no divider.
  * Icon over a 13 sp label; the selected tab is full text colour, the rest text2.
  */
 @Composable
-fun YozoraBottomBar(
+private fun FlatNavBar(
     currentRoute: String?,
     onSelect: (Tab) -> Unit,
     modifier: Modifier = Modifier,

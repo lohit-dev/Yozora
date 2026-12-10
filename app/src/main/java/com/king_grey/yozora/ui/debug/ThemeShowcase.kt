@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.king_grey.yozora.ui.components.PillButton
 import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
@@ -39,6 +40,7 @@ import com.king_grey.yozora.ui.theme.YozoraTheme
 fun ThemeShowcase(
     theme: AppTheme,
     onThemeChange: (AppTheme) -> Unit,
+    onOpenAppearance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
@@ -56,6 +58,8 @@ fun ThemeShowcase(
             Text("Yozora", style = type.headlineLarge, color = c.text)
             Text("夜空 · theme check", style = type.bodyMedium, color = c.text2)
         }
+
+        PillButton(label = "Open Appearance", onClick = onOpenAppearance)
 
         Row(
             modifier = Modifier
@@ -87,7 +91,7 @@ fun ThemeShowcase(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             swatches.chunked(5).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { [name, color] ->
+                    row.forEach { (name, color) ->
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Box(
                                 Modifier
@@ -145,6 +149,6 @@ fun ThemeShowcase(
 @Composable
 private fun ThemeShowcasePreview() {
     YozoraTheme(AppTheme.Dusk) {
-        ThemeShowcase(theme = AppTheme.Dusk, onThemeChange = {})
+        ThemeShowcase(theme = AppTheme.Dusk, onThemeChange = {}, onOpenAppearance = {})
     }
 }

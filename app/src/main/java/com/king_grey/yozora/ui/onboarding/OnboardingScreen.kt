@@ -1,7 +1,5 @@
 package com.king_grey.yozora.ui.onboarding
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,25 +10,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.king_grey.yozora.R
+import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.PillButton
-import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraTheme
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * First screen. A slowly moving poster wall, one line of copy, two buttons.
@@ -108,29 +101,6 @@ fun OnboardingScreen(
                 )
             }
         }
-    }
-}
-
-/** Fades and rises [content] into place after [delayMs]. Used to stagger the copy and buttons. */
-@Composable
-private fun Enter(
-    delayMs: Int,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        delay(delayMs.milliseconds)
-        progress.animateTo(1f, tween(Motion.Long, easing = Motion.Decelerate))
-    }
-    // Reading progress inside graphicsLayer skips recomposition while it animates.
-    Box(
-        modifier.graphicsLayer {
-            alpha = progress.value
-            translationY = (1f - progress.value) * 24.dp.toPx()
-        },
-    ) {
-        content()
     }
 }
 

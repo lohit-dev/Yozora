@@ -12,9 +12,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.king_grey.yozora.data.NavStyle
+import com.king_grey.yozora.data.UserSettings
 import com.king_grey.yozora.ui.debug.ThemeShowcase
 import com.king_grey.yozora.ui.onboarding.OnboardingScreen
 import com.king_grey.yozora.ui.screens.PlaceholderScreen
+import com.king_grey.yozora.ui.settings.AppearanceScreen
 import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.ui.theme.Yozora
 
@@ -24,8 +27,9 @@ import com.king_grey.yozora.ui.theme.Yozora
  */
 @Composable
 fun YozoraApp(
-    theme: AppTheme,
+    settings: UserSettings,
     onThemeChange: (AppTheme) -> Unit,
+    onNavStyleChange: (NavStyle) -> Unit,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -50,6 +54,7 @@ fun YozoraApp(
                 exit = NavTransitions.BarExit,
             ) {
                 YozoraBottomBar(
+                    style = settings.navStyle,
                     currentRoute = route,
                     onSelect = { tab ->
                         navController.navigate(tab.route) {
@@ -90,7 +95,20 @@ fun YozoraApp(
                     if (initialState.destination.route == Routes.Onboarding) NavTransitions.IntroEnter else NavTransitions.TabEnter
                 },
             ) {
-                ThemeShowcase(theme = theme, onThemeChange = onThemeChange, modifier = tabModifier)
+                ThemeShowcase(
+                    theme = settings.theme,
+                    onThemeChange = onThemeChange,
+                    onOpenAppearance = { navController.navigate(Routes.Appearance) },
+                    modifier = tabModifier,
+                )
+            }
+            composable(Routes.Appearance) {
+                AppearanceScreen(
+                    settings = settings,
+                    onThemeChange = onThemeChange,
+                    onNavStyleChange = onNavStyleChange,
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(Tab.Search.route) { PlaceholderScreen(stringResource(Tab.Search.label), tabModifier) }
             composable(Tab.Library.route) { PlaceholderScreen(stringResource(Tab.Library.label), tabModifier) }

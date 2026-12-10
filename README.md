@@ -5,19 +5,22 @@ A calm, dark-first anime streaming app for Android, built with Jetpack Compose.
 ## Stack
 
 - Kotlin, Jetpack Compose, Material 3 (mapped onto Yozora's own colour roles)
-- Navigation Compose, AndroidX SplashScreen
+- Navigation Compose, AndroidX SplashScreen, DataStore (saved settings)
 - minSdk 26, targetSdk 37
 
 ## Structure
 
 ```
 app/src/main/java/com/king_grey/yozora/
-├── MainActivity.kt          Edge-to-edge, splash, theme state
+├── MainActivity.kt          Edge-to-edge, splash (held until settings load), refresh rate
+├── core/                    Small platform helpers (refresh rate)
+├── data/                    UserSettings, NavStyle, SettingsRepository (DataStore)
 └── ui/
     ├── theme/               Colour roles, the AppTheme options, fonts, type scale, motion
-    ├── components/          Shared pieces (PillButton, fadeBottom)
+    ├── components/          Shared pieces (PillButton, Enter, fadeBottom)
     ├── navigation/          Routes, tabs, NavHost and the bottom bar
     ├── onboarding/          First screen and its poster wall
+    ├── settings/            Appearance: theme and navigation style
     ├── screens/             Placeholders for tabs that are not built yet
     └── debug/               ThemeShowcase, a temporary screen for checking themes and fonts
 ```
@@ -50,3 +53,14 @@ Shippori Mincho is subset to Latin, kana and 夜空. Any other kanji falls back 
 ./gradlew assembleDebug
 ./gradlew test
 ```
+
+## Navigation style
+
+Appearance lets you pick the bottom bar: `NavStyle.Flat` (the design's bar) or `NavStyle.Material3`
+(stock NavigationBar with the indicator pill, coloured from the active theme). Theme and style are
+saved with DataStore and restored on launch.
+
+## Icons
+
+All icons are the design's own set, stored as stroke vector drawables in `res/drawable/ic_*.xml`
+(24 grid, 1.75 stroke, round caps). Tint them with `Icon(tint = ...)`; never use Material icons.
