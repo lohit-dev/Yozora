@@ -16,8 +16,10 @@ import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.components.YozoraBottomBar
 import com.king_grey.yozora.ui.debug.ThemeShowcase
+import com.king_grey.yozora.ui.library.LibraryScreen
 import com.king_grey.yozora.ui.onboarding.OnboardingScreen
 import com.king_grey.yozora.ui.placeholder.PlaceholderScreen
+import com.king_grey.yozora.ui.schedule.ScheduleScreen
 import com.king_grey.yozora.ui.settings.AppearanceScreen
 import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.ui.theme.Yozora
@@ -44,6 +46,14 @@ fun AppNavigation(
         }
     }
 
+    fun openTab(tab: Tab) {
+        navController.navigate(tab.route) {
+            popUpTo(Tab.Home.route) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     Scaffold(
         containerColor = Yozora.colors.bg,
         // Every screen handles its own system bar insets, so the scaffold adds none.
@@ -57,13 +67,7 @@ fun AppNavigation(
                 YozoraBottomBar(
                     style = settings.navStyle,
                     currentRoute = route,
-                    onSelect = { tab ->
-                        navController.navigate(tab.route) {
-                            popUpTo(Tab.Home.route) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onSelect = ::openTab,
                 )
             }
         },
@@ -112,8 +116,20 @@ fun AppNavigation(
                 )
             }
             composable(Tab.Search.route) { PlaceholderScreen(stringResource(Tab.Search.label), tabModifier) }
-            composable(Tab.Library.route) { PlaceholderScreen(stringResource(Tab.Library.label), tabModifier) }
-            composable(Tab.Airing.route) { PlaceholderScreen(stringResource(Tab.Airing.label), tabModifier) }
+            composable(Tab.Library.route) {
+                LibraryScreen(
+                    // The title screen does not exist yet; taps will open it.
+                    onOpenTitle = {},
+                    onAddAnime = { openTab(Tab.Search) },
+                    modifier = tabModifier,
+                )
+            }
+            composable(Tab.Airing.route) {
+                ScheduleScreen(
+                    onOpenTitle = {},
+                    modifier = tabModifier,
+                )
+            }
         }
     }
 }

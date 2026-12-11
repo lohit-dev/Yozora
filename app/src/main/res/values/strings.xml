@@ -15,6 +15,49 @@
     <string name="nav_material3_note">Pill indicator, stock look</string>
     <string name="back">Back</string>
 
+
+    <string name="library_title">Library</string>
+    <string name="library_synced">Synced with AniList · %1$s</string>
+    <string name="library_tab_lists">Lists</string>
+    <string name="library_tab_history">History</string>
+    <string name="library_tab_downloads">Downloads</string>
+    <string name="library_nothing_title">Nothing here yet</string>
+    <string name="library_nothing_body">Titles you add to Watching, Planning or Favorites will live here.</string>
+    <string name="library_history_empty">Episodes you finish will show up here.</string>
+    <string name="library_downloads_empty">Titles you save for offline will show up here.</string>
+    <string name="library_add_anime">Add anime</string>
+    <string name="filter">Filter</string>
+
+    <string name="status_watching">Watching</string>
+    <string name="status_planning">Planning</string>
+    <string name="status_completed">Completed</string>
+    <string name="status_paused">Paused</string>
+    <string name="airing_airing">Airing</string>
+    <string name="airing_finished">Finished</string>
+    <string name="airing_upcoming">Upcoming</string>
+    <string name="sort_recent">Recently updated</string>
+    <string name="sort_title">Title</string>
+    <string name="sort_score">Score</string>
+    <string name="badge_progress">E%1$d / %2$d</string>
+    <string name="badge_progress_open">E%1$d</string>
+    <string name="poster_meta">%1$s · %2$s</string>
+
+    <string name="schedule_title">Schedule</string>
+    <string name="schedule_today">Today</string>
+    <string name="schedule_tomorrow">Tomorrow</string>
+    <string name="schedule_yesterday">Yesterday</string>
+    <plurals name="schedule_episode_count">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
+    <string name="schedule_empty_title">Nothing airing</string>
+    <string name="schedule_empty_body">No episodes from the shows we follow air on this day.</string>
+    <string name="schedule_episode">Episode %1$d</string>
+    <string name="schedule_aired">Aired</string>
+    <string name="schedule_in">in %1$s</string>
+    <string name="schedule_reminder_on">Reminder on, tap to turn off</string>
+    <string name="schedule_remind_me">Remind me</string>
+
     <string name="onboarding_headline">Every anime.\nOne calm place.</string>
     <string name="onboarding_body">Browse seasons, keep your list in sync and pick up exactly where you stopped, on any device.</string>
     <string name="onboarding_continue">Continue with AniList</string>
