@@ -43,13 +43,16 @@ class SampleScheduleRepository @Inject constructor(
         val Slots = listOf(LocalTime.of(9, 30), LocalTime.of(12, 20), LocalTime.of(14, 20), LocalTime.of(18, 0))
 
         val Shows = listOf(
-            Show("My Hero Academia", R.drawable.onboarding_poster_3, 12),
-            Show("Jujutsu Kaisen", R.drawable.onboarding_poster_4, 8),
-            Show("Black Clover", R.drawable.onboarding_poster_1, 8),
-            Show("Mashle", R.drawable.onboarding_poster_2, 3),
-            Show("One Piece", R.drawable.onboarding_poster_7, 1090),
-            Show("Demon Slayer", R.drawable.onboarding_poster_8, 19),
-            Show("Dragon Ball Super", R.drawable.onboarding_poster_6, 40),
+            Show("Attack on Titan", R.drawable.onboarding_poster_1, 12),
+            Show("Demon Slayer", R.drawable.onboarding_poster_2, 8),
+            Show("Jujutsu Kaisen", R.drawable.onboarding_poster_3, 8),
+            Show("Death Note", R.drawable.onboarding_poster_4, 3),
+            Show("My Hero Academia", R.drawable.onboarding_poster_5, 10),
+            Show("Hunter x Hunter", R.drawable.onboarding_poster_6, 19),
+            Show("One-Punch Man", R.drawable.onboarding_poster_7, 40),
+            Show("Chainsaw Man", R.drawable.onboarding_poster_19, 9),
+            Show("Fullmetal Alchemist", R.drawable.onboarding_poster_11, 35),
+            Show("Naruto", R.drawable.onboarding_poster_12, 100),
         )
     }
 }

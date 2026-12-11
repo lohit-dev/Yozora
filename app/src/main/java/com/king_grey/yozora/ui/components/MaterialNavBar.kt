@@ -1,6 +1,7 @@
 package com.king_grey.yozora.ui.components
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -8,6 +9,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,8 +28,9 @@ internal fun MaterialNavBar(
 ) {
     val c = Yozora.colors
     NavigationBar(
-        modifier = modifier,
-        containerColor = c.surface,
+        modifier = modifier
+            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)),
+        containerColor = c.bg,
         contentColor = c.text,
         tonalElevation = 0.dp,
     ) {

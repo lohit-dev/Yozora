@@ -44,27 +44,23 @@ class SampleLibraryRepository @Inject constructor() : LibraryRepository {
         ) = LibraryEntry(nextId++, title, cover, status, airing, progress, episodes, score, Now.minus(hoursAgo, ChronoUnit.HOURS))
 
         val Entries = listOf(
-            entry("Black Clover", R.drawable.onboarding_poster_1, Watching, Airing, 7, 170, 8.6, 2),
-            entry("Demon Slayer", R.drawable.onboarding_poster_8, Watching, Finished, 19, 26, 8.5, 5),
-            entry("Jujutsu Kaisen", R.drawable.onboarding_poster_4, Watching, Airing, 7, 24, 8.7, 9),
-            entry("My Hero Academia", R.drawable.onboarding_poster_3, Watching, Finished, 12, 13, 7.9, 26),
-            entry("Mashle", R.drawable.onboarding_poster_2, Watching, Airing, 3, 12, 7.8, 30),
-            entry("One Piece", R.drawable.onboarding_poster_7, Watching, Airing, 1090, null, 8.9, 50),
+            entry("Attack on Titan", R.drawable.onboarding_poster_1, Watching, Airing, 12, 25, 9.0, 1),
+            entry("Demon Slayer", R.drawable.onboarding_poster_2, Watching, Finished, 19, 26, 8.5, 2),
+            entry("Jujutsu Kaisen", R.drawable.onboarding_poster_3, Watching, Airing, 7, 24, 8.7, 5),
+            entry("Chainsaw Man", R.drawable.onboarding_poster_19, Watching, Finished, 8, 12, 8.3, 9),
+            entry("One-Punch Man", R.drawable.onboarding_poster_7, Watching, Airing, 10, 12, 8.6, 15),
+            entry("Fullmetal Alchemist: Brotherhood", R.drawable.onboarding_poster_11, Watching, Finished, 35, 64, 9.2, 20),
 
-            entry("Weathering With You", R.drawable.onboarding_poster_9, Planning, Finished, 0, 1, 8.0, 70),
-            entry("Death Note", R.drawable.onboarding_poster_5, Planning, Finished, 0, 37, 8.6, 96),
-            entry("Dragon Ball Super", R.drawable.onboarding_poster_6, Planning, Finished, 0, 131, 8.3, 120),
-            entry("Demon Slayer: Mugen Train", R.drawable.onboarding_poster_8, Planning, Finished, 0, 1, 8.2, 140),
-            entry("Jujutsu Kaisen 0", R.drawable.onboarding_poster_4, Planning, Finished, 0, 1, 8.4, 160),
+            entry("Death Note", R.drawable.onboarding_poster_4, Planning, Finished, 0, 37, 8.6, 30),
+            entry("My Hero Academia", R.drawable.onboarding_poster_5, Planning, Finished, 0, 13, 7.9, 45),
+            entry("Hunter x Hunter", R.drawable.onboarding_poster_6, Planning, Finished, 0, 148, 9.0, 60),
 
-            entry("Death Note: Relight", R.drawable.onboarding_poster_5, Completed, Finished, 2, 2, 7.6, 200),
-            entry("Dragon Ball Super: Broly", R.drawable.onboarding_poster_6, Completed, Finished, 1, 1, 8.1, 240),
-            entry("One Piece Film: Red", R.drawable.onboarding_poster_7, Completed, Finished, 1, 1, 7.9, 300),
-            entry("My Hero Academia: Heroes Rising", R.drawable.onboarding_poster_3, Completed, Finished, 1, 1, 7.7, 360),
-            entry("Black Clover: Sword of the Wizard King", R.drawable.onboarding_poster_1, Completed, Finished, 1, 1, 7.5, 400),
-            entry("Your Name", R.drawable.onboarding_poster_9, Completed, Finished, 1, 1, 8.8, 480),
+            entry("Tokyo Ghoul", R.drawable.onboarding_poster_9, Paused, Finished, 5, 12, 7.8, 130),
+            entry("The Promised Neverland", R.drawable.onboarding_poster_20, Paused, Finished, 4, 12, 8.0, 150),
 
-            // Paused is empty on purpose: it shows the empty state.
+            entry("Your Name.", R.drawable.onboarding_poster_15, Completed, Finished, 1, 1, 8.8, 200),
+            entry("Attack on Titan Season 2", R.drawable.onboarding_poster_10, Completed, Finished, 12, 12, 9.1, 240),
+            entry("Your lie in April", R.drawable.onboarding_poster_24, Completed, Finished, 22, 22, 8.6, 500),
         )
     }
 }

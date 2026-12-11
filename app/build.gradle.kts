@@ -51,6 +51,7 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.lottie.compose)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

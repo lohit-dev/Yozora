@@ -9,9 +9,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.king_grey.yozora.navigation.AppNavigation
 import com.king_grey.yozora.ui.settings.SettingsViewModel
+import com.king_grey.yozora.ui.splash.SplashScreen
 import com.king_grey.yozora.ui.theme.YozoraTheme
 import com.king_grey.yozora.utils.requestHighestRefreshRate
 import dagger.hilt.android.AndroidEntryPoint
@@ -21,8 +24,6 @@ class MainActivity : ComponentActivity() {
     private val settingsViewModel: SettingsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Keep the splash up until the saved theme and navigation style are loaded.
-        installSplashScreen().setKeepOnScreenCondition { settingsViewModel.settings.value == null }
         super.onCreate(savedInstanceState)
         // Dark only: light icons on the status and navigation bars.
         enableEdgeToEdge(
@@ -32,15 +33,22 @@ class MainActivity : ComponentActivity() {
         requestHighestRefreshRate()
 
         setContent {
+            var isSplashFinished by remember { mutableStateOf(false) }
             val settings by settingsViewModel.settings.collectAsState()
 
-            settings?.let { current ->
-                YozoraTheme(current.theme) {
-                    AppNavigation(
-                        settings = current,
-                        onThemeChange = settingsViewModel::setTheme,
-                        onNavStyleChange = settingsViewModel::setNavStyle,
-                    )
+            if (!isSplashFinished) {
+                YozoraTheme {
+                    SplashScreen(onSplashFinished = { isSplashFinished = true })
+                }
+            } else {
+                settings?.let { current ->
+                    YozoraTheme(current.theme) {
+                        AppNavigation(
+                            settings = current,
+                            onThemeChange = settingsViewModel::setTheme,
+                            onNavStyleChange = settingsViewModel::setNavStyle,
+                        )
+                    }
                 }
             }
         }
