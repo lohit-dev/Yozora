@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.data.models.WatchStatus
-import com.king_grey.yozora.ui.components.YozoraChip
+import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.library.label
 
 /** One chip per list with its count. Scrolls sideways when the screen is too narrow for all four. */
@@ -25,7 +25,7 @@ fun StatusChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         WatchStatus.entries.forEach { status ->
-            YozoraChip(
+            YozoraFilterChip(
                 label = stringResource(status.label()),
                 selected = status == selected,
                 onClick = { onSelect(status) },

@@ -1,6 +1,11 @@
 package com.king_grey.yozora.ui.schedule.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,14 +13,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -23,8 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.ui.components.Poster
-import com.king_grey.yozora.ui.components.SurfaceIconButton
-import com.king_grey.yozora.ui.components.rememberPressScale
+import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import com.king_grey.yozora.utils.formatCountdown
@@ -52,44 +62,66 @@ fun EpisodeRow(
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
-    val press = rememberPressScale(pressedScale = 0.985f)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(press.modifier)
-            .clickable(interactionSource = press.interactionSource, indication = null, role = Role.Button, onClick = onClick)
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top,
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.Transparent,
     ) {
-        Text(
-            text = TimeFormat.format(episode.airsAt.atZone(zone)),
-            style = YozoraText.Mono.copy(fontSize = 15.sp, lineHeight = 21.75.sp, fontWeight = FontWeight.Medium),
-            color = c.text,
-            modifier = Modifier.width(46.dp).padding(top = 2.dp),
-        )
-        Poster(cover = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 62.dp, height = 90.dp))
-        Column(Modifier.weight(1f).padding(top = 2.dp)) {
+        Row(
+            modifier = Modifier.padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
             Text(
-                text = episode.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.5.sp),
+                text = TimeFormat.format(episode.airsAt.atZone(zone)),
+                style = YozoraText.Mono.copy(fontSize = 15.sp, lineHeight = 21.75.sp, fontWeight = FontWeight.Medium),
                 color = c.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.width(46.dp).padding(top = 2.dp),
             )
-            Text(
-                text = stringResource(R.string.schedule_episode, episode.episode),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp),
-                color = c.text2,
-            )
-            Countdown(episode, now, nextUp, Modifier.padding(top = 8.dp))
+            Poster(cover = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 62.dp, height = 90.dp))
+            Column(Modifier.weight(1f).padding(top = 2.dp)) {
+                Text(
+                    text = episode.title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.5.sp),
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.schedule_episode, episode.episode),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp),
+                    color = c.text2,
+                )
+                Countdown(episode, now, nextUp, Modifier.padding(top = 8.dp))
+            }
+            // Material 3 toggle button: the bell turns into a check with a small pop when the reminder is set.
+            FilledIconToggleButton(
+                checked = reminded,
+                onCheckedChange = { onToggleReminder() },
+                colors = IconButtonDefaults.filledIconToggleButtonColors(
+                    containerColor = c.surface2,
+                    contentColor = c.text,
+                    checkedContainerColor = c.btn,
+                    checkedContentColor = c.onBtn,
+                ),
+            ) {
+                AnimatedContent(
+                    targetState = reminded,
+                    transitionSpec = {
+                        (fadeIn(tween(Motion.Short)) + scaleIn(tween(Motion.Medium, easing = Motion.Decelerate), initialScale = 0.6f)) togetherWith
+                            fadeOut(tween(Motion.Short))
+                    },
+                    label = "bell",
+                ) { on ->
+                    Icon(
+                        painterResource(if (on) R.drawable.ic_check else R.drawable.ic_bell),
+                        contentDescription = stringResource(if (on) R.string.schedule_reminder_on else R.string.schedule_remind_me),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
-        SurfaceIconButton(
-            icon = if (reminded) R.drawable.ic_check else R.drawable.ic_bell,
-            contentDescription = stringResource(if (reminded) R.string.schedule_reminder_on else R.string.schedule_remind_me),
-            onClick = onToggleReminder,
-            size = 40.dp,
-        )
     }
 }
 

@@ -25,6 +25,11 @@ data class LibraryEntry(
     val episodes: Int?,
     val score: Double?,
     val updatedAt: Instant,
+    val genres: Set<Genre> = emptySet(),
+    val season: Season = Season.Spring,
+    val format: MediaFormat = MediaFormat.Tv,
+    /** Year the show first aired. */
+    val year: Int = 2020,
 )
 
 /** How the Library grid is ordered. */

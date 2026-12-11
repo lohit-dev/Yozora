@@ -27,6 +27,35 @@
     <string name="library_downloads_empty">Titles you save for offline will show up here.</string>
     <string name="library_add_anime">Add anime</string>
     <string name="filter">Filter</string>
+    <string name="filters_title">Filters</string>
+    <string name="filters_reset_all">Reset all</string>
+    <string name="filters_genre">Genre</string>
+    <string name="filters_season">Season</string>
+    <string name="filters_format">Format</string>
+    <string name="filters_year">Year</string>
+    <string name="filters_clear">Clear</string>
+    <string name="filters_years_range">%1$d – %2$d</string>
+    <plurals name="filters_show_results">
+        <item quantity="one">Show %d result</item>
+        <item quantity="other">Show %d results</item>
+    </plurals>
+    <string name="genre_action">Action</string>
+    <string name="genre_fantasy">Fantasy</string>
+    <string name="genre_adventure">Adventure</string>
+    <string name="genre_comedy">Comedy</string>
+    <string name="genre_drama">Drama</string>
+    <string name="genre_romance">Romance</string>
+    <string name="genre_scifi">Sci-fi</string>
+    <string name="season_winter">Winter</string>
+    <string name="season_spring">Spring</string>
+    <string name="season_summer">Summer</string>
+    <string name="season_autumn">Autumn</string>
+    <string name="format_tv">TV</string>
+    <string name="format_movie">Movie</string>
+    <string name="format_ova">OVA</string>
+    <string name="format_short">Short</string>
+    <string name="library_no_matches_title">No matches</string>
+    <string name="library_no_matches_body">Nothing on this list fits those filters. Try clearing some.</string>
 
     <string name="status_watching">Watching</string>
     <string name="status_planning">Planning</string>

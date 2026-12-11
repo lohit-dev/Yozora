@@ -3,6 +3,7 @@ package com.king_grey.yozora.ui.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.king_grey.yozora.data.models.LibraryEntry
+import com.king_grey.yozora.data.models.LibraryFilters
 import com.king_grey.yozora.data.models.LibrarySort
 import com.king_grey.yozora.data.models.WatchStatus
 import com.king_grey.yozora.data.models.sortedBy
@@ -17,11 +18,17 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
-/** What the Library screen draws. [entries] is already filtered to [status] and ordered by [sort]. */
+/**
+ * What the Library screen draws. [entries] is [inStatus] narrowed by [filters] and ordered by [sort];
+ * [inStatus] is kept so the filters sheet can count results for edits that are not applied yet.
+ */
 data class LibraryUiState(
     val status: WatchStatus = WatchStatus.Watching,
     val sort: LibrarySort = LibrarySort.RecentlyUpdated,
+    val filters: LibraryFilters = LibraryFilters(),
     val entries: List<LibraryEntry> = emptyList(),
+    val inStatus: List<LibraryEntry> = emptyList(),
+    /** Per list, after the filters. */
     val counts: Map<WatchStatus, Int> = emptyMap(),
     val total: Int = 0,
     /** Minutes since the last AniList sync. */
@@ -35,13 +42,18 @@ class LibraryViewModel @Inject constructor(
 
     private val status = MutableStateFlow(WatchStatus.Watching)
     private val sort = MutableStateFlow(LibrarySort.RecentlyUpdated)
+    private val filters = MutableStateFlow(LibraryFilters())
 
-    val state: StateFlow<LibraryUiState> = combine(repository.entries(), status, sort) { all, status, sort ->
+    val state: StateFlow<LibraryUiState> = combine(repository.entries(), status, sort, filters) { all, status, sort, filters ->
+        val matching = all.filter(filters::matches)
+        val inStatus = all.filter { it.status == status }
         LibraryUiState(
             status = status,
             sort = sort,
-            entries = all.filter { it.status == status }.sortedBy(sort),
-            counts = all.groupingBy { it.status }.eachCount(),
+            filters = filters,
+            entries = matching.filter { it.status == status }.sortedBy(sort),
+            inStatus = inStatus,
+            counts = matching.groupingBy { it.status }.eachCount(),
             total = all.size,
         )
     }
@@ -54,5 +66,9 @@ class LibraryViewModel @Inject constructor(
 
     fun selectSort(value: LibrarySort) {
         sort.value = value
+    }
+
+    fun applyFilters(value: LibraryFilters) {
+        filters.value = value
     }
 }

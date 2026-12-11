@@ -21,20 +21,23 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
-/** What the Schedule screen draws. */
+/**
+ * What the Schedule screen draws: the whole week at once, one page per day.
+ * [loaded] is false until the first real data arrives, so no page flashes "Nothing airing".
+ */
 data class ScheduleUiState(
     val today: LocalDate,
     val days: List<LocalDate>,
-    val selected: LocalDate,
-    val episodes: List<AiringEpisode> = emptyList(),
+    val episodes: Map<LocalDate, List<AiringEpisode>> = emptyMap(),
     /** Ids of episodes whose reminder is on, after the user's taps are applied. */
     val reminders: Set<Long> = emptySet(),
+    val loaded: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -62,34 +65,30 @@ class ScheduleViewModel @Inject constructor(
         .map { it.atZone(zone).toLocalDate() }
         .distinctUntilChanged()
 
-    /** The day the user tapped, or null to follow today. */
-    private val picked = MutableStateFlow<LocalDate?>(null)
-
     /** Taps on the bell: episode id to the new state. Wins over the saved state. */
     private val reminderTaps = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
 
-    private val selectedEpisodes: Flow<Pair<LocalDate, List<AiringEpisode>>> =
-        combine(today, picked) { current, tapped -> tapped ?: current }
-            .distinctUntilChanged()
-            .flatMapLatest { day -> repository.episodesOn(day).map { day to it } }
+    /** Every day of the current week with its episodes; a new week replaces it when midnight crosses a week boundary. */
+    private val week: Flow<Map<LocalDate, List<AiringEpisode>>> = today
+        .map { weekContaining(it, firstDayOfWeek) }
+        .distinctUntilChanged()
+        .flatMapLatest { days ->
+            combine(days.map { repository.episodesOn(it) }) { perDay -> days.zip(perDay.toList()).toMap() }
+        }
 
-    val state: StateFlow<ScheduleUiState> = combine(today, selectedEpisodes, reminderTaps) { current, (day, episodes), taps ->
+    val state: StateFlow<ScheduleUiState> = combine(today, week, reminderTaps) { current, byDay, taps ->
         ScheduleUiState(
             today = current,
-            days = weekContaining(current, firstDayOfWeek),
-            selected = day,
-            episodes = episodes,
-            reminders = episodes.filter { taps[it.id] ?: it.reminder }.mapTo(HashSet()) { it.id },
+            days = byDay.keys.toList(),
+            episodes = byDay,
+            reminders = byDay.values.flatten().filter { taps[it.id] ?: it.reminder }.mapTo(HashSet()) { it.id },
+            loaded = true,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = LocalDate.now(clock).let { ScheduleUiState(today = it, days = weekContaining(it, firstDayOfWeek), selected = it) },
+        initialValue = LocalDate.now(clock).let { ScheduleUiState(today = it, days = weekContaining(it, firstDayOfWeek)) },
     )
-
-    fun selectDay(day: LocalDate) {
-        picked.value = day
-    }
 
     fun toggleReminder(episode: AiringEpisode) {
         reminderTaps.update { taps ->

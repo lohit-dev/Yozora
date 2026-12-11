@@ -18,7 +18,8 @@ import com.king_grey.yozora.ui.theme.Yozora
 
 /**
  * Stock Material 3 NavigationBar (indicator pill behind the selected icon), with the
- * Yozora icons and every colour taken from the active theme.
+ * Yozora icons and every colour taken from the active theme. The bar sits on the page colour and the
+ * selected tab gets the white button-colour pill, so nothing on it is a flat grey.
  */
 @Composable
 internal fun MaterialNavBar(
@@ -41,9 +42,9 @@ internal fun MaterialNavBar(
                 icon = { Icon(painterResource(tab.icon), contentDescription = null, modifier = Modifier.size(24.dp)) },
                 label = { Text(stringResource(tab.label)) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = c.text,
+                    selectedIconColor = c.onBtn,
                     selectedTextColor = c.text,
-                    indicatorColor = c.surface2,
+                    indicatorColor = c.btn,
                     unselectedIconColor = c.text2,
                     unselectedTextColor = c.text2,
                 ),

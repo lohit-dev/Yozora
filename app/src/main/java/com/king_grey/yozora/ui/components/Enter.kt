@@ -13,17 +13,24 @@ import com.king_grey.yozora.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Fades and rises [content] into place after [delayMs]. Stagger several to reveal a screen in order. */
+/**
+ * Fades and rises [content] into place after [delayMs]. Stagger several to reveal a screen in order.
+ * With [enabled] false the content is simply there: lists pass false once their first reveal is over,
+ * so rows scrolled in later do not replay it.
+ */
 @Composable
 fun Enter(
     delayMs: Int,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val progress = remember { Animatable(0f) }
+    val progress = remember { Animatable(if (enabled) 0f else 1f) }
     LaunchedEffect(Unit) {
-        delay(delayMs.milliseconds)
-        progress.animateTo(1f, tween(Motion.Long, easing = Motion.Decelerate))
+        if (progress.value < 1f) {
+            delay(delayMs.milliseconds)
+            progress.animateTo(1f, tween(Motion.Long, easing = Motion.Decelerate))
+        }
     }
     // Reading progress inside graphicsLayer skips recomposition while it animates.
     Box(
