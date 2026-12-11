@@ -1,11 +1,40 @@
-*.iml
-.gradle
-.kotlin
-/local.properties
-/.idea/
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+# Built application files
+*.apk
+*.ap_
+*.aab
+
+# Generated files
+bin/
+gen/
+out/
+
+# Gradle files
+.gradle/
+/build/
+
+# Local configuration file (sdk path, etc.)
 local.properties
+
+# IDE - Android Studio / IntelliJ
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+
+# Kotlin
+.kotlin/
+
+# Native build / Cxx
+.cxx/
+.externalNativeBuild/
+
+# Captures
+/captures/
