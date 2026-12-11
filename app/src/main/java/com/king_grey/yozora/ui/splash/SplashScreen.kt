@@ -1,7 +1,7 @@
 package com.king_grey.yozora.ui.splash
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -20,10 +20,7 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraTheme
 
-// The animation canvas as a share of the screen's shorter side. The character fills about
-// 60% of the canvas, so this keeps the logo the same visual size on every screen and display scale.
-private const val CanvasFraction = 0.8f
-private val MaxCanvasSize = 420.dp
+private val LogoSize = 180.dp
 
 /** Plays the logo animation once, then calls [onSplashFinished]. */
 @Composable
@@ -42,7 +39,7 @@ fun SplashScreen(
         }
     }
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(Yozora.colors.bg),
@@ -51,7 +48,7 @@ fun SplashScreen(
         LottieAnimation(
             composition = composition.value,
             progress = { progress },
-            modifier = Modifier.size((minOf(maxWidth, maxHeight) * CanvasFraction).coerceAtMost(MaxCanvasSize)),
+            modifier = Modifier.size(LogoSize),
         )
     }
 }
