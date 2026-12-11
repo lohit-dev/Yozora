@@ -4,6 +4,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -44,6 +45,7 @@ import com.king_grey.yozora.ui.theme.YozoraTheme
 import java.util.Locale
 
 private const val TabLists = 0
+private const val TabHistory = 1
 
 /**
  * Library tab: the user's lists as a poster grid. The whole screen is one lazy grid, so the header,
@@ -92,26 +94,34 @@ internal fun LibraryContent(
             modifier = Modifier.contentWidth(max = 900.dp).fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.Top,
         ) {
-            fullWidth("header") { LibraryHeader(state.syncedMinutesAgo) }
-            fullWidth("tabs") {
-                UnderlineTabs(tabLabels, tab, onSelect = { tab = it })
+            // One item so the gaps match the design exactly: 14 under the title, 14 under the tabs, 18 under the chips, 14 above the grid.
+            fullWidth("header") {
+                Column {
+                    LibraryHeader(state.syncedMinutesAgo)
+                    UnderlineTabs(tabLabels, tab, onSelect = { tab = it }, modifier = Modifier.padding(top = 14.dp))
+                    if (tab == TabLists) {
+                        StatusChips(state.status, state.counts, onSelectStatus, Modifier.padding(top = 14.dp))
+                        SortRow(
+                            sort = state.sort,
+                            onSortChange = onSelectSort,
+                            onFilter = { /* The filters sheet comes with its own screen. */ },
+                            modifier = Modifier.padding(top = 18.dp, bottom = 14.dp),
+                        )
+                    }
+                }
             }
 
             if (tab != TabLists) {
                 fullWidth("soon") {
                     EmptyState(
                         title = stringResource(R.string.library_nothing_title),
-                        body = stringResource(if (tab == 1) R.string.library_history_empty else R.string.library_downloads_empty),
+                        body = stringResource(if (tab == TabHistory) R.string.library_history_empty else R.string.library_downloads_empty),
                         modifier = Modifier.padding(top = 80.dp),
                     )
                 }
             } else {
-                fullWidth("chips") { StatusChips(state.status, state.counts, onSelectStatus) }
-                fullWidth("sort") {
-                    SortRow(state.sort, onSelectSort, onFilter = { /* Filters sheet comes with its own screen. */ })
-                }
                 if (state.entries.isEmpty()) {
                     fullWidth("empty") {
                         EmptyState(
@@ -128,7 +138,8 @@ internal fun LibraryContent(
                             meta = entry.meta(),
                             badge = entry.badge(),
                             onClick = { onOpenTitle(entry.id) },
-                            modifier = Modifier.animateItem(
+                            // The 20 dp between poster rows lives on the card, so the header can set its own gaps.
+                            modifier = Modifier.padding(bottom = 20.dp).animateItem(
                                 fadeInSpec = tween(Motion.Medium, easing = Motion.Standard),
                                 placementSpec = tween(Motion.Medium, easing = Motion.Standard),
                                 fadeOutSpec = tween(Motion.Short),

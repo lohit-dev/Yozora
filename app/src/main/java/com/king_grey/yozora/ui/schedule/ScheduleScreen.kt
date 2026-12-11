@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.EmptyState
@@ -34,7 +33,6 @@ import com.king_grey.yozora.ui.schedule.components.EpisodeRow
 import com.king_grey.yozora.ui.schedule.components.WeekStrip
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
-import com.king_grey.yozora.ui.theme.YozoraText
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -67,7 +65,7 @@ fun ScheduleScreen(
                     Text(stringResource(R.string.schedule_title), style = MaterialTheme.typography.headlineLarge, color = c.text)
                     Text(
                         text = MonthYear.format(state.selected),
-                        style = YozoraText.Mono.copy(fontSize = 13.sp),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = c.text2,
                     )
                 }
@@ -79,13 +77,19 @@ fun ScheduleScreen(
                 Row(
                     Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom,
                 ) {
-                    Text(dayLabel(state.selected, state.today), style = MaterialTheme.typography.titleLarge, color = c.text)
+                    // Baseline aligned: the small count sits on the same line as the day name.
+                    Text(
+                        text = dayLabel(state.selected, state.today),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = c.text,
+                        modifier = Modifier.alignByBaseline(),
+                    )
                     Text(
                         text = pluralStringResource(R.plurals.schedule_episode_count, state.episodes.size, state.episodes.size),
-                        style = YozoraText.Mono.copy(fontSize = 13.sp),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = c.text2,
+                        modifier = Modifier.alignByBaseline(),
                     )
                 }
             }

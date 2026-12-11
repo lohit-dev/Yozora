@@ -81,13 +81,13 @@ private fun DayTile(day: LocalDate, selected: Boolean, onClick: () -> Unit, modi
     ) {
         Text(
             text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.2.sp),
             color = weekday,
             maxLines = 1,
         )
         Text(
             text = day.dayOfMonth.toString(),
-            style = YozoraText.Mono.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            style = YozoraText.Mono.copy(fontSize = 15.sp, lineHeight = 21.75.sp, fontWeight = FontWeight.Medium),
             color = number,
         )
     }

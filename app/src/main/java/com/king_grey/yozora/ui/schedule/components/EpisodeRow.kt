@@ -64,7 +64,7 @@ fun EpisodeRow(
     ) {
         Text(
             text = TimeFormat.format(episode.airsAt.atZone(zone)),
-            style = YozoraText.Mono.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+            style = YozoraText.Mono.copy(fontSize = 15.sp, lineHeight = 21.75.sp, fontWeight = FontWeight.Medium),
             color = c.text,
             modifier = Modifier.width(46.dp).padding(top = 2.dp),
         )
@@ -72,14 +72,14 @@ fun EpisodeRow(
         Column(Modifier.weight(1f).padding(top = 2.dp)) {
             Text(
                 text = episode.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.5.sp),
                 color = c.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = stringResource(R.string.schedule_episode, episode.episode),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp),
                 color = c.text2,
             )
             Countdown(episode, now, nextUp, Modifier.padding(top = 8.dp))
@@ -101,7 +101,8 @@ private fun Countdown(episode: AiringEpisode, now: State<Instant>, nextUp: State
     val aired = remaining.isNegative || remaining.isZero
     Text(
         text = if (aired) stringResource(R.string.schedule_aired) else stringResource(R.string.schedule_in, formatCountdown(remaining)),
-        style = YozoraText.Mono.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+        // Not mono in the design: Geist with tabular figures, so the digits do not jitter as they tick.
+        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp, fontFeatureSettings = "tnum"),
         color = when {
             aired -> c.text
             nextUp.value == episode.id -> c.ok
