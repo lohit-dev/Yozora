@@ -63,15 +63,17 @@ fun OnboardingScreen(
 ) {
     val c = Yozora.colors
     BoxWithConstraints(modifier.fillMaxSize().background(c.bg)) {
-        val sideBySide = maxWidth > maxHeight
+        val boxMaxWidth = maxWidth
+        val boxMaxHeight = maxHeight
+        val sideBySide = boxMaxWidth > boxMaxHeight
         if (sideBySide) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Wall(fadeToEnd = true, modifier = Modifier.weight(1f).fillMaxHeight())
                 Copy(
                     onContinueWithAniList = onContinueWithAniList,
                     onSkip = onSkip,
-                    maxHeight = maxHeight,
-                    modifier = Modifier.width((maxWidth * 0.46f).coerceIn(340.dp, 520.dp)),
+                    maxHeight = boxMaxHeight,
+                    modifier = Modifier.width((boxMaxWidth * 0.46f).coerceIn(340.dp, 520.dp)),
                 )
             }
         } else {
@@ -80,7 +82,7 @@ fun OnboardingScreen(
                 Copy(
                     onContinueWithAniList = onContinueWithAniList,
                     onSkip = onSkip,
-                    maxHeight = maxHeight,
+                    maxHeight = boxMaxHeight,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
