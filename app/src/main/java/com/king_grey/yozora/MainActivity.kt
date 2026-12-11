@@ -10,7 +10,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.king_grey.yozora.navigation.AppNavigation
 import com.king_grey.yozora.ui.settings.SettingsViewModel
@@ -33,7 +33,8 @@ class MainActivity : ComponentActivity() {
         requestHighestRefreshRate()
 
         setContent {
-            var isSplashFinished by remember { mutableStateOf(false) }
+            // Saveable so rotating the device doesn't play the splash again.
+            var isSplashFinished by rememberSaveable { mutableStateOf(false) }
             val settings by settingsViewModel.settings.collectAsState()
 
             if (!isSplashFinished) {

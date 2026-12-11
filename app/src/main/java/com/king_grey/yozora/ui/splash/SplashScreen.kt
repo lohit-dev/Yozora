@@ -1,12 +1,13 @@
 package com.king_grey.yozora.ui.splash
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -18,44 +19,39 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraTheme
-import kotlinx.coroutines.delay
 
-/**
- * Splash screen featuring the Yozora logo build Lottie animation.
- */
+// The animation canvas as a share of the screen's shorter side. The character fills about
+// 60% of the canvas, so this keeps the logo the same visual size on every screen and display scale.
+private const val CanvasFraction = 0.8f
+private val MaxCanvasSize = 420.dp
+
+/** Plays the logo animation once, then calls [onSplashFinished]. */
 @Composable
 fun SplashScreen(
     onSplashFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val c = Yozora.colors
-    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.yozora_logo_build))
-    val progress by animateLottieCompositionAsState(
-        composition = composition,
-        iterations = 1,
-    )
+    val composition = rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.yozora_logo_build))
+    val progress by animateLottieCompositionAsState(composition.value, iterations = 1)
+    val currentOnSplashFinished by rememberUpdatedState(onSplashFinished)
 
-    LaunchedEffect(progress) {
-        if (progress >= 1f) {
-            onSplashFinished()
+    // Leave on the last frame, or straight away if the animation can't be loaded.
+    LaunchedEffect(composition.isFailure, composition.isSuccess && progress == 1f) {
+        if (composition.isFailure || (composition.isSuccess && progress == 1f)) {
+            currentOnSplashFinished()
         }
     }
 
-    LaunchedEffect(Unit) {
-        delay(2500)
-        onSplashFinished()
-    }
-
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(c.bg),
+            .background(Yozora.colors.bg),
         contentAlignment = Alignment.Center,
     ) {
         LottieAnimation(
-            composition = composition,
+            composition = composition.value,
             progress = { progress },
-            modifier = Modifier.size(180.dp),
+            modifier = Modifier.size((minOf(maxWidth, maxHeight) * CanvasFraction).coerceAtMost(MaxCanvasSize)),
         )
     }
 }
