@@ -133,7 +133,7 @@ fun HomeScreen(
             PosterShelf(feed.topRated, 110.dp, onOpenTitle, Modifier.padding(top = 14.dp))
         }
         section("end", intro, 7, Modifier.padding(top = 26.dp)) {
-            CaughtUpFooter(cover = R.drawable.onboarding_poster_25, onBrowse = onOpenSearch)
+            CaughtUpFooter(cover = R.drawable.moon_mountain, onBrowse = onOpenSearch)
         }
     }
 }
