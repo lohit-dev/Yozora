@@ -50,7 +50,7 @@ Icons are vector drawables in `res/drawable` (`ic_*.xml`), tinted at the call si
 | Geist Mono (variable) | Numbers, timers, episode counters | `geist_mono.ttf` |
 | Shippori Mincho | Wordmark and quiet moments | `shippori_mincho_{regular,medium,semibold,bold,extrabold}.ttf` |
 | Anton | Outlined rank numerals | `anton_regular.ttf` |
-| Inter, Roboto, Roboto Mono (variable) | Optional faces for text and numbers, picked in Appearance | `inter.ttf`, `roboto.ttf`, `roboto_mono.ttf` |
+| Inter, Roboto, System | Optional faces for text and numbers, picked in Appearance | `inter.ttf`, `roboto.ttf`, `roboto_mono.ttf`, system default |
 
 The font files in `res/font` are the downloaded families renamed to lowercase snake_case, which Android requires for resource names. The SIL OFL licences are kept in `licenses/fonts/`.
 

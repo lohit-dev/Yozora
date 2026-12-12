@@ -87,15 +87,18 @@ fun AppearanceScreen(
                 }
                 Enter(delayMs = 100) {
                     SettingsSection(stringResource(R.string.appearance_font)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            AppFont.entries.forEach { font ->
-                                OptionCard(
-                                    title = font.label,
-                                    note = font.note,
-                                    selected = font == settings.font,
-                                    onClick = { onFontChange(font) },
-                                    modifier = Modifier.weight(1f),
-                                ) { FontPreview(font) }
+                        AppFont.entries.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                pair.forEach { font ->
+                                    OptionCard(
+                                        title = font.label,
+                                        note = font.note,
+                                        selected = font == settings.font,
+                                        onClick = { onFontChange(font) },
+                                        modifier = Modifier.weight(1f),
+                                    ) { FontPreview(font) }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                     }

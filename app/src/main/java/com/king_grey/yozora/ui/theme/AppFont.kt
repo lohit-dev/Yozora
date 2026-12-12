@@ -19,4 +19,5 @@ enum class AppFont(
     Geist("Geist", "The default", YozoraFonts.Geist, YozoraFonts.GeistMono),
     Inter("Inter", "Neutral and open", YozoraFonts.Inter, YozoraFonts.Inter, monoFeatures = "tnum"),
     Roboto("Roboto", "Android's own", YozoraFonts.Roboto, YozoraFonts.RobotoMono),
+    System("System", "System default", FontFamily.Default, FontFamily.Monospace),
 }
