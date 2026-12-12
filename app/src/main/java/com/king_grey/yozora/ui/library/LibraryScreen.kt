@@ -104,7 +104,7 @@ internal fun LibraryContent(
 
     Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.contentWidth(max = 900.dp).fillMaxSize()) {
-            Enter(delayMs = 0, enabled = intro, modifier = Modifier.padding(top = 8.dp)) {
+            Enter(delayMs = 0, enabled = intro, modifier = Modifier) {
                 LibraryTopBar(sort = state.sort, onSortChange = onSelectSort, onSearch = onAddAnime)
             }
             Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {

@@ -48,12 +48,10 @@ Icons are vector drawables in `res/drawable` (`ic_*.xml`), tinted at the call si
 | --- | --- | --- |
 | Geist (variable) | All UI text | `geist.ttf` |
 | Geist Mono (variable) | Numbers, timers, episode counters | `geist_mono.ttf` |
-| Shippori Mincho | Wordmark and quiet moments | `shippori_mincho_{medium,bold}.ttf` |
-| Anton | Outlined rank numerals | `anton.ttf` |
+| Shippori Mincho | Wordmark and quiet moments | `shippori_mincho_{regular,medium,semibold,bold,extrabold}.ttf` |
+| Anton | Outlined rank numerals | `anton_regular.ttf` |
 
-Shippori Mincho is subset to Latin, kana and 夜空. Any other kanji falls back to the system font.
-`scripts/prepare-fonts.sh <folder>` rebuilds `res/font` from a Google Fonts download of the four families
-(needs `pip install fonttools`). The SIL OFL licences are kept in `licenses/fonts/`.
+The font files in `res/font` are the downloaded families renamed to lowercase snake_case, which Android requires for resource names. The SIL OFL licences are kept in `licenses/fonts/`.
 
 ## Build and test
 

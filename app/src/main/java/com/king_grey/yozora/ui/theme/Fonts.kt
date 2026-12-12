@@ -3,18 +3,20 @@ package com.king_grey.yozora.ui.theme
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.king_grey.yozora.R
 
 /**
- * The font files live in res/font (scripts/prepare-fonts.sh regenerates them).
- * Geist and Geist Mono are variable fonts, so one file covers every weight.
+ * The font files live in res/font. Android resource names must be lowercase, so the downloaded
+ * names are snake_case here. Geist and Geist Mono are variable fonts: one file covers every weight.
  */
 @OptIn(ExperimentalTextApi::class)
-private fun variable(resId: Int, weight: FontWeight) = Font(
+private fun variable(resId: Int, weight: FontWeight, style: FontStyle = FontStyle.Normal) = Font(
     resId = resId,
     weight = weight,
+    style = style,
     variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
 )
 
@@ -24,23 +26,28 @@ object YozoraFonts {
         variable(R.font.geist, FontWeight.Normal),
         variable(R.font.geist, FontWeight.Medium),
         variable(R.font.geist, FontWeight.SemiBold),
+        variable(R.font.geist_italic, FontWeight.Normal, FontStyle.Italic),
+        variable(R.font.geist_italic, FontWeight.Medium, FontStyle.Italic),
+        variable(R.font.geist_italic, FontWeight.SemiBold, FontStyle.Italic),
     )
 
     /** Numbers, timers, episode counters. */
     val GeistMono = FontFamily(
         variable(R.font.geist_mono, FontWeight.Normal),
         variable(R.font.geist_mono, FontWeight.Medium),
+        variable(R.font.geist_mono_italic, FontWeight.Normal, FontStyle.Italic),
+        variable(R.font.geist_mono_italic, FontWeight.Medium, FontStyle.Italic),
     )
 
-    /**
-     * Quiet, literary moments: the end-of-Home card, empty states.
-     * Subset to Latin, kana and 夜空 to keep the APK small; other kanji fall back to the system font.
-     */
+    /** Quiet, literary moments: the end-of-Home card, empty states. */
     val ShipporiMincho = FontFamily(
+        Font(R.font.shippori_mincho_regular, FontWeight.Normal),
         Font(R.font.shippori_mincho_medium, FontWeight.Medium),
+        Font(R.font.shippori_mincho_semibold, FontWeight.SemiBold),
         Font(R.font.shippori_mincho_bold, FontWeight.Bold),
+        Font(R.font.shippori_mincho_extrabold, FontWeight.ExtraBold),
     )
 
     /** Big outlined rank numbers on Trending. */
-    val Anton = FontFamily(Font(R.font.anton, FontWeight.Normal))
+    val Anton = FontFamily(Font(R.font.anton_regular, FontWeight.Normal))
 }

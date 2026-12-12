@@ -75,6 +75,7 @@ fun LibraryTopBar(
                 }
             }
         },
+        expandedHeight = 56.dp,
         windowInsets = WindowInsets(0),
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Transparent,

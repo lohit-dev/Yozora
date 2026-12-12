@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -107,7 +108,8 @@ fun PosterCard(
     Column(
         modifier
             .then(press.modifier)
-            .clickable(interactionSource = press.interactionSource, indication = null, role = Role.Button, onClick = onClick),
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(interactionSource = press.interactionSource, indication = ripple(), role = Role.Button, onClick = onClick),
     ) {
         Poster(cover = cover, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
             if (badge != null) {
