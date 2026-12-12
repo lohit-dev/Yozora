@@ -1,18 +1,15 @@
 package com.king_grey.yozora.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -75,9 +72,7 @@ fun PagerTabs(
                 maxLines = 1,
                 modifier = Modifier
                     .onSizeChanged { widths[index] = it.width }
-                    // Rounded, so the press ripple is a soft pill over the label, not a hard grey box.
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Tab) { onSelect(index) }
+                    .pressable({ onSelect(index) }, role = Role.Tab)
                     .padding(vertical = 12.dp),
             )
         }

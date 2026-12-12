@@ -27,8 +27,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * What Home draws. [feed] is null until the first load, or when it failed ([failed]); [airingToday] is the first
- * few episodes of the day; [avatar] is the signed-in user's picture, null when there is none.
+ * What Home draws. [feed] is null until the first load, or when it failed ([failed]); [airingToday] is the day's
+ * episodes, capped so the shelf stays short; [avatar] is the signed-in user's picture, null when there is none.
  */
 data class HomeUiState(
     val feed: HomeFeed? = null,
@@ -65,7 +65,7 @@ class HomeViewModel @Inject constructor(
             // The airing rows are a bonus: without them Home still shows everything else.
             schedule.episodesOn(day).catch { if (it is IOException) emit(emptyList()) else throw it }
         }
-        .map { it.take(AiringRows) }
+        .map { it.take(AiringLimit) }
 
     /** Null when AniList cannot be reached. */
     private val feed: Flow<HomeFeed?> = home.feed()
@@ -77,6 +77,6 @@ class HomeViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     private companion object {
-        const val AiringRows = 3
+        const val AiringLimit = 12
     }
 }

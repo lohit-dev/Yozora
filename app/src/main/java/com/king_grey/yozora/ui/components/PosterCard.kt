@@ -149,7 +149,6 @@ fun PosterCard(
     Column(
         modifier
             .then(press.modifier)
-            .clip(RoundedCornerShape(14.dp))
             .clickable(interactionSource = press.interactionSource, indication = null, role = Role.Button, onClick = onClick),
     ) {
         Poster(url = cover, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio)) {

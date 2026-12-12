@@ -3,7 +3,6 @@ package com.king_grey.yozora.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,10 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,14 +88,15 @@ private fun BarItem(
         animationSpec = tween(Motion.Short, easing = Motion.Standard),
         label = "tabTint",
     )
+    val press = rememberPressScale()
     Column(
         modifier = modifier
             .height(70.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .then(press.modifier)
             .selectable(
                 selected = selected,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(),
+                interactionSource = press.interactionSource,
+                indication = null,
                 role = Role.Tab,
                 onClick = onClick,
             )

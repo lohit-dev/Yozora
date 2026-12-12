@@ -43,6 +43,7 @@ import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.pagerBackGesture
 import com.king_grey.yozora.ui.schedule.components.EpisodeRow
 import com.king_grey.yozora.ui.schedule.components.WeekStrip
+import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import java.time.Instant
 import java.time.LocalDate
@@ -109,7 +110,7 @@ private fun WeekPager(
     val selected = state.days[pagerState.currentPage.coerceIn(state.days.indices)]
 
     Column(Modifier.contentWidth().fillMaxSize()) {
-        Enter(delayMs = 0, enabled = intro, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
+        Enter(delayMs = 0, enabled = intro, modifier = Modifier.padding(start = Space.Page, end = Space.Page, top = 16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.schedule_title), style = MaterialTheme.typography.headlineLarge, color = c.text)
                 AnimatedContent(targetState = MonthYear.format(selected), label = "month") { month ->
@@ -117,7 +118,7 @@ private fun WeekPager(
                 }
             }
         }
-        Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+        Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = Space.Page, end = Space.Page, top = 14.dp)) {
             WeekStrip(
                 days = state.days,
                 position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },

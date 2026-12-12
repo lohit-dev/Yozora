@@ -1,6 +1,7 @@
 package com.king_grey.yozora.ui.home.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +30,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +53,7 @@ import com.king_grey.yozora.ui.components.fadeBottom
 import com.king_grey.yozora.ui.components.pressable
 import com.king_grey.yozora.ui.components.rememberPressScale
 import com.king_grey.yozora.ui.components.rememberPosterBitmap
+import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import java.time.Duration
@@ -58,7 +64,16 @@ import java.util.Locale
 
 private val ClockFormat = DateTimeFormatter.ofPattern("HH:mm")
 
-/** The first episodes of today as native list items: a check once aired, a bell while still to come. */
+/** Rows in each page of the Airing today shelf. */
+private const val RowsPerPage = 3
+
+/** Share of the width one page takes, so the start of the next page peeks in and says "swipe". */
+private const val PageWidth = 0.88f
+
+/**
+ * Today's episodes as native list items, three to a page, with the pages scrolling sideways and snapping.
+ * A check once aired, a bell while still to come.
+ */
 @Composable
 fun AiringTodayRows(
     episodes: List<AiringEpisode>,
@@ -67,53 +82,73 @@ fun AiringTodayRows(
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val c = Yozora.colors
-    // ListItem insets its content by 16 dp; 4 more here lines the poster up with the 20 dp page margin.
-    Column(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        episodes.forEach { episode ->
-            val aired = !episode.airsAt.isAfter(now)
-            ListItem(
-                modifier = Modifier
-                    // Poster corner 12 plus the 8 dp ListItem padding around it keeps the press highlight concentric.
-                    .clip(RoundedCornerShape(20.dp))
-                    .pressable({ onOpen(episode.titleId) }),
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = {
-                    Poster(url = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 56.dp, height = 80.dp))
-                },
-                headlineContent = {
-                    Text(
-                        text = episode.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.5.sp),
-                        color = c.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                supportingContent = {
-                    Text(
-                        text = if (aired) {
-                            stringResource(R.string.home_airing_aired, episode.episode, ClockFormat.format(episode.airsAt.atZone(zone)))
-                        } else {
-                            stringResource(R.string.home_airing_in, episode.episode, untilLabel(Duration.between(now, episode.airsAt)))
-                        },
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp),
-                        color = c.text2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                trailingContent = {
-                    Icon(
-                        painterResource(if (aired) R.drawable.ic_check else R.drawable.ic_bell),
-                        contentDescription = null,
-                        tint = c.text2,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-            )
+    val pages = remember(episodes) { episodes.chunked(RowsPerPage) }
+    val listState = rememberLazyListState()
+    // ListItem insets its content by 16 dp, so this is what is left to reach the page margin.
+    LazyRow(
+        modifier = modifier,
+        state = listState,
+        contentPadding = PaddingValues(horizontal = Space.Page - 16.dp),
+        flingBehavior = rememberSnapFlingBehavior(listState),
+    ) {
+        items(pages, key = { it.first().id }, contentType = { "airingPage" }) { page ->
+            Column(Modifier.fillParentMaxWidth(if (pages.size > 1) PageWidth else 1f)) {
+                page.forEach { episode -> AiringRow(episode, now, zone, onOpen) }
+            }
         }
     }
+}
+
+@Composable
+private fun AiringRow(
+    episode: AiringEpisode,
+    now: Instant,
+    zone: ZoneId,
+    onOpen: (Long) -> Unit,
+) {
+    val c = Yozora.colors
+    val aired = !episode.airsAt.isAfter(now)
+    ListItem(
+        modifier = Modifier
+            // Poster corner 12 plus the 8 dp ListItem padding around it keeps the shape concentric.
+            // A whole row is a big target, so it presses in like a card and has no ripple.
+            .clip(RoundedCornerShape(20.dp))
+            .pressable({ onOpen(episode.titleId) }),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = {
+            Poster(url = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 64.dp, height = 92.dp))
+        },
+        headlineContent = {
+            Text(
+                text = episode.title,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 21.sp),
+                color = c.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        supportingContent = {
+            Text(
+                text = if (aired) {
+                    stringResource(R.string.home_airing_aired, episode.episode, ClockFormat.format(episode.airsAt.atZone(zone)))
+                } else {
+                    stringResource(R.string.home_airing_in, episode.episode, untilLabel(Duration.between(now, episode.airsAt)))
+                },
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                color = c.text2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingContent = {
+            Icon(
+                painterResource(if (aired) R.drawable.ic_check else R.drawable.ic_bell),
+                contentDescription = null,
+                tint = c.text2,
+                modifier = Modifier.size(22.dp),
+            )
+        },
+    )
 }
 
 /** "02:45": hours and minutes, which is all a once-a-minute clock can promise. */
@@ -134,7 +169,7 @@ fun SeasonBanner(
     Card(
         onClick = onClick,
         modifier = modifier
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = Space.Page)
             .fillMaxWidth()
             .height(170.dp)
             .then(press.modifier),
@@ -183,9 +218,9 @@ fun GenreGrid(
     onOpen: (GenreTile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = Space.Page), verticalArrangement = Arrangement.spacedBy(Space.Gap)) {
         genres.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.Gap)) {
                 pair.forEach { genre ->
                     val press = rememberPressScale()
                     Card(
@@ -232,7 +267,7 @@ fun CaughtUpFooter(
                 modifier = Modifier.fillMaxSize().fadeBottom(),
             )
         }
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 20.dp).width(230.dp)) {
+        Column(Modifier.align(Alignment.CenterStart).padding(start = Space.Page).width(230.dp)) {
             Text(stringResource(R.string.home_caught_up_title), style = YozoraText.Serif, color = c.text)
             Text(
                 text = stringResource(R.string.home_caught_up_body),

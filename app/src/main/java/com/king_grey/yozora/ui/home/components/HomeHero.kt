@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,8 +45,8 @@ import coil3.request.crossfade
 import com.king_grey.yozora.data.models.Featured
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.SurfaceIconButton
-import com.king_grey.yozora.ui.components.fadeBottom
 import com.king_grey.yozora.ui.theme.Motion
+import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 
 /** Light text for anything sitting on the artwork: it is dark under the scrim in every theme. */
@@ -77,7 +78,8 @@ fun HomeHero(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopCenter,
-            modifier = Modifier.fillMaxSize().fadeBottom(),
+            // No extra fade on the picture: the page-colour shade below already fades it, and both together ate most of it.
+            modifier = Modifier.fillMaxSize(),
         )
         // Keeps the status bar and the header legible over bright artwork.
         Box(
@@ -104,7 +106,7 @@ fun HomeHero(
                 .align(Alignment.TopStart)
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                .padding(start = Space.Page, end = Space.Page, top = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -128,7 +130,7 @@ fun HomeHero(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                .padding(start = Space.Page, end = Space.Page, bottom = 16.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(c.ok))
@@ -147,7 +149,8 @@ fun HomeHero(
                 style = MaterialTheme.typography.headlineLarge.copy(fontSize = 38.sp, lineHeight = 41.sp),
                 color = OnArt,
                 maxLines = 2,
-                modifier = Modifier.padding(top = 8.dp),
+                // A 38 sp letter carries side bearing that small text does not; 2 dp back puts the ink on the margin.
+                modifier = Modifier.padding(top = 8.dp).offset(x = (-2).dp),
             )
             Text(
                 text = (entry.genres.take(3) + listOfNotNull(entry.episodeMinutes?.let { stringResource(R.string.home_minutes, it) })).joinToString(" · "),

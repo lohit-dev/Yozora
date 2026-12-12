@@ -46,6 +46,7 @@ import com.king_grey.yozora.ui.library.components.AddAnimeFab
 import com.king_grey.yozora.ui.library.components.LibraryTopBar
 import com.king_grey.yozora.ui.library.components.StatusChips
 import com.king_grey.yozora.ui.theme.Motion
+import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraTheme
 import java.util.Locale
@@ -113,7 +114,7 @@ internal fun LibraryContent(
             Enter(delayMs = 0, enabled = intro, modifier = Modifier) {
                 LibraryTopBar(sort = state.sort, onSortChange = onSelectSort, onSearch = onAddAnime)
             }
-            Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+            Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = Space.Page, end = Space.Page, top = 14.dp)) {
                 PagerTabs(
                     labels = tabLabels,
                     position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
@@ -163,8 +164,8 @@ private fun ListsPage(
     LazyVerticalGrid(
         columns = MinColumns(minCellWidth = 150.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = Space.Page, end = Space.Page, top = 14.dp, bottom = Space.ScreenBottom),
+        horizontalArrangement = Arrangement.spacedBy(Space.Gap),
         verticalArrangement = Arrangement.Top,
     ) {
         if (!state.signedIn && state.loaded) {

@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.ui.components.Poster
+import com.king_grey.yozora.ui.components.pressable
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
@@ -66,9 +65,10 @@ fun EpisodeRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // The poster's 12 dp corner plus the 10 dp around it: the highlight is concentric with the poster.
+            // The poster's 12 dp corner plus the 10 dp around it, so the shape stays concentric with the poster.
+            // A whole row is a big target: it presses in like a card and has no ripple.
             .clip(RoundedCornerShape(22.dp))
-            .clickable(role = Role.Button, onClick = onClick),
+            .pressable(onClick),
     ) {
         Row(
             modifier = Modifier.padding(10.dp),

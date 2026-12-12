@@ -1,6 +1,8 @@
 package com.king_grey.yozora.ui.home.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,20 +12,19 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.rotate
@@ -39,14 +40,19 @@ import com.king_grey.yozora.data.models.ContinueEntry
 import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.data.models.RankedTitle
 import com.king_grey.yozora.ui.components.PosterCard
+import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import kotlin.math.abs
 
-private val ShelfPadding = PaddingValues(horizontal = 20.dp)
-private val ShelfGap = Arrangement.spacedBy(12.dp)
+private val ShelfPadding = PaddingValues(horizontal = Space.Page)
+private val ShelfGap = Arrangement.spacedBy(Space.Gap)
+private val HeaderHeight = 32.dp
 
-/** Section title on the left, a quiet link on the right. The two sit on one text baseline. */
+/**
+ * Section title on the left, a quiet link on the right. Every header is the same height, with or without a link,
+ * so the gap under it never changes from section to section.
+ */
 @Composable
 fun SectionHeader(
     title: String,
@@ -56,7 +62,7 @@ fun SectionHeader(
 ) {
     val c = Yozora.colors
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        modifier.fillMaxWidth().heightIn(min = HeaderHeight).padding(horizontal = Space.Page),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -67,17 +73,19 @@ fun SectionHeader(
             modifier = Modifier.weight(1f, fill = false),
         )
         if (actionLabel != null) {
-            // Material's own text button, trimmed to the design's quiet link: no extra touch padding, text colour 2.
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                TextButton(
-                    onClick = onAction,
-                    modifier = Modifier.offset(x = 8.dp).height(32.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = c.text2),
-                ) {
-                    Text(actionLabel, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+            // Not Material's TextButton: it is never narrower than 58 dp and centres its label, so a short link
+            // like "Airing" ended further left than "See all". This one always ends on the page margin.
+            Text(
+                text = actionLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.text2,
+                modifier = Modifier
+                    // The 8 dp of padding is the touch area; the offset gives it back so the text itself ends on the margin.
+                    .offset(x = 8.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClick = onAction)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
         }
     }
 }
