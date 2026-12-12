@@ -34,7 +34,7 @@
     <string name="home_browse_season">Browse season</string>
     <string name="home_browse_genre">Browse by genre</string>
     <string name="home_top_rated">Top rated</string>
-    <string name="home_error_title">Can't load Home</string>
+    <string name="home_error_title">Can\'t load Home</string>
     <string name="home_error_body">AniList could not be reached. Check your connection and open this tab again.</string>
     <string name="home_caught_up_title">You are all caught up</string>
     <string name="home_caught_up_body">New episodes and picks for you will show up here.</string>
@@ -62,7 +62,7 @@
     <string name="library_downloads_empty">Titles you save for offline will show up here.</string>
     <string name="library_signin_title">Sign in to see your lists</string>
     <string name="library_signin_body">Your AniList watching, planning and completed lists show up here.</string>
-    <string name="library_error_title">Can't load your library</string>
+    <string name="library_error_title">Can\'t load your library</string>
     <string name="library_error_body">AniList could not be reached. Check your connection and open this tab again.</string>
     <string name="library_add_anime">Add anime</string>
     <string name="filter">Filter</string>
