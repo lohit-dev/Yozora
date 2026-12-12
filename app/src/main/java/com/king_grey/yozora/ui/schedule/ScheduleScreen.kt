@@ -169,11 +169,12 @@ private fun DayPage(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 24.dp),
+        // 10 dp each side plus the 10 dp inside each row gives the 20 dp page margin, with room for the row's highlight.
+        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 18.dp, bottom = 24.dp),
     ) {
         item(key = "section") {
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 // Baseline aligned: the small count sits on the same line as the day name.
@@ -211,7 +212,7 @@ private fun DayPage(
                     nextUp = nextUp,
                     reminded = episode.id in reminders,
                     onToggleReminder = { onToggleReminder(episode) },
-                    onClick = { onOpenTitle(episode.id) },
+                    onClick = { onOpenTitle(episode.titleId) },
                 )
             }
         }

@@ -29,7 +29,8 @@ internal fun AppearanceHeader(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
-            .padding(horizontal = 8.dp),
+            // 10 dp plus the 10 dp around the 24 dp arrow in its 44 dp button puts the arrow on the 20 dp page margin.
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

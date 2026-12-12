@@ -2,6 +2,7 @@ package com.king_grey.yozora.ui.library.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -41,8 +42,9 @@ fun LibraryTopBar(
     val c = Yozora.colors
     var menuOpen by remember { mutableStateOf(false) }
     TopAppBar(
-        title = { Text(stringResource(R.string.library_title), style = MaterialTheme.typography.headlineLarge) },
-        modifier = modifier,
+        // The bar insets its title 16 dp and its last icon's glyph 16 dp; 4 dp more lines both up with the 20 dp page margin.
+        title = { Text(stringResource(R.string.library_title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 4.dp)) },
+        modifier = modifier.padding(end = 4.dp),
         actions = {
             IconButton(onClick = onSearch) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.library_search), modifier = Modifier.size(24.dp))

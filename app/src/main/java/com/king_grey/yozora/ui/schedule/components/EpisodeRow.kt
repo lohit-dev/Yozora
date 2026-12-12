@@ -66,11 +66,12 @@ fun EpisodeRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            // The poster's 12 dp corner plus the 10 dp around it: the highlight is concentric with the poster.
+            .clip(RoundedCornerShape(22.dp))
             .clickable(role = Role.Button, onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(vertical = 10.dp),
+            modifier = Modifier.padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.Top,
         ) {

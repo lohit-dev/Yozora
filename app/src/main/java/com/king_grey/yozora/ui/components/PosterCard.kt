@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -106,13 +105,16 @@ fun Poster(
     }
 }
 
-/** Small dark pill that sits on a poster: "E7 / 170". Always light text, whatever the theme. */
+/**
+ * Small dark tag on a poster: "E7 / 170". Always light text, whatever the theme.
+ * Its 6 dp corner is the poster's 14 dp corner minus the 8 dp it is inset, so the two corners are concentric.
+ */
 @Composable
 fun PosterBadge(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier
             .height(22.dp)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(6.dp))
             .background(Color(0x9E0B0B0A))
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
@@ -153,7 +155,7 @@ fun PosterCard(
         Poster(url = cover, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio)) {
             overlay()
             if (badge != null) {
-                PosterBadge(badge, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 10.dp))
+                PosterBadge(badge, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 8.dp))
             }
         }
         Column(Modifier.padding(top = 8.dp)) {

@@ -74,8 +74,9 @@ fun AiringTodayRows(
             val aired = !episode.airsAt.isAfter(now)
             ListItem(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .pressable({ onOpen(episode.id) }),
+                    // Poster corner 12 plus the 8 dp ListItem padding around it keeps the press highlight concentric.
+                    .clip(RoundedCornerShape(20.dp))
+                    .pressable({ onOpen(episode.titleId) }),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = {
                     Poster(url = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 56.dp, height = 80.dp))

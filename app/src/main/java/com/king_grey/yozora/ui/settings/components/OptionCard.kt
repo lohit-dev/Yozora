@@ -39,7 +39,8 @@ import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraTheme
 
 private val CardShape = RoundedCornerShape(16.dp)
-internal val PreviewShape = RoundedCornerShape(10.dp)
+// Concentric with the card: its 16 dp corner minus the 10 dp padding around the preview.
+internal val PreviewShape = RoundedCornerShape(6.dp)
 private val PreviewHeight = 96.dp
 
 /**

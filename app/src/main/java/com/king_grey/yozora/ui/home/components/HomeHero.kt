@@ -162,7 +162,8 @@ fun HomeHero(
                     modifier = Modifier.weight(1f).height(48.dp),
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
-                    contentPadding = PaddingValues(horizontal = 22.dp),
+                    // The play icon has air inside its box, so it takes 4 dp less padding than the label side.
+                    contentPadding = PaddingValues(start = 18.dp, end = 22.dp),
                 ) {
                     Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
