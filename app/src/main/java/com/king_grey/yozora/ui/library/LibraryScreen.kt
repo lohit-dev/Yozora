@@ -41,7 +41,6 @@ import com.king_grey.yozora.ui.components.PosterCard
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.library.components.AddAnimeFab
 import com.king_grey.yozora.ui.library.components.LibraryHeader
-import com.king_grey.yozora.ui.library.components.SortRow
 import com.king_grey.yozora.ui.library.components.StatusChips
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
@@ -106,7 +105,7 @@ internal fun LibraryContent(
     Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.contentWidth(max = 900.dp).fillMaxSize()) {
             Enter(delayMs = 0, enabled = intro, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp)) {
-                LibraryHeader(state.syncedMinutesAgo)
+                LibraryHeader(sort = state.sort, onSortChange = onSelectSort, onSearch = onAddAnime)
             }
             Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
                 PagerTabs(
@@ -122,7 +121,6 @@ internal fun LibraryContent(
                         state = state,
                         intro = intro,
                         onSelectStatus = onSelectStatus,
-                        onSelectSort = onSelectSort,
                         onOpenTitle = onOpenTitle,
                     )
                     else -> EmptyState(
@@ -149,7 +147,6 @@ private fun ListsPage(
     state: LibraryUiState,
     intro: Boolean,
     onSelectStatus: (WatchStatus) -> Unit,
-    onSelectSort: (LibrarySort) -> Unit,
     onOpenTitle: (Long) -> Unit,
 ) {
     LazyVerticalGrid(
@@ -160,15 +157,7 @@ private fun ListsPage(
         verticalArrangement = Arrangement.Top,
     ) {
         fullWidth("chips") {
-            StatusChips(state.status, state.counts, onSelectStatus)
-        }
-        fullWidth("sort") {
-            SortRow(
-                sort = state.sort,
-                onSortChange = onSelectSort,
-                onFilter = { /* The filters sheet comes later. */ },
-                modifier = Modifier.padding(top = 18.dp, bottom = 14.dp),
-            )
+            StatusChips(state.status, state.counts, onSelectStatus, Modifier.padding(bottom = 18.dp))
         }
 
         if (state.entries.isEmpty()) {

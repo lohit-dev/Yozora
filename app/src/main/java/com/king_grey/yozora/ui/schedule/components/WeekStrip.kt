@@ -29,7 +29,7 @@ import java.util.Locale
 import kotlin.math.abs
 
 private val Gap = 6.dp
-private val Corner = 14.dp
+private val Corner = 16.dp
 
 /**
  * Seven day tiles in a row. The white pill is not part of any tile: it is drawn at [position]
@@ -75,19 +75,19 @@ private fun DayTile(day: LocalDate, index: Int, position: () -> Float, onClick: 
         modifier = modifier
             .then(press.modifier)
             .clickable(interactionSource = press.interactionSource, indication = null, role = Role.Tab, onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 13.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
-            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.2.sp),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
             color = lerp(c.text2, c.onBtn.copy(alpha = 0.7f), onPill),
             maxLines = 1,
         )
         Text(
             text = day.dayOfMonth.toString(),
-            style = YozoraText.Mono.copy(fontSize = 15.sp, lineHeight = 21.75.sp, fontWeight = FontWeight.Medium),
+            style = YozoraText.Mono.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
             color = lerp(c.text, c.onBtn, onPill),
         )
     }

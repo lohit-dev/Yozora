@@ -68,36 +68,36 @@ fun EpisodeRow(
         color = Color.Transparent,
     ) {
         Row(
-            modifier = Modifier.padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Poster(cover = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 62.dp, height = 90.dp))
+            Poster(cover = episode.cover, radius = 14.dp, modifier = Modifier.size(width = 74.dp, height = 108.dp))
             Column(Modifier.weight(1f).padding(top = 2.dp)) {
                 Text(
                     text = episode.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.5.sp),
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp),
                     color = c.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(R.string.schedule_episode, episode.episode),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
                     color = c.text2,
                 )
                 Row(
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // The air time leads the line, then how long until it: "09:30 · in 03:54:06".
                     Text(
                         text = TimeFormat.format(episode.airsAt.atZone(zone)),
-                        style = YozoraText.Mono.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp, fontWeight = FontWeight.Medium),
+                        style = YozoraText.Mono.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
                         color = c.text,
                     )
-                    Text("·", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp), color = c.text2)
+                    Text("·", style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.text2)
                     Countdown(episode, now, nextUp)
                 }
             }
@@ -105,6 +105,7 @@ fun EpisodeRow(
             FilledIconToggleButton(
                 checked = reminded,
                 onCheckedChange = { onToggleReminder() },
+                modifier = Modifier.size(48.dp),
                 colors = IconButtonDefaults.filledIconToggleButtonColors(
                     containerColor = c.surface2,
                     contentColor = c.text,
@@ -123,7 +124,7 @@ fun EpisodeRow(
                     Icon(
                         painterResource(if (on) R.drawable.ic_check else R.drawable.ic_bell),
                         contentDescription = stringResource(if (on) R.string.schedule_reminder_on else R.string.schedule_remind_me),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
@@ -140,7 +141,7 @@ private fun Countdown(episode: AiringEpisode, now: State<Instant>, nextUp: State
     Text(
         text = if (aired) stringResource(R.string.schedule_aired) else stringResource(R.string.schedule_in, formatCountdown(remaining)),
         // Not mono in the design: Geist with tabular figures, so the digits do not jitter as they tick.
-        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp, fontFeatureSettings = "tnum"),
+        style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
         color = when {
             aired -> c.text
             nextUp.value == episode.id -> c.ok

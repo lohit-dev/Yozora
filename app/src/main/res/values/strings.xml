@@ -17,7 +17,8 @@
 
 
     <string name="library_title">Library</string>
-    <string name="library_synced">Synced with AniList · %1$s</string>
+    <string name="library_search">Search</string>
+    <string name="library_more">More options</string>
     <string name="library_tab_lists">Lists</string>
     <string name="library_tab_history">History</string>
     <string name="library_tab_downloads">Downloads</string>

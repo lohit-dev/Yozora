@@ -24,8 +24,6 @@ data class LibraryUiState(
     val entries: List<LibraryEntry> = emptyList(),
     val counts: Map<WatchStatus, Int> = emptyMap(),
     val total: Int = 0,
-    /** Minutes since the last AniList sync. */
-    val syncedMinutesAgo: Int = 2,
 )
 
 @HiltViewModel
