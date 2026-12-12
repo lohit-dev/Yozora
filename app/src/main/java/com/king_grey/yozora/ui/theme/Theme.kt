@@ -1,6 +1,8 @@
 package com.king_grey.yozora.ui.theme
 
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -60,10 +62,11 @@ fun YozoraTheme(
 ) {
     val colors = theme.colors.animated()
     CompositionLocalProvider(LocalYozoraColors provides colors) {
-        MaterialTheme(
+        MaterialExpressiveTheme(
             colorScheme = colors.toMaterial(),
             typography = YozoraTypography,
             content = content,
+            motionScheme = MotionScheme.expressive()
         )
     }
 }
