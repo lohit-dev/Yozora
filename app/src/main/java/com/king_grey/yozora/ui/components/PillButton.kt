@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.ui.theme.Yozora
 
@@ -35,6 +36,7 @@ fun PillButton(
     modifier: Modifier = Modifier,
     filled: Boolean = false,
     @DrawableRes leadingIcon: Int? = null,
+    height: Dp = 52.dp,
 ) {
     val c = Yozora.colors
     val container = if (filled) c.btn else c.surface2
@@ -45,7 +47,7 @@ fun PillButton(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(height)
             .then(press.modifier)
             .clip(CircleShape)
             .background(container)

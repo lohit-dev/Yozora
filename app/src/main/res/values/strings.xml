@@ -6,6 +6,35 @@
     <string name="tab_library">Library</string>
     <string name="tab_airing">Airing</string>
 
+    <string name="home_for_you">For you</string>
+    <string name="home_profile">Profile and appearance</string>
+    <string name="home_continue_label">Continue · S%1$d E%2$d</string>
+    <string name="home_continue_label_open">Continue · E%1$d</string>
+    <string name="home_resume">Resume</string>
+    <string name="home_details">Details</string>
+    <string name="home_hero_meta">%1$s · %2$d min left</string>
+    <string name="home_hero_meta_only">%1$d min left</string>
+    <string name="home_left_season">S%1$d · E%2$d · %3$dm left</string>
+    <string name="home_left_open">E%1$d · %2$dm left</string>
+    <string name="home_continue_watching">Continue watching</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_trending">Trending now</string>
+    <string name="home_airing_today">Airing today</string>
+    <string name="home_airing_link">Airing</string>
+    <string name="home_airing_aired">Episode %1$d · Aired %2$s</string>
+    <string name="home_airing_in">Episode %1$d · in %2$s</string>
+    <string name="home_because">Because you watched %1$s</string>
+    <string name="home_new_season">New season</string>
+    <string name="home_series_airing">%1$d series airing now</string>
+    <string name="home_browse_season">Browse season</string>
+    <string name="home_browse_genre">Browse by genre</string>
+    <string name="home_top_rated">Top rated</string>
+    <string name="home_caught_up_title">You are all caught up</string>
+    <string name="home_caught_up_body">New episodes and picks for you will show up here.</string>
+    <string name="home_browse_this_season">Browse this season</string>
+    <string name="home_rank_up">▲ %1$d</string>
+    <string name="home_rank_down">▼ %1$d</string>
+
     <string name="appearance_title">Appearance</string>
     <string name="appearance_theme">THEME</string>
     <string name="appearance_navigation">NAVIGATION</string>

@@ -40,6 +40,7 @@ import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.contentWidth
+import com.king_grey.yozora.ui.components.pagerBackGesture
 import com.king_grey.yozora.ui.schedule.components.EpisodeRow
 import com.king_grey.yozora.ui.schedule.components.WeekStrip
 import com.king_grey.yozora.ui.theme.Yozora
@@ -125,7 +126,8 @@ private fun WeekPager(
         }
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.weight(1f),
+            // Back from another day returns to today before it leaves the tab.
+            modifier = Modifier.weight(1f).pagerBackGesture(pagerState, homePage = startPage, animateTo = { goToDay(it) }),
             // The neighbouring day is composed ahead of the swipe, so its rows are ready when it slides in.
             beyondViewportPageCount = 1,
         ) { page ->

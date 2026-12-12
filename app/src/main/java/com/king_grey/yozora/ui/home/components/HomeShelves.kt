@@ -1,0 +1,169 @@
+package com.king_grey.yozora.ui.home.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.king_grey.yozora.R
+import com.king_grey.yozora.data.models.ContinueEntry
+import com.king_grey.yozora.data.models.HomeTitle
+import com.king_grey.yozora.data.models.RankedTitle
+import com.king_grey.yozora.ui.components.PosterCard
+import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.theme.YozoraText
+
+private val ShelfPadding = PaddingValues(horizontal = 20.dp)
+private val ShelfGap = Arrangement.spacedBy(12.dp)
+
+/** Section title on the left, a quiet link on the right. The two sit on one text baseline. */
+@Composable
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
+) {
+    val c = Yozora.colors
+    Row(modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = c.text,
+            modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
+        )
+        if (actionLabel != null) {
+            Text(
+                text = actionLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.text2,
+                modifier = Modifier
+                    .alignByBaseline()
+                    .clickable(role = Role.Button, onClick = onAction)
+                    .padding(start = 12.dp),
+            )
+        }
+    }
+}
+
+/** Wide cards with a thin progress line along the bottom edge. */
+@Composable
+fun ContinueShelf(
+    items: List<ContinueEntry>,
+    onOpen: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(modifier, contentPadding = ShelfPadding, horizontalArrangement = ShelfGap) {
+        items(items, key = { it.id }) { entry ->
+            PosterCard(
+                cover = entry.cover,
+                title = entry.title,
+                meta = if (entry.season != null) {
+                    stringResource(R.string.home_left_season, entry.season, entry.episode, entry.minutesLeft)
+                } else {
+                    stringResource(R.string.home_left_open, entry.episode, entry.minutesLeft)
+                },
+                onClick = { onOpen(entry.id) },
+                modifier = Modifier.width(236.dp),
+                aspectRatio = 16f / 9f,
+                overlay = { ProgressLine(entry.progress, Modifier.align(Alignment.BottomStart)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProgressLine(progress: Float, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.28f))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).background(OnArt))
+    }
+}
+
+/** Posters with a big outlined rank number over a dark fade, and how far each moved. */
+@Composable
+fun TrendingShelf(
+    items: List<RankedTitle>,
+    onOpen: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val strokePx = with(LocalDensity.current) { 2.dp.toPx() }
+    LazyRow(modifier, contentPadding = ShelfPadding, horizontalArrangement = ShelfGap) {
+        items(items, key = { it.title.id }) { ranked ->
+            val change = when {
+                ranked.change > 0 -> "  " + stringResource(R.string.home_rank_up, ranked.change)
+                ranked.change < 0 -> "  " + stringResource(R.string.home_rank_down, -ranked.change)
+                else -> ""
+            }
+            PosterCard(
+                cover = ranked.title.cover,
+                title = ranked.title.title,
+                meta = ranked.title.meta + change,
+                onClick = { onOpen(ranked.title.id) },
+                modifier = Modifier.width(136.dp),
+                overlay = {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.68f)
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to Color.Black.copy(alpha = 0f),
+                                    0.62f to Color.Black.copy(alpha = 0.72f),
+                                    1f to Color.Black.copy(alpha = 0.94f),
+                                ),
+                            ),
+                    )
+                    Text(
+                        text = ranked.rank.toString(),
+                        style = YozoraText.Rank.copy(drawStyle = Stroke(width = strokePx)),
+                        color = Color.White,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 2.dp),
+                    )
+                },
+            )
+        }
+    }
+}
+
+/** Plain poster shelf; [cardWidth] is 120 for recommendations and 110 for Top rated, as in the design. */
+@Composable
+fun PosterShelf(
+    items: List<HomeTitle>,
+    cardWidth: Dp,
+    onOpen: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(modifier, contentPadding = ShelfPadding, horizontalArrangement = ShelfGap) {
+        items(items, key = { it.id }) { item ->
+            PosterCard(
+                cover = item.cover,
+                title = item.title,
+                meta = item.meta,
+                onClick = { onOpen(item.id) },
+                modifier = Modifier.width(cardWidth),
+            )
+        }
+    }
+}

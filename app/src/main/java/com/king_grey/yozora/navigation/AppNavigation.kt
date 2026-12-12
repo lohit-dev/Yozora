@@ -15,7 +15,7 @@ import androidx.navigation.compose.rememberNavController
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.components.YozoraBottomBar
-import com.king_grey.yozora.ui.debug.ThemeShowcase
+import com.king_grey.yozora.ui.home.HomeScreen
 import com.king_grey.yozora.ui.library.LibraryScreen
 import com.king_grey.yozora.ui.onboarding.OnboardingScreen
 import com.king_grey.yozora.ui.placeholder.PlaceholderScreen
@@ -93,21 +93,30 @@ fun AppNavigation(
                     onSkip = ::enterApp,
                 )
             }
-            // Home is the theme showcase for now so themes stay switchable.
+            // Home. Its profile picture opens Appearance, which is where themes are switched.
             composable(
                 route = Tab.Home.route,
                 enterTransition = {
                     if (initialState.destination.route == Routes.Onboarding) NavTransitions.IntroEnter else NavTransitions.TabEnter
                 },
             ) {
-                ThemeShowcase(
-                    theme = settings.theme,
-                    onThemeChange = onThemeChange,
-                    onOpenAppearance = { navController.navigate(Routes.Appearance) },
+                HomeScreen(
+                    // The title screen does not exist yet; taps will open it.
+                    onOpenTitle = {},
+                    // No profile screen yet, so the picture opens Appearance (theme and navigation style).
+                    onOpenProfile = { navController.navigate(Routes.Appearance) },
+                    onOpenLibrary = { openTab(Tab.Library) },
+                    onOpenSearch = { openTab(Tab.Search) },
+                    onOpenAiring = { openTab(Tab.Airing) },
                     modifier = tabModifier,
                 )
             }
-            composable(Routes.Appearance) {
+            composable(
+                route = Routes.Appearance,
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
                 AppearanceScreen(
                     settings = settings,
                     onThemeChange = onThemeChange,

@@ -37,6 +37,7 @@ import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.MinColumns
 import com.king_grey.yozora.ui.components.PagerTabs
+import com.king_grey.yozora.ui.components.pagerBackGesture
 import com.king_grey.yozora.ui.components.PosterCard
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.library.components.AddAnimeFab
@@ -115,7 +116,10 @@ internal fun LibraryContent(
                 )
             }
 
-            HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f).pagerBackGesture(pagerState, homePage = PageLists),
+            ) { page ->
                 when (page) {
                     PageLists -> ListsPage(
                         state = state,

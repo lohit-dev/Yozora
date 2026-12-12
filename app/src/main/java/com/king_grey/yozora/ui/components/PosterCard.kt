@@ -102,6 +102,8 @@ fun PosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     badge: String? = null,
+    aspectRatio: Float = 2f / 3f,
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val c = Yozora.colors
     val press = rememberPressScale()
@@ -111,7 +113,8 @@ fun PosterCard(
             .clip(RoundedCornerShape(14.dp))
             .clickable(interactionSource = press.interactionSource, indication = ripple(), role = Role.Button, onClick = onClick),
     ) {
-        Poster(cover = cover, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+        Poster(cover = cover, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio)) {
+            overlay()
             if (badge != null) {
                 PosterBadge(badge, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 10.dp))
             }

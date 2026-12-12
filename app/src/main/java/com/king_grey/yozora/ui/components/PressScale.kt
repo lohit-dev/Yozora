@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.Stable
@@ -40,4 +42,13 @@ fun rememberPressScale(pressedScale: Float = 0.97f): PressScale {
         label = "pressScale",
     )
     return remember(interaction, scale) { PressScale(interaction, scale) }
+}
+
+/** Tappable with the same press-in as everything else and no ripple, for banners and tiles that are one big button. */
+@Composable
+fun Modifier.pressable(onClick: () -> Unit, role: Role = Role.Button): Modifier {
+    val press = rememberPressScale()
+    return this
+        .then(press.modifier)
+        .clickable(interactionSource = press.interactionSource, indication = null, role = role, onClick = onClick)
 }

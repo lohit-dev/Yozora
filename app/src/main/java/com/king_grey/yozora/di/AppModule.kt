@@ -1,6 +1,8 @@
 package com.king_grey.yozora.di
 
+import com.king_grey.yozora.data.repositories.HomeRepository
 import com.king_grey.yozora.data.repositories.LibraryRepository
+import com.king_grey.yozora.data.repositories.SampleHomeRepository
 import com.king_grey.yozora.data.repositories.SampleLibraryRepository
 import com.king_grey.yozora.data.repositories.SampleScheduleRepository
 import com.king_grey.yozora.data.repositories.ScheduleRepository
@@ -22,6 +24,9 @@ abstract class AppModule {
 
     @Binds
     abstract fun scheduleRepository(impl: SampleScheduleRepository): ScheduleRepository
+
+    @Binds
+    abstract fun homeRepository(impl: SampleHomeRepository): HomeRepository
 
     companion object {
         /** One clock for everything that needs "now", so tests can fix the time. */
