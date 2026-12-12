@@ -70,7 +70,8 @@ class AniListHomeRepository @Inject constructor(
             .filter { it.status == WatchStatus.Watching }
             .sortedByDescending { it.updatedAt }
             .take(MaxContinue)
-        val trending = browse.trending.mapNotNull { it.toHomeTitle() }.mapIndexed { i, title -> RankedTitle(title, rank = i + 1) }
+        val trending = browse.trending.mapNotNull { it.toHomeTitle() }
+            .mapIndexed { i, title -> RankedTitle(title, rank = i + 1) }
         val hero = watching.firstOrNull()?.toFeatured()
             ?: browse.trending.firstNotNullOfOrNull { it.toFeatured() }
             ?: throw AniListException("AniList returned no trending titles")
@@ -79,7 +80,9 @@ class AniListHomeRepository @Inject constructor(
         val seed = entries
             .filter { it.status == WatchStatus.Watching || it.status == WatchStatus.Completed }
             .maxByOrNull { it.updatedAt }
-        val recommended = seed?.let { recommendationsFor(it, owned = entries.mapTo(HashSet()) { e -> e.id }) }.orEmpty()
+        val recommended =
+            seed?.let { recommendationsFor(it, owned = entries.mapTo(HashSet()) { e -> e.id }) }
+                .orEmpty()
 
         val today = LocalDate.now(clock)
         return HomeFeed(
@@ -88,14 +91,20 @@ class AniListHomeRepository @Inject constructor(
             trending = trending,
             recommendedFor = seed?.title.takeIf { recommended.isNotEmpty() },
             recommended = recommended.ifEmpty { browse.popular.mapNotNull { it.toHomeTitle() } },
-            season = SeasonSpotlight(Season.of(today), seasonYear(today), browse.seasonCount, browse.seasonCover),
+            season = SeasonSpotlight(
+                Season.of(today),
+                seasonYear(today),
+                browse.seasonCount,
+                browse.seasonCover
+            ),
             genres = browse.genres,
             topRated = browse.top.mapNotNull { it.toHomeTitle() },
         )
     }
 
     private suspend fun browse(): Browse = browseLock.withLock {
-        browseCache?.takeIf { Duration.between(it.fetchedAt, clock.instant()) < Ttl }?.let { return it.browse }
+        browseCache?.takeIf { Duration.between(it.fetchedAt, clock.instant()) < Ttl }
+            ?.let { return it.browse }
         val today = LocalDate.now(clock)
         val reply = client.query(
             query = BrowseQuery,

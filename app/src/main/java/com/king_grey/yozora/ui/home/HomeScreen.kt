@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -50,6 +51,7 @@ import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /** How long the first reveal lasts; sections that scroll in after it just appear. */
 private const val IntroMillis = 1_000L
@@ -74,7 +76,7 @@ fun HomeScreen(
     val c = Yozora.colors
     var intro by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
-        delay(IntroMillis)
+        delay(IntroMillis.milliseconds)
         intro = false
     }
     val listState = rememberLazyListState()
