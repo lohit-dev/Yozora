@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -68,8 +71,9 @@ fun WeekStrip(
 @Composable
 private fun DayTile(day: LocalDate, index: Int, position: () -> Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    // 1 while the pill is on this tile, 0 once it is a tile away.
-    val onPill = (1f - abs(position() - index)).coerceIn(0f, 1f)
+    // 1 while the pill is on this tile, 0 once it is a tile away. Derived, so only the tiles the pill
+    // is passing recompose while it moves; the other five see 0 on every frame and are skipped.
+    val onPill by remember { derivedStateOf { (1f - abs(position() - index)).coerceIn(0f, 1f) } }
     val press = rememberPressScale()
     Column(
         modifier = modifier

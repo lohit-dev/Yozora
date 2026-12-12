@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,6 +51,8 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sign
 
 private val MonthYear = DateTimeFormatter.ofPattern("MMM yyyy")
 
@@ -117,10 +120,15 @@ private fun WeekPager(
             WeekStrip(
                 days = state.days,
                 position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-                onSelect = { page -> scope.launch { pagerState.animateScrollToPage(page) } },
+                onSelect = { page -> scope.launch { pagerState.goToDay(page) } },
             )
         }
-        HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f),
+            // The neighbouring day is composed ahead of the swipe, so its rows are ready when it slides in.
+            beyondViewportPageCount = 1,
+        ) { page ->
             val day = state.days[page]
             DayPage(
                 day = day,
@@ -190,7 +198,7 @@ private fun DayPage(
                 )
             }
         }
-        itemsIndexed(episodes, key = { _, episode -> episode.id }) { index, episode ->
+        itemsIndexed(episodes, key = { _, episode -> episode.id }, contentType = { _, _ -> "episode" }) { index, episode ->
             Enter(delayMs = 140 + index * 70, enabled = intro) {
                 EpisodeRow(
                     episode = episode,
@@ -204,6 +212,17 @@ private fun DayPage(
             }
         }
     }
+}
+
+/**
+ * Animates to [page], but only ever across one page. A longer jump (Monday to Saturday) first lands
+ * next to the target without animation, so the days in between are never composed and scrolled through.
+ */
+private suspend fun PagerState.goToDay(page: Int) {
+    val distance = page - currentPage
+    if (distance == 0) return
+    if (abs(distance) > 1) scrollToPage(page - distance.sign)
+    animateScrollToPage(page)
 }
 
 /** "Today", "Tomorrow", "Yesterday", otherwise the weekday ("Wednesday"). */

@@ -40,7 +40,7 @@ import com.king_grey.yozora.ui.components.PagerTabs
 import com.king_grey.yozora.ui.components.PosterCard
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.library.components.AddAnimeFab
-import com.king_grey.yozora.ui.library.components.LibraryHeader
+import com.king_grey.yozora.ui.library.components.LibraryTopBar
 import com.king_grey.yozora.ui.library.components.StatusChips
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
@@ -104,8 +104,8 @@ internal fun LibraryContent(
 
     Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.contentWidth(max = 900.dp).fillMaxSize()) {
-            Enter(delayMs = 0, enabled = intro, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp)) {
-                LibraryHeader(sort = state.sort, onSortChange = onSelectSort, onSearch = onAddAnime)
+            Enter(delayMs = 0, enabled = intro, modifier = Modifier.padding(top = 8.dp)) {
+                LibraryTopBar(sort = state.sort, onSortChange = onSelectSort, onSearch = onAddAnime)
             }
             Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
                 PagerTabs(

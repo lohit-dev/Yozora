@@ -1,10 +1,7 @@
 package com.king_grey.yozora.ui.library.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -13,13 +10,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -29,11 +28,11 @@ import com.king_grey.yozora.ui.library.label
 import com.king_grey.yozora.ui.theme.Yozora
 
 /**
- * Top bar in the Material style: the title on the left, search and an overflow menu on the right.
- * The overflow menu is where the sort order lives.
+ * Material 3 [TopAppBar]: the title on the left, search and an overflow menu on the right.
+ * The overflow menu is where the sort order lives. The screen already pads for the status bar.
  */
 @Composable
-fun LibraryHeader(
+fun LibraryTopBar(
     sort: LibrarySort,
     onSortChange: (LibrarySort) -> Unit,
     onSearch: () -> Unit,
@@ -41,20 +40,16 @@ fun LibraryHeader(
 ) {
     val c = Yozora.colors
     var menuOpen by remember { mutableStateOf(false) }
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.library_title), style = MaterialTheme.typography.headlineLarge, color = c.text)
-        // Pulled right by the icon buttons' own padding so the glyphs line up with the screen margin.
-        Row(Modifier.offset(x = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    TopAppBar(
+        title = { Text(stringResource(R.string.library_title), style = MaterialTheme.typography.headlineLarge) },
+        modifier = modifier,
+        actions = {
             IconButton(onClick = onSearch) {
-                Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.library_search), tint = c.text, modifier = Modifier.size(24.dp))
+                Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.library_search), modifier = Modifier.size(24.dp))
             }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
-                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.library_more), tint = c.text, modifier = Modifier.size(24.dp))
+                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.library_more), modifier = Modifier.size(24.dp))
                 }
                 DropdownMenu(
                     expanded = menuOpen,
@@ -79,6 +74,13 @@ fun LibraryHeader(
                     }
                 }
             }
-        }
-    }
+        },
+        windowInsets = WindowInsets(0),
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
+            titleContentColor = c.text,
+            actionIconContentColor = c.text,
+        ),
+    )
 }
