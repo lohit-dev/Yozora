@@ -77,7 +77,7 @@ fun AiringTodayRows(
                     .pressable({ onOpen(episode.id) }),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = {
-                    Poster(cover = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 56.dp, height = 80.dp))
+                    Poster(url = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 56.dp, height = 80.dp))
                 },
                 headlineContent = {
                     Text(

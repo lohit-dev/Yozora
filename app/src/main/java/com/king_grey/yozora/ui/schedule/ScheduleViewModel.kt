@@ -6,6 +6,7 @@ import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.data.repositories.ScheduleRepository
 import com.king_grey.yozora.utils.weekContaining
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -38,7 +40,11 @@ data class ScheduleUiState(
     /** Ids of episodes whose reminder is on, after the user's taps are applied. */
     val reminders: Set<Long> = emptySet(),
     val loaded: Boolean = false,
+    /** True when AniList could not be reached, so an empty day must not claim that nothing airs. */
+    val failed: Boolean = false,
 )
+
+private typealias Week = Map<LocalDate, List<AiringEpisode>>
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -68,22 +74,28 @@ class ScheduleViewModel @Inject constructor(
     /** Taps on the bell: episode id to the new state. Wins over the saved state. */
     private val reminderTaps = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
 
-    /** Every day of the current week with its episodes; a new week replaces it when midnight crosses a week boundary. */
-    private val week: Flow<Map<LocalDate, List<AiringEpisode>>> = today
+    /** Every day of the current week with its episodes, or null when AniList cannot be reached. A new week replaces it at midnight. */
+    private val week: Flow<Week?> = today
         .map { weekContaining(it, firstDayOfWeek) }
         .distinctUntilChanged()
         .flatMapLatest { days ->
-            combine(days.map { repository.episodesOn(it) }) { perDay -> days.zip(perDay.toList()).toMap() }
+            repository.episodesIn(days)
+                .map<Week, Week?> { it }
+                .catch { if (it is IOException) emit(null) else throw it }
         }
 
     val state: StateFlow<ScheduleUiState> = combine(today, week, reminderTaps) { current, byDay, taps ->
-        ScheduleUiState(
-            today = current,
-            days = byDay.keys.toList(),
-            episodes = byDay,
-            reminders = byDay.values.flatten().filter { taps[it.id] ?: it.reminder }.mapTo(HashSet()) { it.id },
-            loaded = true,
-        )
+        if (byDay == null) {
+            ScheduleUiState(today = current, days = weekContaining(current, firstDayOfWeek), loaded = true, failed = true)
+        } else {
+            ScheduleUiState(
+                today = current,
+                days = byDay.keys.toList(),
+                episodes = byDay,
+                reminders = byDay.values.flatten().filter { taps[it.id] ?: it.reminder }.mapTo(HashSet()) { it.id },
+                loaded = true,
+            )
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

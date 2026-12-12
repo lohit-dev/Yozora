@@ -80,6 +80,8 @@
     </plurals>
     <string name="schedule_empty_title">Nothing airing</string>
     <string name="schedule_empty_body">No episodes from the shows we follow air on this day.</string>
+    <string name="schedule_error_title">Can\'t load the schedule</string>
+    <string name="schedule_error_body">AniList could not be reached. Check your connection and open this tab again.</string>
     <string name="schedule_episode">Episode %1$d</string>
     <string name="schedule_aired">Aired</string>
     <string name="schedule_in">in %1$s</string>

@@ -74,7 +74,7 @@ fun EpisodeRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Poster(cover = episode.cover, radius = 14.dp, modifier = Modifier.size(width = 74.dp, height = 108.dp))
+            Poster(url = episode.cover, radius = 14.dp, modifier = Modifier.size(width = 74.dp, height = 108.dp))
             Column(Modifier.weight(1f).padding(top = 2.dp)) {
                 Text(
                     text = episode.title,

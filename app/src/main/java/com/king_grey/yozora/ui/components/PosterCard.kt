@@ -21,18 +21,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
@@ -67,6 +72,36 @@ fun Poster(
                 modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
             )
         }
+        content()
+    }
+}
+
+/**
+ * A poster loaded from [url] with Coil, on its surface colour while it loads or if it fails.
+ * Same frame as the bundled-drawable overload above.
+ */
+@Composable
+fun Poster(
+    url: String,
+    radius: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit = {},
+) {
+    val context = LocalContext.current
+    val request = remember(url) {
+        ImageRequest.Builder(context).data(url.ifEmpty { null }).crossfade(Motion.Medium).build()
+    }
+    Box(
+        modifier
+            .clip(RoundedCornerShape(radius))
+            .background(Yozora.colors.surface2),
+    ) {
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
         content()
     }
 }

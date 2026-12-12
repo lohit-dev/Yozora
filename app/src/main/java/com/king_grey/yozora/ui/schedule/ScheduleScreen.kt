@@ -137,6 +137,7 @@ private fun WeekPager(
                 today = state.today,
                 episodes = state.episodes[day].orEmpty(),
                 loaded = state.loaded,
+                failed = state.failed,
                 reminders = state.reminders,
                 now = now,
                 zone = zone,
@@ -154,6 +155,7 @@ private fun DayPage(
     today: LocalDate,
     episodes: List<AiringEpisode>,
     loaded: Boolean,
+    failed: Boolean,
     reminders: Set<Long>,
     now: State<Instant>,
     zone: ZoneId,
@@ -194,8 +196,8 @@ private fun DayPage(
         if (loaded && episodes.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
-                    title = stringResource(R.string.schedule_empty_title),
-                    body = stringResource(R.string.schedule_empty_body),
+                    title = stringResource(if (failed) R.string.schedule_error_title else R.string.schedule_empty_title),
+                    body = stringResource(if (failed) R.string.schedule_error_body else R.string.schedule_empty_body),
                     modifier = Modifier.padding(top = 60.dp),
                 )
             }
