@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -23,11 +25,14 @@ fun SurfaceIconButton(
     iconSize: Dp = 20.dp,
 ) {
     val c = Yozora.colors
-    FilledTonalIconButton(
-        onClick = onClick,
-        modifier = modifier.size(size),
-        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surface2, contentColor = c.text),
-    ) {
-        Icon(painterResource(icon), contentDescription = contentDescription, modifier = Modifier.size(iconSize))
+    // Material pads small buttons out to a 48 dp layout box; the design's spacing assumes the visible size.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        FilledTonalIconButton(
+            onClick = onClick,
+            modifier = modifier.size(size),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surface2, contentColor = c.text),
+        ) {
+            Icon(painterResource(icon), contentDescription = contentDescription, modifier = Modifier.size(iconSize))
+        }
     }
 }

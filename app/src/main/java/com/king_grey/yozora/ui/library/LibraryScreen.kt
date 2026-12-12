@@ -15,10 +15,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,16 +31,15 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.LibraryEntry
-import com.king_grey.yozora.data.models.LibraryFilters
 import com.king_grey.yozora.data.models.LibrarySort
 import com.king_grey.yozora.data.models.WatchStatus
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.MinColumns
+import com.king_grey.yozora.ui.components.PagerTabs
 import com.king_grey.yozora.ui.components.PosterCard
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.library.components.AddAnimeFab
-import com.king_grey.yozora.ui.library.components.LibraryFiltersSheet
 import com.king_grey.yozora.ui.library.components.LibraryHeader
 import com.king_grey.yozora.ui.library.components.SortRow
 import com.king_grey.yozora.ui.library.components.StatusChips
@@ -79,7 +73,6 @@ fun LibraryScreen(
         state = state,
         onSelectStatus = viewModel::selectStatus,
         onSelectSort = viewModel::selectSort,
-        onApplyFilters = viewModel::applyFilters,
         onOpenTitle = onOpenTitle,
         onAddAnime = onAddAnime,
         modifier = modifier,
@@ -91,7 +84,6 @@ internal fun LibraryContent(
     state: LibraryUiState,
     onSelectStatus: (WatchStatus) -> Unit,
     onSelectSort: (LibrarySort) -> Unit,
-    onApplyFilters: (LibraryFilters) -> Unit,
     onOpenTitle: (Long) -> Unit,
     onAddAnime: () -> Unit,
     modifier: Modifier = Modifier,
@@ -99,7 +91,6 @@ internal fun LibraryContent(
     val c = Yozora.colors
     val pagerState = rememberPagerState(pageCount = { PageCount })
     val scope = rememberCoroutineScope()
-    var showFilters by rememberSaveable { mutableStateOf(false) }
     // True for the first moments only: the staggered reveal plays then, and never again as rows scroll in.
     var intro by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
@@ -118,17 +109,11 @@ internal fun LibraryContent(
                 LibraryHeader(state.syncedMinutesAgo)
             }
             Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
-                PrimaryTabRow(selectedTabIndex = pagerState.currentPage, contentColor = c.text) {
-                    tabLabels.forEachIndexed { index, label ->
-                        Tab(
-                            selected = pagerState.currentPage == index,
-                            onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                            selectedContentColor = c.text,
-                            unselectedContentColor = c.text2,
-                            text = { Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1) },
-                        )
-                    }
-                }
+                PagerTabs(
+                    labels = tabLabels,
+                    position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                    onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+                )
             }
 
             HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
@@ -138,7 +123,6 @@ internal fun LibraryContent(
                         intro = intro,
                         onSelectStatus = onSelectStatus,
                         onSelectSort = onSelectSort,
-                        onOpenFilters = { showFilters = true },
                         onOpenTitle = onOpenTitle,
                     )
                     else -> EmptyState(
@@ -158,15 +142,6 @@ internal fun LibraryContent(
             )
         }
     }
-
-    if (showFilters) {
-        LibraryFiltersSheet(
-            filters = state.filters,
-            candidates = state.inStatus,
-            onApply = onApplyFilters,
-            onDismiss = { showFilters = false },
-        )
-    }
 }
 
 @Composable
@@ -175,7 +150,6 @@ private fun ListsPage(
     intro: Boolean,
     onSelectStatus: (WatchStatus) -> Unit,
     onSelectSort: (LibrarySort) -> Unit,
-    onOpenFilters: () -> Unit,
     onOpenTitle: (Long) -> Unit,
 ) {
     LazyVerticalGrid(
@@ -192,18 +166,16 @@ private fun ListsPage(
             SortRow(
                 sort = state.sort,
                 onSortChange = onSelectSort,
-                activeFilters = state.filters.activeCount,
-                onFilter = onOpenFilters,
+                onFilter = { /* The filters sheet comes later. */ },
                 modifier = Modifier.padding(top = 18.dp, bottom = 14.dp),
             )
         }
 
         if (state.entries.isEmpty()) {
             fullWidth("empty") {
-                val filtered = state.total > 0 && state.filters.isActive
                 EmptyState(
-                    title = stringResource(if (filtered) R.string.library_no_matches_title else R.string.library_nothing_title),
-                    body = stringResource(if (filtered) R.string.library_no_matches_body else R.string.library_nothing_body),
+                    title = stringResource(R.string.library_nothing_title),
+                    body = stringResource(R.string.library_nothing_body),
                     modifier = Modifier.padding(top = 60.dp),
                 )
             }
@@ -252,5 +224,5 @@ private fun LibraryEntry.meta(): String {
 @Preview(showBackground = true, backgroundColor = 0xFF0B0B0A, widthDp = 390, heightDp = 844)
 @Composable
 private fun LibraryEmptyPreview() {
-    YozoraTheme { LibraryContent(LibraryUiState(), {}, {}, {}, {}, {}) }
+    YozoraTheme { LibraryContent(LibraryUiState(), {}, {}, {}, {}) }
 }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
@@ -46,7 +45,7 @@ import java.time.format.DateTimeFormatter
 private val TimeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
- * Time, thumbnail, title with episode and countdown, and the reminder bell.
+ * Thumbnail, title, episode, air time with countdown, and the reminder bell.
  * [now] and [nextUp] are read only inside [Countdown], so the clock ticking each second
  * recomposes that one line and not the list.
  */
@@ -73,12 +72,6 @@ fun EpisodeRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Text(
-                text = TimeFormat.format(episode.airsAt.atZone(zone)),
-                style = YozoraText.Mono.copy(fontSize = 15.sp, lineHeight = 21.75.sp, fontWeight = FontWeight.Medium),
-                color = c.text,
-                modifier = Modifier.width(46.dp).padding(top = 2.dp),
-            )
             Poster(cover = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 62.dp, height = 90.dp))
             Column(Modifier.weight(1f).padding(top = 2.dp)) {
                 Text(
@@ -93,7 +86,20 @@ fun EpisodeRow(
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp),
                     color = c.text2,
                 )
-                Countdown(episode, now, nextUp, Modifier.padding(top = 8.dp))
+                Row(
+                    modifier = Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // The air time leads the line, then how long until it: "09:30 · in 03:54:06".
+                    Text(
+                        text = TimeFormat.format(episode.airsAt.atZone(zone)),
+                        style = YozoraText.Mono.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp, fontWeight = FontWeight.Medium),
+                        color = c.text,
+                    )
+                    Text("·", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp), color = c.text2)
+                    Countdown(episode, now, nextUp)
+                }
             }
             // Material 3 toggle button: the bell turns into a check with a small pop when the reminder is set.
             FilledIconToggleButton(
