@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.components
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -12,6 +13,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.core.graphics.createBitmap
 
 /**
  * Decodes the bundled stand-in posters off the main thread and keeps them in memory, so scrolling
@@ -27,9 +29,17 @@ object PosterBitmaps {
 
     fun peek(@DrawableRes id: Int): ImageBitmap? = cache[id]
 
+    @SuppressLint("ResourceType")
     suspend fun load(context: Context, @DrawableRes id: Int): ImageBitmap =
         cache[id] ?: withContext(Dispatchers.Default) {
-            BitmapFactory.decodeResource(context.resources, id).asImageBitmap().also { cache.put(id, it) }
+            val bitmap = try {
+                BitmapFactory.decodeStream(context.resources.openRawResource(id))
+                    ?: BitmapFactory.decodeResource(context.resources, id)
+            } catch (_: Exception) {
+                null
+            } ?: createBitmap(1, 1)
+
+            bitmap.asImageBitmap().also { cache.put(id, it) }
         }
 }
 
