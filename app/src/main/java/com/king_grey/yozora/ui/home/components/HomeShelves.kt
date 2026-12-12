@@ -94,10 +94,10 @@ fun ContinueShelf(
             PosterCard(
                 cover = entry.cover,
                 title = entry.title,
-                meta = if (entry.season != null) {
-                    stringResource(R.string.home_left_season, entry.season, entry.episode, entry.minutesLeft)
+                meta = if (entry.episodeMinutes != null) {
+                    stringResource(R.string.home_next_episode_minutes, entry.episode, entry.episodeMinutes)
                 } else {
-                    stringResource(R.string.home_left_open, entry.episode, entry.minutesLeft)
+                    stringResource(R.string.home_next_episode, entry.episode)
                 },
                 onClick = { onOpen(entry.id) },
                 modifier = Modifier.width(236.dp),

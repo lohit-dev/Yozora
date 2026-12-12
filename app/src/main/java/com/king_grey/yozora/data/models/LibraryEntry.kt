@@ -1,10 +1,9 @@
 package com.king_grey.yozora.data.models
 
-import androidx.annotation.DrawableRes
 import java.time.Instant
 
 /** Which of the user's lists a title is on. */
-enum class WatchStatus { Watching, Planning, Completed, Paused }
+enum class WatchStatus { Watching, Planning, Completed, Paused, Dropped }
 
 /** Where the show itself is in its run. */
 enum class AiringState { Airing, Finished, Upcoming }
@@ -12,19 +11,23 @@ enum class AiringState { Airing, Finished, Upcoming }
 /**
  * One title on the user's list.
  *
- * [cover] is a bundled stand-in; it becomes an image URL once AniList is connected.
- * [episodes] is null while the total is unknown (long-running shows).
+ * [id] is the show's AniList id. [cover] is an image URL. [episodes] is null while the total is unknown
+ * (long-running shows), and [episodeMinutes] while the length of an episode is.
  */
 data class LibraryEntry(
     val id: Long,
     val title: String,
-    @DrawableRes val cover: Int,
+    val cover: String,
+    /** The sharp version of [cover], for full-width artwork. */
+    val artwork: String = cover,
     val status: WatchStatus,
     val airing: AiringState,
     val progress: Int,
     val episodes: Int?,
     val score: Double?,
     val updatedAt: Instant,
+    val genres: List<String> = emptyList(),
+    val episodeMinutes: Int? = null,
 )
 
 /** How the Library grid is ordered. */

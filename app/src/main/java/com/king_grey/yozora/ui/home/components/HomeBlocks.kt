@@ -42,6 +42,7 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.data.models.GenreTile
 import com.king_grey.yozora.data.models.SeasonSpotlight
+import com.king_grey.yozora.ui.home.label
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.fadeBottom
 import com.king_grey.yozora.ui.components.pressable
@@ -141,7 +142,7 @@ fun SeasonBanner(
         interactionSource = press.interactionSource,
     ) {
         Box(Modifier.fillMaxSize()) {
-            Poster(cover = season.cover, radius = 20.dp, modifier = Modifier.fillMaxSize())
+            Poster(url = season.cover, radius = 20.dp, modifier = Modifier.fillMaxSize())
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.horizontalGradient(0f to Color(0xEB0B0B0A), 0.25f to Color(0xEB0B0B0A), 1f to Color(0x330B0B0A)),
@@ -152,7 +153,7 @@ fun SeasonBanner(
                     Box(Modifier.size(6.dp).clip(CircleShape).background(c.ok))
                     Text(stringResource(R.string.home_new_season), style = MaterialTheme.typography.bodySmall, color = OnArtQuiet)
                 }
-                Text(season.name, style = MaterialTheme.typography.headlineMedium, color = OnArt, modifier = Modifier.padding(top = 8.dp))
+                Text(stringResource(R.string.home_season_name, stringResource(season.season.label()), season.year), style = MaterialTheme.typography.headlineMedium, color = OnArt, modifier = Modifier.padding(top = 8.dp))
                 Text(
                     text = stringResource(R.string.home_series_airing, season.seriesCount),
                     style = MaterialTheme.typography.bodyMedium,
@@ -193,7 +194,7 @@ fun GenreGrid(
                         colors = CardDefaults.cardColors(containerColor = Yozora.colors.surface),
                         interactionSource = press.interactionSource,
                     ) {
-                        Poster(cover = genre.cover, radius = 14.dp, modifier = Modifier.fillMaxSize()) {
+                        Poster(url = genre.cover, radius = 14.dp, modifier = Modifier.fillMaxSize()) {
                             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
                             Text(
                                 text = genre.name,

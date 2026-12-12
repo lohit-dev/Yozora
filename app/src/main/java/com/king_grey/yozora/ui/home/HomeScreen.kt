@@ -1,11 +1,13 @@
 package com.king_grey.yozora.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -16,11 +18,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.king_grey.yozora.R
+import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.home.components.AiringTodayRows
@@ -34,9 +38,6 @@ import com.king_grey.yozora.ui.home.components.SectionHeader
 import com.king_grey.yozora.ui.home.components.TrendingShelf
 import com.king_grey.yozora.ui.theme.Yozora
 import kotlinx.coroutines.delay
-
-/** Stand-in for the profile picture until accounts exist. */
-private const val AvatarCover = R.drawable.onboarding_poster_22
 
 /** How long the first reveal lasts; sections that scroll in after it just appear. */
 private const val IntroMillis = 1_000L
@@ -65,12 +66,21 @@ fun HomeScreen(
         intro = false
     }
 
-    if (feed == null || feed.continueWatching.isEmpty()) {
-        // Nothing to draw yet; the page colour keeps the tab from flashing.
-        Spacer(modifier.fillMaxSize().background(c.bg))
+    if (feed == null) {
+        if (state.failed) {
+            Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    title = stringResource(R.string.home_error_title),
+                    body = stringResource(R.string.home_error_body),
+                )
+            }
+        } else {
+            // Nothing to draw yet; the page colour keeps the tab from flashing.
+            Spacer(modifier.fillMaxSize().background(c.bg))
+        }
         return
     }
-    val hero = feed.continueWatching.first()
+    val hero = feed.hero
 
     LazyColumn(
         modifier = modifier.fillMaxSize().background(c.bg).contentWidth(max = 900.dp),
@@ -79,19 +89,21 @@ fun HomeScreen(
         item(key = "hero") {
             HomeHero(
                 entry = hero,
-                avatar = AvatarCover,
+                avatar = state.avatar,
                 onResume = { onOpenTitle(hero.id) },
                 onDetails = { onOpenTitle(hero.id) },
                 onProfile = onOpenProfile,
             )
         }
-        section("continue", intro, 0, Modifier.padding(top = 16.dp)) {
-            SectionHeader(
-                title = stringResource(R.string.home_continue_watching),
-                actionLabel = stringResource(R.string.home_see_all),
-                onAction = onOpenLibrary,
-            )
-            ContinueShelf(feed.continueWatching, onOpenTitle, Modifier.padding(top = 12.dp))
+        if (feed.continueWatching.isNotEmpty()) {
+            section("continue", intro, 0, Modifier.padding(top = 16.dp)) {
+                SectionHeader(
+                    title = stringResource(R.string.home_continue_watching),
+                    actionLabel = stringResource(R.string.home_see_all),
+                    onAction = onOpenLibrary,
+                )
+                ContinueShelf(feed.continueWatching, onOpenTitle, Modifier.padding(top = 12.dp))
+            }
         }
         section("trending", intro, 1, Modifier.padding(top = 22.dp)) {
             SectionHeader(
@@ -111,7 +123,7 @@ fun HomeScreen(
         }
         section("because", intro, 3, Modifier.padding(top = 22.dp)) {
             SectionHeader(
-                title = stringResource(R.string.home_because, feed.becauseYouWatched),
+                title = feed.recommendedFor?.let { stringResource(R.string.home_because, it) } ?: stringResource(R.string.home_popular),
                 actionLabel = stringResource(R.string.home_see_all),
                 onAction = onOpenSearch,
             )

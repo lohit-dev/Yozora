@@ -146,6 +146,7 @@ fun AppNavigation(
                     // The title screen does not exist yet; taps will open it.
                     onOpenTitle = {},
                     onAddAnime = { openTab(Tab.Search) },
+                    onSignIn = signIn,
                     modifier = tabModifier,
                 )
             }

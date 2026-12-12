@@ -19,7 +19,7 @@ fun List<AiringSlot>.groupedByDay(days: List<LocalDate>, zone: ZoneId): Map<Loca
 
 private fun AiringSlot.toEpisode(): AiringEpisode? {
     val media = media?.takeUnless { it.isAdult } ?: return null
-    val title = media.title.english ?: media.title.romaji ?: return null
+    val title = media.title.display ?: return null
     return AiringEpisode(
         id = id,
         titleId = media.id,

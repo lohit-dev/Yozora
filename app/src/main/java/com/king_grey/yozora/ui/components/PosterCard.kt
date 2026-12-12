@@ -131,7 +131,7 @@ fun PosterBadge(text: String, modifier: Modifier = Modifier) {
  */
 @Composable
 fun PosterCard(
-    @DrawableRes cover: Int,
+    cover: String,
     title: String,
     meta: String,
     onClick: () -> Unit,
@@ -150,7 +150,7 @@ fun PosterCard(
             .clip(RoundedCornerShape(14.dp))
             .clickable(interactionSource = press.interactionSource, indication = null, role = Role.Button, onClick = onClick),
     ) {
-        Poster(cover = cover, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio)) {
+        Poster(url = cover, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio)) {
             overlay()
             if (badge != null) {
                 PosterBadge(badge, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 10.dp))

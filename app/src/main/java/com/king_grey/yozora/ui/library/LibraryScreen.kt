@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -37,6 +38,7 @@ import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.MinColumns
 import com.king_grey.yozora.ui.components.PagerTabs
+import com.king_grey.yozora.ui.components.PillButton
 import com.king_grey.yozora.ui.components.pagerBackGesture
 import com.king_grey.yozora.ui.components.PosterCard
 import com.king_grey.yozora.ui.components.contentWidth
@@ -65,6 +67,7 @@ private const val IntroMillis = 900L
 fun LibraryScreen(
     onOpenTitle: (Long) -> Unit,
     onAddAnime: () -> Unit,
+    onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -75,6 +78,7 @@ fun LibraryScreen(
         onSelectSort = viewModel::selectSort,
         onOpenTitle = onOpenTitle,
         onAddAnime = onAddAnime,
+        onSignIn = onSignIn,
         modifier = modifier,
     )
 }
@@ -86,6 +90,7 @@ internal fun LibraryContent(
     onSelectSort: (LibrarySort) -> Unit,
     onOpenTitle: (Long) -> Unit,
     onAddAnime: () -> Unit,
+    onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
@@ -126,6 +131,7 @@ internal fun LibraryContent(
                         intro = intro,
                         onSelectStatus = onSelectStatus,
                         onOpenTitle = onOpenTitle,
+                        onSignIn = onSignIn,
                     )
                     else -> EmptyState(
                         title = stringResource(R.string.library_nothing_title),
@@ -137,7 +143,7 @@ internal fun LibraryContent(
         }
 
         // Only a completely empty library gets the button; an empty list just says so.
-        if (state.total == 0 && pagerState.currentPage == PageLists) {
+        if (state.signedIn && state.loaded && !state.failed && state.total == 0 && pagerState.currentPage == PageLists) {
             AddAnimeFab(
                 onClick = onAddAnime,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
@@ -152,6 +158,7 @@ private fun ListsPage(
     intro: Boolean,
     onSelectStatus: (WatchStatus) -> Unit,
     onOpenTitle: (Long) -> Unit,
+    onSignIn: () -> Unit,
 ) {
     LazyVerticalGrid(
         columns = MinColumns(minCellWidth = 150.dp),
@@ -160,11 +167,38 @@ private fun ListsPage(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.Top,
     ) {
+        if (!state.signedIn && state.loaded) {
+            fullWidth("signIn") {
+                Column(Modifier.padding(top = 60.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    EmptyState(
+                        title = stringResource(R.string.library_signin_title),
+                        body = stringResource(R.string.library_signin_body),
+                    )
+                    PillButton(
+                        label = stringResource(R.string.onboarding_continue),
+                        onClick = onSignIn,
+                        filled = true,
+                        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 320.dp),
+                        leadingIcon = R.drawable.ic_profile,
+                    )
+                }
+            }
+            return@LazyVerticalGrid
+        }
+
         fullWidth("chips") {
             StatusChips(state.status, state.counts, onSelectStatus, Modifier.padding(bottom = 18.dp))
         }
 
-        if (state.entries.isEmpty()) {
+        if (state.failed) {
+            fullWidth("failed") {
+                EmptyState(
+                    title = stringResource(R.string.library_error_title),
+                    body = stringResource(R.string.library_error_body),
+                    modifier = Modifier.padding(top = 60.dp),
+                )
+            }
+        } else if (state.loaded && state.entries.isEmpty()) {
             fullWidth("empty") {
                 EmptyState(
                     title = stringResource(R.string.library_nothing_title),
@@ -217,5 +251,5 @@ private fun LibraryEntry.meta(): String {
 @Preview(showBackground = true, backgroundColor = 0xFF0B0B0A, widthDp = 390, heightDp = 844)
 @Composable
 private fun LibraryEmptyPreview() {
-    YozoraTheme { LibraryContent(LibraryUiState(), {}, {}, {}, {}) }
+    YozoraTheme { LibraryContent(LibraryUiState(loaded = true), {}, {}, {}, {}, {}) }
 }

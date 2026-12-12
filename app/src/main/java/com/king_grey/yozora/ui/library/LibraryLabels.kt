@@ -12,6 +12,7 @@ internal fun WatchStatus.label(): Int = when (this) {
     WatchStatus.Planning -> R.string.status_planning
     WatchStatus.Completed -> R.string.status_completed
     WatchStatus.Paused -> R.string.status_paused
+    WatchStatus.Dropped -> R.string.status_dropped
 }
 
 @StringRes

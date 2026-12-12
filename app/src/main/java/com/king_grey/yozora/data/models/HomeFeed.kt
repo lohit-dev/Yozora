@@ -1,53 +1,62 @@
 package com.king_grey.yozora.data.models
 
-import androidx.annotation.DrawableRes
-
 /** A show on one of Home's poster shelves. [meta] is the quiet second line ("Action · 8.7"). */
 data class HomeTitle(
     val id: Long,
     val title: String,
-    @DrawableRes val cover: Int,
+    val cover: String,
     val meta: String,
 )
 
-/** A trending show: [change] is how many places it moved since yesterday (positive is up). */
+/** A trending show. [change] is how many places it moved since yesterday (positive is up); AniList does not say, so it stays 0. */
 data class RankedTitle(
     val title: HomeTitle,
     val rank: Int,
-    val change: Int,
+    val change: Int = 0,
 )
 
-/** Something the user is part way through. [season] is null for long runners numbered by episode alone. */
+/** Something the user is part way through: [episode] is the next one to watch, [progress] is 0..1 of the series. */
 data class ContinueEntry(
     val id: Long,
     val title: String,
-    @DrawableRes val cover: Int,
-    val season: Int?,
+    val cover: String,
     val episode: Int,
-    val minutesLeft: Int,
-    /** 0..1 of the episode watched. */
+    val episodeMinutes: Int?,
     val progress: Float,
-    val genres: List<String> = emptyList(),
+)
+
+/** The show on the hero. [nextEpisode] is set when it is something the user is watching, null for a featured pick. */
+data class Featured(
+    val id: Long,
+    val title: String,
+    val cover: String,
+    val genres: List<String>,
+    val episodeMinutes: Int?,
+    val nextEpisode: Int?,
 )
 
 /** The seasonal banner. */
 data class SeasonSpotlight(
-    val name: String,
+    val season: Season,
+    val year: Int,
     val seriesCount: Int,
-    @DrawableRes val cover: Int,
+    val cover: String,
 )
 
 data class GenreTile(
     val name: String,
-    @DrawableRes val cover: Int,
+    val cover: String,
 )
 
-/** Everything Home draws that is not tied to the clock. The first of [continueWatching] is also the hero. */
+/**
+ * Everything Home draws that is not tied to the clock. [continueWatching] is empty when nobody is signed in.
+ * [recommendedFor] is the show the [recommended] shelf is based on, or null when it is just what is popular.
+ */
 data class HomeFeed(
+    val hero: Featured,
     val continueWatching: List<ContinueEntry>,
     val trending: List<RankedTitle>,
-    /** Title the [recommended] shelf is based on. */
-    val becauseYouWatched: String,
+    val recommendedFor: String?,
     val recommended: List<HomeTitle>,
     val season: SeasonSpotlight,
     val genres: List<GenreTile>,

@@ -8,14 +8,13 @@
 
     <string name="home_for_you">For you</string>
     <string name="home_profile">Profile and appearance</string>
-    <string name="home_continue_label">Continue · S%1$d E%2$d</string>
-    <string name="home_continue_label_open">Continue · E%1$d</string>
+    <string name="home_continue_label">Continue · E%1$d</string>
     <string name="home_resume">Resume</string>
     <string name="home_details">Details</string>
-    <string name="home_hero_meta">%1$s · %2$d min left</string>
-    <string name="home_hero_meta_only">%1$d min left</string>
-    <string name="home_left_season">S%1$d · E%2$d · %3$dm left</string>
-    <string name="home_left_open">E%1$d · %2$dm left</string>
+    <string name="home_minutes">%1$d min</string>
+    <string name="home_view">View</string>
+    <string name="home_next_episode_minutes">E%1$d · %2$d min</string>
+    <string name="home_next_episode">E%1$d next</string>
     <string name="home_continue_watching">Continue watching</string>
     <string name="home_see_all">See all</string>
     <string name="home_trending">Trending now</string>
@@ -24,11 +23,19 @@
     <string name="home_airing_aired">Episode %1$d · Aired %2$s</string>
     <string name="home_airing_in">Episode %1$d · in %2$s</string>
     <string name="home_because">Because you watched %1$s</string>
+    <string name="home_popular">Popular right now</string>
     <string name="home_new_season">New season</string>
+    <string name="home_season_name">%1$s %2$d</string>
+    <string name="season_winter">Winter</string>
+    <string name="season_spring">Spring</string>
+    <string name="season_summer">Summer</string>
+    <string name="season_fall">Fall</string>
     <string name="home_series_airing">%1$d series airing now</string>
     <string name="home_browse_season">Browse season</string>
     <string name="home_browse_genre">Browse by genre</string>
     <string name="home_top_rated">Top rated</string>
+    <string name="home_error_title">Can't load Home</string>
+    <string name="home_error_body">AniList could not be reached. Check your connection and open this tab again.</string>
     <string name="home_caught_up_title">You are all caught up</string>
     <string name="home_caught_up_body">New episodes and picks for you will show up here.</string>
     <string name="home_browse_this_season">Browse this season</string>
@@ -53,6 +60,10 @@
     <string name="library_nothing_body">Titles you add to Watching, Planning or Favorites will live here.</string>
     <string name="library_history_empty">Episodes you finish will show up here.</string>
     <string name="library_downloads_empty">Titles you save for offline will show up here.</string>
+    <string name="library_signin_title">Sign in to see your lists</string>
+    <string name="library_signin_body">Your AniList watching, planning and completed lists show up here.</string>
+    <string name="library_error_title">Can't load your library</string>
+    <string name="library_error_body">AniList could not be reached. Check your connection and open this tab again.</string>
     <string name="library_add_anime">Add anime</string>
     <string name="filter">Filter</string>
 
@@ -60,6 +71,7 @@
     <string name="status_planning">Planning</string>
     <string name="status_completed">Completed</string>
     <string name="status_paused">Paused</string>
+    <string name="status_dropped">Dropped</string>
     <string name="airing_airing">Airing</string>
     <string name="airing_finished">Finished</string>
     <string name="airing_upcoming">Upcoming</string>

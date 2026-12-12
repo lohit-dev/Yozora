@@ -7,7 +7,7 @@ import org.junit.Test
 class LibrarySortTest {
 
     private fun entry(id: Long, title: String, score: Double?, updated: Long) = LibraryEntry(
-        id = id, title = title, cover = 0, status = WatchStatus.Watching, airing = AiringState.Airing,
+        id = id, title = title, cover = "", status = WatchStatus.Watching, airing = AiringState.Airing,
         progress = 1, episodes = 12, score = score, updatedAt = Instant.ofEpochSecond(updated),
     )
 

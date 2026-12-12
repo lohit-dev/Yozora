@@ -12,9 +12,6 @@ class SchedulePage(
     val airingSchedules: List<AiringSlot>,
 )
 
-@Serializable
-class PageInfo(val hasNextPage: Boolean = false)
-
 /** One episode airing at [airingAt] (epoch seconds). */
 @Serializable
 class AiringSlot(
@@ -31,9 +28,3 @@ class Media(
     val title: MediaTitle = MediaTitle(),
     val coverImage: MediaCover? = null,
 )
-
-@Serializable
-class MediaTitle(val romaji: String? = null, val english: String? = null)
-
-@Serializable
-class MediaCover(val large: String? = null)

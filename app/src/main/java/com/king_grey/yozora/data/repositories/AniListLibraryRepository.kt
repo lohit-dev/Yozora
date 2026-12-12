@@ -1,0 +1,68 @@
+package com.king_grey.yozora.data.repositories
+
+import com.king_grey.yozora.data.models.LibraryEntry
+import com.king_grey.yozora.data.remote.anilist.AniListClient
+import com.king_grey.yozora.data.remote.anilist.dto.LibraryResponse
+import com.king_grey.yozora.data.remote.anilist.mapping.toEntries
+import com.king_grey.yozora.data.remote.anilist.queries.LibraryQuery
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/**
+ * The signed-in user's AniList lists, empty when nobody is signed in. All lists come in one query
+ * (more only past 500 titles) and are kept for [Ttl], so Library and Home share the request.
+ */
+@Singleton
+class AniListLibraryRepository @Inject constructor(
+    private val client: AniListClient,
+    private val accounts: AccountRepository,
+    private val clock: Clock,
+) : LibraryRepository {
+
+    private class Cached(val userId: Long, val entries: List<LibraryEntry>, val fetchedAt: Instant)
+
+    private var cached: Cached? = null
+    private val lock = Mutex()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun entries(): Flow<List<LibraryEntry>> = accounts.account.flatMapLatest { account ->
+        if (account == null) flowOf(emptyList()) else flow { emit(lock.withLock { load(account.id) }) }
+    }
+
+    private suspend fun load(userId: Long): List<LibraryEntry> {
+        cached?.takeIf { it.userId == userId && Duration.between(it.fetchedAt, clock.instant()) < Ttl }?.let { return it.entries }
+        val entries = ArrayList<LibraryEntry>()
+        var chunk = 1
+        do {
+            val collection = client.query(
+                query = LibraryQuery,
+                variables = buildJsonObject {
+                    put("userId", userId)
+                    put("chunk", chunk)
+                },
+                serializer = LibraryResponse.serializer(),
+                authorized = true,
+            ).collection
+            entries += collection.toEntries()
+            chunk++
+        } while (collection.hasNextChunk && chunk <= MaxChunks)
+        return entries.also { cached = Cached(userId, it, clock.instant()) }
+    }
+
+    private companion object {
+        val Ttl: Duration = Duration.ofMinutes(5)
+        const val MaxChunks = 10
+    }
+}
