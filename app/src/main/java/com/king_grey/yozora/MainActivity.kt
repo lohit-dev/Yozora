@@ -61,13 +61,14 @@ class MainActivity : ComponentActivity() {
                 }
             } else {
                 settings?.let { current ->
-                    YozoraTheme(current.theme) {
+                    YozoraTheme(current.theme, current.font) {
                         AppNavigation(
                             settings = current,
                             account = account,
                             onOnboarded = settingsViewModel::setOnboarded,
                             onThemeChange = settingsViewModel::setTheme,
                             onNavStyleChange = settingsViewModel::setNavStyle,
+                            onFontChange = settingsViewModel::setFont,
                         )
                     }
                 }

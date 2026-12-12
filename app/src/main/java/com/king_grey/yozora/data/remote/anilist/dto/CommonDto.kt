@@ -11,6 +11,9 @@ class MediaTitle(val romaji: String? = null, val english: String? = null) {
     val display: String? get() = english ?: romaji
 }
 
-/** [large] is the poster, [extraLarge] the sharp one for the hero and banners. */
+/** AniList's cover sizes: [large] is about 230 px wide, [extraLarge] about 460 px. */
 @Serializable
-class MediaCover(val large: String? = null, val extraLarge: String? = null)
+class MediaCover(val large: String? = null, val extraLarge: String? = null) {
+    /** The sharpest one there is, so posters stay crisp on shelves, grids and the hero. */
+    fun poster(): String? = extraLarge ?: large
+}

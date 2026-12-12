@@ -44,13 +44,13 @@ fun BrowseMedia.toHomeTitle(): HomeTitle? {
     val name = title.display ?: return null
     val kind = if (format == "MOVIE") "Movie" else genres.firstOrNull()
     val score = averageScore?.let { String.format(Locale.ROOT, "%.1f", it / 10.0) }
-    return HomeTitle(id, name, coverImage?.large.orEmpty(), listOfNotNull(kind, score).joinToString(" · "))
+    return HomeTitle(id, name, coverImage?.poster().orEmpty(), listOfNotNull(kind, score).joinToString(" · "))
 }
 
 /** A featured pick, not something the user is watching, so there is no next episode. */
 fun BrowseMedia.toFeatured(): Featured? {
     val name = title.display ?: return null
-    return Featured(id, name, coverImage?.extraLarge ?: coverImage?.large.orEmpty(), genres, duration, nextEpisode = null)
+    return Featured(id, name, coverImage?.poster().orEmpty(), genres, duration, nextEpisode = null)
 }
 
 /** Recommendations the community rated up, without the shows the user already has. */
@@ -72,7 +72,7 @@ fun LibraryEntry.toContinueEntry() = ContinueEntry(
 fun LibraryEntry.toFeatured() = Featured(
     id = id,
     title = title,
-    cover = artwork.ifEmpty { cover },
+    cover = cover,
     genres = genres,
     episodeMinutes = episodeMinutes,
     nextEpisode = progress + 1,

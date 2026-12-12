@@ -24,7 +24,7 @@ private fun AiringSlot.toEpisode(): AiringEpisode? {
         id = id,
         titleId = media.id,
         title = title,
-        cover = media.coverImage?.large.orEmpty(),
+        cover = media.coverImage?.poster().orEmpty(),
         episode = episode,
         airsAt = Instant.ofEpochSecond(airingAt),
         reminder = false,

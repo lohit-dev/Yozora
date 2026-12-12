@@ -10,10 +10,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 // Not static: the colours animate on a theme change, and a static local would recompose the whole tree every frame.
 val LocalYozoraColors = compositionLocalOf { AppTheme.Black.colors }
+
+/** The font picked in Appearance, for the few styles (numbers) that are not part of the Material type scale. */
+val LocalAppFont = staticCompositionLocalOf { AppFont.Geist }
 
 /** Short accessor for screens: Yozora.colors.text */
 object Yozora {
@@ -62,13 +67,14 @@ private fun YozoraColors.toMaterial() = darkColorScheme(
 @Composable
 fun YozoraTheme(
     theme: AppTheme = AppTheme.Black,
+    font: AppFont = AppFont.Geist,
     content: @Composable () -> Unit,
 ) {
     val colors = theme.colors.animated()
-    CompositionLocalProvider(LocalYozoraColors provides colors) {
+    CompositionLocalProvider(LocalYozoraColors provides colors, LocalAppFont provides font) {
         MaterialExpressiveTheme(
             colorScheme = colors.toMaterial(),
-            typography = YozoraTypography,
+            typography = remember(font) { yozoraTypography(font.family) },
             motionScheme = MotionScheme.expressive(),
         ) {
             // One ripple for every tappable: the text colour at a soft strength, so it reads on all five themes.

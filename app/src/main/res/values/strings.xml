@@ -42,6 +42,7 @@
 
     <string name="appearance_title">Appearance</string>
     <string name="appearance_theme">THEME</string>
+    <string name="appearance_font">FONT</string>
     <string name="appearance_navigation">NAVIGATION</string>
     <string name="nav_flat">Flat</string>
     <string name="nav_flat_note">The Yozora bar, no pill</string>

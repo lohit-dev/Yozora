@@ -24,20 +24,23 @@ import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.settings.components.AppearanceHeader
+import com.king_grey.yozora.ui.settings.components.FontPreview
 import com.king_grey.yozora.ui.settings.components.NavPreview
 import com.king_grey.yozora.ui.settings.components.OptionCard
 import com.king_grey.yozora.ui.settings.components.SettingsSection
 import com.king_grey.yozora.ui.settings.components.ThemePreview
+import com.king_grey.yozora.ui.theme.AppFont
 import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraTheme
 
-/** Theme and bottom navigation style. Both save immediately and apply live. */
+/** Theme, font and bottom navigation style. Each saves immediately and applies live. */
 @Composable
 fun AppearanceScreen(
     settings: UserSettings,
     onThemeChange: (AppTheme) -> Unit,
     onNavStyleChange: (NavStyle) -> Unit,
+    onFontChange: (AppFont) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -83,6 +86,21 @@ fun AppearanceScreen(
                     }
                 }
                 Enter(delayMs = 100) {
+                    SettingsSection(stringResource(R.string.appearance_font)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            AppFont.entries.forEach { font ->
+                                OptionCard(
+                                    title = font.label,
+                                    note = font.note,
+                                    selected = font == settings.font,
+                                    onClick = { onFontChange(font) },
+                                    modifier = Modifier.weight(1f),
+                                ) { FontPreview(font) }
+                            }
+                        }
+                    }
+                }
+                Enter(delayMs = 200) {
                     SettingsSection(stringResource(R.string.appearance_navigation)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OptionCard(
@@ -115,6 +133,7 @@ private fun AppearancePreview() {
             settings = UserSettings(),
             onThemeChange = {},
             onNavStyleChange = {},
+            onFontChange = {},
             onBack = {},
         )
     }

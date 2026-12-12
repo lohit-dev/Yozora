@@ -39,6 +39,26 @@ object YozoraFonts {
         variable(R.font.geist_mono_italic, FontWeight.Medium, FontStyle.Italic),
     )
 
+    /** Inter, for comparing the app in another face. One variable file; no italics are shipped. */
+    val Inter = FontFamily(
+        variable(R.font.inter, FontWeight.Normal),
+        variable(R.font.inter, FontWeight.Medium),
+        variable(R.font.inter, FontWeight.SemiBold),
+    )
+
+    /** Roboto, the Android system face, for the same comparison. One variable file. */
+    val Roboto = FontFamily(
+        variable(R.font.roboto, FontWeight.Normal),
+        variable(R.font.roboto, FontWeight.Medium),
+        variable(R.font.roboto, FontWeight.SemiBold),
+    )
+
+    /** Roboto Mono, the numbers face that goes with Roboto. */
+    val RobotoMono = FontFamily(
+        variable(R.font.roboto_mono, FontWeight.Normal),
+        variable(R.font.roboto_mono, FontWeight.Medium),
+    )
+
     /** Quiet, literary moments: the end-of-Home card, empty states. */
     val ShipporiMincho = FontFamily(
         Font(R.font.shippori_mincho_regular, FontWeight.Normal),

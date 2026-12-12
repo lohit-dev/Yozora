@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.data.repositories.SettingsRepository
+import com.king_grey.yozora.ui.theme.AppFont
 import com.king_grey.yozora.ui.theme.AppTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -25,6 +26,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setTheme(theme: AppTheme) {
         viewModelScope.launch { repository.setTheme(theme) }
+    }
+
+    fun setFont(font: AppFont) {
+        viewModelScope.launch { repository.setFont(font) }
     }
 
     fun setOnboarded() {

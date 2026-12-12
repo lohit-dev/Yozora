@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
+import com.king_grey.yozora.ui.theme.AppFont
 import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.utils.toEnumOr
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -36,6 +37,7 @@ class SettingsRepository @Inject constructor(
             UserSettings(
                 theme = prefs[Keys.Theme].toEnumOr(AppTheme.Black),
                 navStyle = prefs[Keys.NavStyle].toEnumOr(NavStyle.Flat),
+                font = prefs[Keys.Font].toEnumOr(AppFont.Geist),
                 onboarded = prefs[Keys.Onboarded] ?: false,
             )
         }
@@ -48,6 +50,10 @@ class SettingsRepository @Inject constructor(
         store.edit { it[Keys.NavStyle] = style.name }
     }
 
+    suspend fun setFont(font: AppFont) {
+        store.edit { it[Keys.Font] = font.name }
+    }
+
     suspend fun setOnboarded() {
         store.edit { it[Keys.Onboarded] = true }
     }
@@ -55,6 +61,7 @@ class SettingsRepository @Inject constructor(
     private object Keys {
         val Theme = stringPreferencesKey("theme")
         val NavStyle = stringPreferencesKey("nav_style")
+        val Font = stringPreferencesKey("font")
         val Onboarded = booleanPreferencesKey("onboarded")
     }
 }

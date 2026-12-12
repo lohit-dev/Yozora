@@ -25,6 +25,7 @@ import com.king_grey.yozora.ui.onboarding.OnboardingScreen
 import com.king_grey.yozora.ui.placeholder.PlaceholderScreen
 import com.king_grey.yozora.ui.schedule.ScheduleScreen
 import com.king_grey.yozora.ui.settings.AppearanceScreen
+import com.king_grey.yozora.ui.theme.AppFont
 import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.ui.theme.Yozora
 
@@ -39,6 +40,7 @@ fun AppNavigation(
     onOnboarded: () -> Unit,
     onThemeChange: (AppTheme) -> Unit,
     onNavStyleChange: (NavStyle) -> Unit,
+    onFontChange: (AppFont) -> Unit,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -137,6 +139,7 @@ fun AppNavigation(
                     settings = settings,
                     onThemeChange = onThemeChange,
                     onNavStyleChange = onNavStyleChange,
+                    onFontChange = onFontChange,
                     onBack = { navController.popBackStack() },
                 )
             }

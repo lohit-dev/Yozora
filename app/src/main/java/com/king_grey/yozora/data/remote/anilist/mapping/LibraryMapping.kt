@@ -17,8 +17,7 @@ private fun ListEntry.toEntry(): LibraryEntry? {
     return LibraryEntry(
         id = media.id,
         title = title,
-        cover = media.coverImage?.large.orEmpty(),
-        artwork = media.coverImage?.extraLarge.orEmpty(),
+        cover = media.coverImage?.poster().orEmpty(),
         status = status.toWatchStatus(),
         airing = media.status.toAiringState(),
         progress = progress,

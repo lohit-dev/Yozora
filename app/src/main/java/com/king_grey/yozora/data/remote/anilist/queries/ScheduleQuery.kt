@@ -13,7 +13,7 @@ query Schedule(${'$'}from: Int, ${'$'}to: Int, ${'$'}page: Int) {
         id
         isAdult
         title { romaji english }
-        coverImage { large }
+        coverImage { large extraLarge }
       }
     }
   }

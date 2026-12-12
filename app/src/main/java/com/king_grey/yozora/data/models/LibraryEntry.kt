@@ -18,8 +18,6 @@ data class LibraryEntry(
     val id: Long,
     val title: String,
     val cover: String,
-    /** The sharp version of [cover], for full-width artwork. */
-    val artwork: String = cover,
     val status: WatchStatus,
     val airing: AiringState,
     val progress: Int,
