@@ -2,11 +2,13 @@ package com.king_grey.yozora.ui.home.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,7 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,12 +30,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.ContinueEntry
-import com.king_grey.yozora.ui.components.PillButton
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.components.fadeBottom
@@ -56,6 +64,7 @@ fun HomeHero(
     val c = Yozora.colors
     val height = (LocalConfiguration.current.screenHeightDp * 0.675f).coerceIn(440f, 640f).dp
     val art = rememberPosterBitmap(entry.cover).value
+    val profileLabel = stringResource(R.string.home_profile)
 
     Box(modifier.fillMaxWidth().height(height).background(c.bg)) {
         if (art != null) {
@@ -97,21 +106,22 @@ fun HomeHero(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.home_for_you), style = MaterialTheme.typography.headlineMedium, color = OnArt)
-            Poster(
-                cover = avatar,
-                radius = 20.dp,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClickLabel = stringResource(R.string.home_profile), onClick = onProfile),
-            )
+            // A native surface button around the picture, so it gets the app's standard press feedback.
+            Surface(
+                onClick = onProfile,
+                modifier = Modifier.size(40.dp).semantics { contentDescription = profileLabel },
+                shape = CircleShape,
+                color = c.surface2,
+            ) {
+                Poster(cover = avatar, radius = 20.dp, modifier = Modifier.fillMaxSize())
+            }
         }
 
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 45.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(c.ok))
@@ -143,14 +153,18 @@ fun HomeHero(
                 modifier = Modifier.padding(top = 6.dp),
             )
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                PillButton(
-                    label = stringResource(R.string.home_resume),
+                // Material's Button in the white pill look: 48 dp tall, icon then label.
+                Button(
                     onClick = onResume,
-                    filled = true,
-                    leadingIcon = R.drawable.ic_play,
-                    height = 48.dp,
-                    modifier = Modifier.weight(1f),
-                )
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
+                    contentPadding = PaddingValues(horizontal = 22.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.home_resume), style = MaterialTheme.typography.labelLarge)
+                }
                 SurfaceIconButton(
                     icon = R.drawable.ic_more,
                     contentDescription = stringResource(R.string.home_details),

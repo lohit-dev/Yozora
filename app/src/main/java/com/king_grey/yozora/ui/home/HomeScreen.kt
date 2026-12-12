@@ -85,23 +85,23 @@ fun HomeScreen(
                 onProfile = onOpenProfile,
             )
         }
-        section("continue", intro, 0, Modifier.padding(top = 24.dp)) {
+        section("continue", intro, 0, Modifier.padding(top = 16.dp)) {
             SectionHeader(
                 title = stringResource(R.string.home_continue_watching),
                 actionLabel = stringResource(R.string.home_see_all),
                 onAction = onOpenLibrary,
             )
-            ContinueShelf(feed.continueWatching, onOpenTitle, Modifier.padding(top = 14.dp))
+            ContinueShelf(feed.continueWatching, onOpenTitle, Modifier.padding(top = 12.dp))
         }
-        section("trending", intro, 1, Modifier.padding(top = 24.dp)) {
+        section("trending", intro, 1, Modifier.padding(top = 22.dp)) {
             SectionHeader(
                 title = stringResource(R.string.home_trending),
                 actionLabel = stringResource(R.string.home_see_all),
                 onAction = onOpenSearch,
             )
-            TrendingShelf(feed.trending, onOpenTitle, Modifier.padding(top = 14.dp))
+            TrendingShelf(feed.trending, onOpenTitle, Modifier.padding(top = 12.dp))
         }
-        section("airing", intro, 2, Modifier.padding(top = 28.dp)) {
+        section("airing", intro, 2, Modifier.padding(top = 22.dp)) {
             SectionHeader(
                 title = stringResource(R.string.home_airing_today),
                 actionLabel = stringResource(R.string.home_airing_link),
@@ -109,30 +109,30 @@ fun HomeScreen(
             )
             AiringTodayRows(state.airingToday, state.now, viewModel.zone, onOpenTitle, Modifier.padding(top = 4.dp))
         }
-        section("because", intro, 3, Modifier.padding(top = 28.dp)) {
+        section("because", intro, 3, Modifier.padding(top = 22.dp)) {
             SectionHeader(
                 title = stringResource(R.string.home_because, feed.becauseYouWatched),
                 actionLabel = stringResource(R.string.home_see_all),
                 onAction = onOpenSearch,
             )
-            PosterShelf(feed.recommended, 120.dp, onOpenTitle, Modifier.padding(top = 14.dp))
+            PosterShelf(feed.recommended, 120.dp, onOpenTitle, Modifier.padding(top = 12.dp))
         }
-        section("season", intro, 4, Modifier.padding(top = 30.dp)) {
+        section("season", intro, 4, Modifier.padding(top = 26.dp)) {
             SeasonBanner(feed.season, onClick = onOpenSearch)
         }
-        section("genres", intro, 5, Modifier.padding(top = 30.dp)) {
+        section("genres", intro, 5, Modifier.padding(top = 26.dp)) {
             SectionHeader(title = stringResource(R.string.home_browse_genre))
             GenreGrid(feed.genres, onOpen = { onOpenSearch() }, modifier = Modifier.padding(top = 12.dp))
         }
-        section("top", intro, 6, Modifier.padding(top = 30.dp)) {
+        section("top", intro, 6, Modifier.padding(top = 26.dp)) {
             SectionHeader(
                 title = stringResource(R.string.home_top_rated),
                 actionLabel = stringResource(R.string.home_see_all),
                 onAction = onOpenSearch,
             )
-            PosterShelf(feed.topRated, 110.dp, onOpenTitle, Modifier.padding(top = 14.dp))
+            PosterShelf(feed.topRated, 110.dp, onOpenTitle, Modifier.padding(top = 12.dp))
         }
-        section("end", intro, 7, Modifier.padding(top = 26.dp)) {
+        section("end", intro, 7, Modifier.padding(top = 20.dp)) {
             CaughtUpFooter(cover = R.drawable.moon_mountain, onBrowse = onOpenSearch)
         }
     }
@@ -144,7 +144,7 @@ private fun LazyListScope.section(
     index: Int,
     modifier: Modifier,
     content: @Composable ColumnScope.() -> Unit,
-) = item(key = key) {
+) = item(key = key, contentType = "section") {
     // Sections rise in one after another on first load, never again as they scroll into view.
     Enter(delayMs = 80 + index * 70, enabled = intro, modifier = modifier) {
         Column(content = content)

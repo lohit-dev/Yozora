@@ -32,8 +32,6 @@
     <string name="home_caught_up_title">You are all caught up</string>
     <string name="home_caught_up_body">New episodes and picks for you will show up here.</string>
     <string name="home_browse_this_season">Browse this season</string>
-    <string name="home_rank_up">▲ %1$d</string>
-    <string name="home_rank_down">▼ %1$d</string>
 
     <string name="appearance_title">Appearance</string>
     <string name="appearance_theme">THEME</string>

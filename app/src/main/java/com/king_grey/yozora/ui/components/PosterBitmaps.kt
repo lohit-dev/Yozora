@@ -21,7 +21,9 @@ import androidx.core.graphics.createBitmap
  * loader will do the same job).
  */
 object PosterBitmaps {
-    private const val CacheBytes = 24 * 1024 * 1024
+    // The stand-in posters are 1900x400 (about 3 MB each) and Home shows 20 or so, so a small cache re-decodes
+    // them over and over while scrolling. A fifth of the heap keeps them all.
+    private val CacheBytes = (Runtime.getRuntime().maxMemory() / 5).toInt()
 
     private val cache = object : LruCache<Int, ImageBitmap>(CacheBytes) {
         override fun sizeOf(key: Int, value: ImageBitmap) = value.width * value.height * 4

@@ -14,6 +14,11 @@ private val Geist = YozoraFonts.Geist
  * Letter spacing is in em, like the CSS.
  */
 val YozoraTypography = Typography(
+    // Slots the design does not use are still set to Geist, so no stock component falls back to Roboto.
+    displayLarge = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = (-0.035).em),
+    displayMedium = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 45.sp, lineHeight = 52.sp, letterSpacing = (-0.035).em),
+    displaySmall = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = (-0.03).em),
+    headlineSmall = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.025).em),
     headlineLarge = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-0.035).em),
     headlineMedium = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.025).em),
     titleLarge = TextStyle(fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 22.sp, letterSpacing = (-0.02).em),

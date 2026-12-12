@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -103,6 +103,8 @@ fun PosterCard(
     modifier: Modifier = Modifier,
     badge: String? = null,
     aspectRatio: Float = 2f / 3f,
+    /** Right end of the meta line, for things like a rank change. */
+    metaEnd: (@Composable () -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val c = Yozora.colors
@@ -111,7 +113,7 @@ fun PosterCard(
         modifier
             .then(press.modifier)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(interactionSource = press.interactionSource, indication = ripple(), role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = press.interactionSource, indication = null, role = Role.Button, onClick = onClick),
     ) {
         Poster(cover = cover, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio)) {
             overlay()
@@ -121,7 +123,10 @@ fun PosterCard(
         }
         Column(Modifier.padding(top = 8.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(meta, style = MaterialTheme.typography.bodySmall, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(meta, style = MaterialTheme.typography.bodySmall, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                metaEnd?.invoke()
+            }
         }
     }
 }

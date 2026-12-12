@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,9 +16,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -39,6 +45,7 @@ import com.king_grey.yozora.data.models.SeasonSpotlight
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.fadeBottom
 import com.king_grey.yozora.ui.components.pressable
+import com.king_grey.yozora.ui.components.rememberPressScale
 import com.king_grey.yozora.ui.components.rememberPosterBitmap
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
@@ -50,7 +57,7 @@ import java.util.Locale
 
 private val ClockFormat = DateTimeFormatter.ofPattern("HH:mm")
 
-/** The first episodes of today: a check once aired, a bell while still to come. */
+/** The first episodes of today as native list items: a check once aired, a bell while still to come. */
 @Composable
 fun AiringTodayRows(
     episodes: List<AiringEpisode>,
@@ -60,48 +67,49 @@ fun AiringTodayRows(
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    // ListItem insets its content by 16 dp; 4 more here lines the poster up with the 20 dp page margin.
+    Column(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         episodes.forEach { episode ->
             val aired = !episode.airsAt.isAfter(now)
-            Surface(
-                onClick = { onOpen(episode.id) },
-                shape = RoundedCornerShape(16.dp),
-                color = Color.Transparent,
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            ListItem(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .pressable({ onOpen(episode.id) }),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = {
                     Poster(cover = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 56.dp, height = 80.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = episode.title,
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.5.sp),
-                            color = c.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (aired) {
-                                stringResource(R.string.home_airing_aired, episode.episode, ClockFormat.format(episode.airsAt.atZone(zone)))
-                            } else {
-                                stringResource(R.string.home_airing_in, episode.episode, untilLabel(Duration.between(now, episode.airsAt)))
-                            },
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp),
-                            color = c.text2,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                },
+                headlineContent = {
+                    Text(
+                        text = episode.title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.5.sp),
+                        color = c.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                supportingContent = {
+                    Text(
+                        text = if (aired) {
+                            stringResource(R.string.home_airing_aired, episode.episode, ClockFormat.format(episode.airsAt.atZone(zone)))
+                        } else {
+                            stringResource(R.string.home_airing_in, episode.episode, untilLabel(Duration.between(now, episode.airsAt)))
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp),
+                        color = c.text2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                trailingContent = {
                     Icon(
                         painterResource(if (aired) R.drawable.ic_check else R.drawable.ic_bell),
                         contentDescription = null,
                         tint = c.text2,
                         modifier = Modifier.size(20.dp),
                     )
-                }
-            }
+                },
+            )
         }
     }
 }
@@ -112,7 +120,7 @@ private fun untilLabel(remaining: Duration): String {
     return String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
 }
 
-/** The "new season" banner: artwork darkened from the left, with the season name and a button look. */
+/** The "new season" banner: a native card with artwork darkened from the left and a Material button on it. */
 @Composable
 fun SeasonBanner(
     season: SeasonSpotlight,
@@ -120,43 +128,47 @@ fun SeasonBanner(
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
-    Box(
-        modifier
+    val press = rememberPressScale()
+    Card(
+        onClick = onClick,
+        modifier = modifier
             .padding(horizontal = 20.dp)
             .fillMaxWidth()
             .height(170.dp)
-            .pressable(onClick)
-            .clip(RoundedCornerShape(20.dp)),
+            .then(press.modifier),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = c.surface),
+        interactionSource = press.interactionSource,
     ) {
-        Poster(cover = season.cover, radius = 20.dp, modifier = Modifier.fillMaxSize())
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(0f to Color(0xEB0B0B0A), 0.25f to Color(0xEB0B0B0A), 1f to Color(0x330B0B0A)),
-            ),
-        )
-        Column(Modifier.padding(start = 20.dp, top = 22.dp, end = 130.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(c.ok))
-                Text(stringResource(R.string.home_new_season), style = MaterialTheme.typography.bodySmall, color = OnArtQuiet)
-            }
-            Text(season.name, style = MaterialTheme.typography.headlineMedium, color = OnArt, modifier = Modifier.padding(top = 8.dp))
-            Text(
-                text = stringResource(R.string.home_series_airing, season.seriesCount),
-                style = MaterialTheme.typography.bodyMedium,
-                color = OnArtQuiet,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            // Always light on dark, whatever the theme: it sits on the artwork, not on the page.
+        Box(Modifier.fillMaxSize()) {
+            Poster(cover = season.cover, radius = 20.dp, modifier = Modifier.fillMaxSize())
             Box(
-                Modifier
-                    .padding(top = 14.dp)
-                    .height(36.dp)
-                    .clip(CircleShape)
-                    .background(OnArt)
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(R.string.home_browse_season), style = MaterialTheme.typography.labelMedium, color = Color(0xFF0B0B0A))
+                Modifier.fillMaxSize().background(
+                    Brush.horizontalGradient(0f to Color(0xEB0B0B0A), 0.25f to Color(0xEB0B0B0A), 1f to Color(0x330B0B0A)),
+                ),
+            )
+            Column(Modifier.padding(start = 20.dp, top = 22.dp, end = 130.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(c.ok))
+                    Text(stringResource(R.string.home_new_season), style = MaterialTheme.typography.bodySmall, color = OnArtQuiet)
+                }
+                Text(season.name, style = MaterialTheme.typography.headlineMedium, color = OnArt, modifier = Modifier.padding(top = 8.dp))
+                Text(
+                    text = stringResource(R.string.home_series_airing, season.seriesCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = OnArtQuiet,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                // Always light on dark, whatever the theme: it sits on the artwork, not on the page.
+                Button(
+                    onClick = onClick,
+                    modifier = Modifier.padding(top = 14.dp).height(36.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = OnArt, contentColor = Color(0xFF0B0B0A)),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                ) {
+                    Text(stringResource(R.string.home_browse_season), style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
     }
@@ -173,18 +185,23 @@ fun GenreGrid(
         genres.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { genre ->
-                    Poster(
-                        cover = genre.cover,
-                        radius = 14.dp,
-                        modifier = Modifier.weight(1f).aspectRatio(2f).pressable({ onOpen(genre) }),
+                    val press = rememberPressScale()
+                    Card(
+                        onClick = { onOpen(genre) },
+                        modifier = Modifier.weight(1f).aspectRatio(2f).then(press.modifier),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Yozora.colors.surface),
+                        interactionSource = press.interactionSource,
                     ) {
-                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-                        Text(
-                            text = genre.name,
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                            color = OnArt,
-                            modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp),
-                        )
+                        Poster(cover = genre.cover, radius = 14.dp, modifier = Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                            Text(
+                                text = genre.name,
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                                color = OnArt,
+                                modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp),
+                            )
+                        }
                     }
                 }
                 // An odd last genre keeps its tile size instead of stretching across.
@@ -221,17 +238,14 @@ fun CaughtUpFooter(
                 color = c.text2,
                 modifier = Modifier.padding(top = 8.dp).width(206.dp),
             )
-            Box(
-                Modifier
-                    .padding(top = 14.dp)
-                    .height(34.dp)
-                    .clip(CircleShape)
-                    .background(c.btn)
-                    .pressable(onBrowse)
-                    .padding(horizontal = 18.dp),
-                contentAlignment = Alignment.Center,
+            Button(
+                onClick = onBrowse,
+                modifier = Modifier.padding(top = 14.dp).height(34.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
+                contentPadding = PaddingValues(horizontal = 18.dp),
             ) {
-                Text(stringResource(R.string.home_browse_this_season), style = MaterialTheme.typography.labelMedium, color = c.onBtn)
+                Text(stringResource(R.string.home_browse_this_season), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
