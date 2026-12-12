@@ -6,4 +6,6 @@ import com.king_grey.yozora.ui.theme.AppTheme
 data class UserSettings(
     val theme: AppTheme = AppTheme.Black,
     val navStyle: NavStyle = NavStyle.Flat,
+    /** Set once the user has picked "Continue with AniList" or "Skip", so onboarding is not shown again. */
+    val onboarded: Boolean = false,
 )

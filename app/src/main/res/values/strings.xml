@@ -90,6 +90,7 @@
 
     <string name="onboarding_headline">Every anime.\nOne calm place.</string>
     <string name="onboarding_body">Browse seasons, keep your list in sync and pick up exactly where you stopped, on any device.</string>
+    <string name="sign_in_failed">Could not sign in with AniList. Please try again.</string>
     <string name="onboarding_continue">Continue with AniList</string>
     <string name="onboarding_skip">Skip for now</string>
     <string name="onboarding_footnote">Syncs progress, scores and lists. Uses Kitsu if AniList is down.</string>

@@ -27,6 +27,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setTheme(theme) }
     }
 
+    fun setOnboarded() {
+        viewModelScope.launch { repository.setOnboarded() }
+    }
+
     fun setNavStyle(style: NavStyle) {
         viewModelScope.launch { repository.setNavStyle(style) }
     }

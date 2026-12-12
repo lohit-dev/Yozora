@@ -5,15 +5,19 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.king_grey.yozora.data.models.Account
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
+import com.king_grey.yozora.ui.account.rememberSignIn
 import com.king_grey.yozora.ui.components.YozoraBottomBar
 import com.king_grey.yozora.ui.home.HomeScreen
 import com.king_grey.yozora.ui.library.LibraryScreen
@@ -31,6 +35,8 @@ import com.king_grey.yozora.ui.theme.Yozora
 @Composable
 fun AppNavigation(
     settings: UserSettings,
+    account: Account?,
+    onOnboarded: () -> Unit,
     onThemeChange: (AppTheme) -> Unit,
     onNavStyleChange: (NavStyle) -> Unit,
 ) {
@@ -39,11 +45,21 @@ fun AppNavigation(
     val route = backStackEntry?.destination?.route
     val showBar = Tab.entries.any { it.route == route }
 
+    // Chosen once: changing the start destination later would rebuild the graph and reset the back stack.
+    val startDestination = remember { if (settings.onboarded) Tab.Home.route else Routes.Onboarding }
+    val signIn = rememberSignIn()
+
     fun enterApp() {
+        onOnboarded()
         navController.navigate(Tab.Home.route) {
             // Onboarding is gone for good: Back from Home leaves the app instead of returning to it.
             popUpTo(Routes.Onboarding) { inclusive = true }
         }
+    }
+
+    // Signing in from onboarding: AniList redirects back and the profile arrives here.
+    LaunchedEffect(account, route) {
+        if (account != null && route == Routes.Onboarding) enterApp()
     }
 
     fun openTab(tab: Tab) {
@@ -78,7 +94,7 @@ fun AppNavigation(
 
         NavHost(
             navController = navController,
-            startDestination = Routes.Onboarding,
+            startDestination = startDestination,
             enterTransition = { NavTransitions.TabEnter },
             exitTransition = { NavTransitions.TabExit },
             popEnterTransition = { NavTransitions.TabEnter },
@@ -89,7 +105,7 @@ fun AppNavigation(
                 exitTransition = { NavTransitions.IntroExit },
             ) {
                 OnboardingScreen(
-                    onContinueWithAniList = ::enterApp,
+                    onContinueWithAniList = signIn,
                     onSkip = ::enterApp,
                 )
             }

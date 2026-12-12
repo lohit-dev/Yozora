@@ -1,10 +1,12 @@
 package com.king_grey.yozora.data.remote.anilist
 
+import com.king_grey.yozora.data.local.AccountStore
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -39,13 +41,20 @@ private class GraphQlError(val message: String = "")
 class AniListClient @Inject constructor(
     private val http: OkHttpClient,
     private val json: Json,
+    private val accounts: AccountStore,
 ) {
-    suspend fun <T> query(query: String, variables: JsonObject, serializer: KSerializer<T>): T {
+    /** With [authorized] the saved access token is sent along; without a token that fails right away. */
+    suspend fun <T> query(query: String, variables: JsonObject, serializer: KSerializer<T>, authorized: Boolean = false): T {
         val body = buildJsonObject {
             put("query", query)
             put("variables", variables)
         }.toString().toRequestBody(JsonMedia)
-        val request = Request.Builder().url(Endpoint).post(body).header("Accept", "application/json").build()
+        val request = Request.Builder().url(Endpoint).post(body).header("Accept", "application/json").apply {
+            if (authorized) {
+                val token = accounts.token.first() ?: throw AniListException("Not signed in")
+                header("Authorization", "Bearer $token")
+            }
+        }.build()
 
         var response = http.newCall(request).await()
         val retryAfter = response.takeIf { it.code == 429 }?.header("Retry-After")?.toLongOrNull()

@@ -3,6 +3,7 @@ package com.king_grey.yozora.data.repositories
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -35,6 +36,7 @@ class SettingsRepository @Inject constructor(
             UserSettings(
                 theme = prefs[Keys.Theme].toEnumOr(AppTheme.Black),
                 navStyle = prefs[Keys.NavStyle].toEnumOr(NavStyle.Flat),
+                onboarded = prefs[Keys.Onboarded] ?: false,
             )
         }
 
@@ -46,8 +48,13 @@ class SettingsRepository @Inject constructor(
         store.edit { it[Keys.NavStyle] = style.name }
     }
 
+    suspend fun setOnboarded() {
+        store.edit { it[Keys.Onboarded] = true }
+    }
+
     private object Keys {
         val Theme = stringPreferencesKey("theme")
         val NavStyle = stringPreferencesKey("nav_style")
+        val Onboarded = booleanPreferencesKey("onboarded")
     }
 }
