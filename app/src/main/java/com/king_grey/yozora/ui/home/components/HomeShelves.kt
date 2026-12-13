@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.rotate
@@ -72,7 +74,7 @@ fun SectionHeader(
             text = title,
             style = MaterialTheme.typography.titleLarge,
             color = c.text,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f, fill = false).semantics { heading() },
         )
         if (actionLabel != null) {
             // Not Material's TextButton: it is never narrower than 58 dp and centres its label, so a short link

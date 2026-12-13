@@ -213,7 +213,7 @@ private fun DayPage(
             }
         } else {
             YozoraPullToRefresh(refreshing = refreshing, onRefresh = onRefresh) {
-                DayList(day, today, episodes, failed, reminders, now, nextUp, zone, intro, onToggleReminder, onOpenTitle)
+                DayList(day, today, episodes, failed, reminders, now, nextUp, zone, intro, onRefresh, onToggleReminder, onOpenTitle)
             }
         }
     }
@@ -230,6 +230,7 @@ private fun DayList(
     nextUp: State<Long?>,
     zone: ZoneId,
     intro: Boolean,
+    onRetry: () -> Unit,
     onToggleReminder: (AiringEpisode) -> Unit,
     onOpenTitle: (Long) -> Unit,
 ) {
@@ -266,6 +267,8 @@ private fun DayList(
                 EmptyState(
                     title = stringResource(if (failed) R.string.schedule_error_title else R.string.schedule_empty_title),
                     body = stringResource(if (failed) R.string.schedule_error_body else R.string.schedule_empty_body),
+                    actionLabel = if (failed) stringResource(R.string.action_retry) else null,
+                    onAction = onRetry,
                     modifier = Modifier.padding(top = 60.dp),
                 )
             }

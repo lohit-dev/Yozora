@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.ui.theme.Yozora
 
@@ -36,7 +38,7 @@ fun YozoraTopBar(
 ) {
     val c = Yozora.colors
     TopAppBar(
-        title = { Text(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 4.dp)) },
+        title = { Text(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 4.dp).semantics { heading() }) },
         modifier = modifier
             .padding(end = 4.dp)
             .graphicsLayer { alpha = 1f - (scrollBehavior?.state?.collapsedFraction ?: 0f) },

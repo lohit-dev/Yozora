@@ -159,6 +159,7 @@ internal fun LibraryContent(
                                     onSelectStatus = onSelectStatus,
                                     onOpenTitle = onOpenTitle,
                                     onSignIn = onSignIn,
+                                    onRetry = onRefresh,
                                 )
                             }
                         }
@@ -189,6 +190,7 @@ private fun ListsPage(
     onSelectStatus: (WatchStatus) -> Unit,
     onOpenTitle: (Long) -> Unit,
     onSignIn: () -> Unit,
+    onRetry: () -> Unit,
 ) {
     LazyVerticalGrid(
         columns = MinColumns(minCellWidth = 150.dp),
@@ -225,6 +227,8 @@ private fun ListsPage(
                 EmptyState(
                     title = stringResource(R.string.library_error_title),
                     body = stringResource(R.string.library_error_body),
+                    actionLabel = stringResource(R.string.action_retry),
+                    onAction = onRetry,
                     modifier = Modifier.padding(top = 60.dp),
                 )
             }

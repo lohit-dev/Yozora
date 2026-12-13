@@ -117,6 +117,8 @@ fun HomeScreen(
                 EmptyState(
                     title = stringResource(R.string.home_error_title),
                     body = stringResource(R.string.home_error_body),
+                    actionLabel = stringResource(R.string.action_retry),
+                    onAction = viewModel::refresh,
                 )
             }
             HomePhase.Content -> if (feed != null) {

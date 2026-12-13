@@ -23,6 +23,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +84,8 @@ private fun DayTile(day: LocalDate, index: Int, position: () -> Float, onClick: 
             .then(press.modifier)
             .clip(RoundedCornerShape(Corner))
             .clickable(interactionSource = press.interactionSource, indication = null, role = Role.Tab, onClick = onClick)
+            // Read when accessibility asks, not on every frame of the pill moving.
+            .semantics { selected = position() - index in -0.5f..0.5f }
             .padding(vertical = 13.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),

@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.king_grey.yozora.ui.theme.Yozora
@@ -73,6 +75,7 @@ fun PagerTabs(
                 modifier = Modifier
                     .onSizeChanged { widths[index] = it.width }
                     .pressable({ onSelect(index) }, role = Role.Tab)
+                    .semantics { selected = position() - index in -0.5f..0.5f }
                     .padding(vertical = 12.dp),
             )
         }
