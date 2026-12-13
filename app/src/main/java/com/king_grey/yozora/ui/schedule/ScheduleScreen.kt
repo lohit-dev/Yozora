@@ -21,9 +21,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -34,11 +32,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
@@ -50,7 +48,10 @@ import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.contentWidth
+import com.king_grey.yozora.ui.components.BarTextAction
 import com.king_grey.yozora.ui.components.SkeletonLine
+import com.king_grey.yozora.ui.components.YozoraTopBar
+import com.king_grey.yozora.ui.components.fadeTop
 import com.king_grey.yozora.ui.components.YozoraPullToRefresh
 import com.king_grey.yozora.ui.components.pagerBackGesture
 import com.king_grey.yozora.ui.schedule.components.EpisodeRowsSkeleton
@@ -115,11 +116,11 @@ private fun WeekPager(
     onRefresh: () -> Unit,
     onOpenTitle: (Long) -> Unit,
 ) {
-    val c = Yozora.colors
     val scope = rememberCoroutineScope()
     val startPage = state.days.indexOf(state.today).coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = startPage, pageCount = { state.days.size })
-    var intro by remember { mutableStateOf(true) }
+    // Saved with the screen, like its scroll position: coming back to the tab must not play the entrance again.
+    var intro by rememberSaveable { mutableStateOf(true) }
     // The reveal starts when the rows can first appear, not when the screen opens, so slow data still staggers in.
     LaunchedEffect(state.loaded) {
         if (state.loaded) {
@@ -133,28 +134,17 @@ private fun WeekPager(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Column(Modifier.contentWidth().fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
-        Enter(delayMs = 0, enabled = intro, modifier = Modifier.padding(top = 8.dp)) {
-            TopAppBar(
-                // The bar insets its content 16 dp; 4 dp more on the title and 16 dp at the end of the month line them up with the 20 dp margin.
-                title = { Text(stringResource(R.string.schedule_title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 4.dp)) },
-                actions = {
-                    AnimatedContent(targetState = MonthYear.format(selected), label = "month") { month ->
-                        Text(month, style = MaterialTheme.typography.bodyMedium, color = c.text2, modifier = Modifier.padding(end = 16.dp))
-                    }
-                },
+        Enter(delayMs = 0, enabled = intro) {
+            YozoraTopBar(
+                title = stringResource(R.string.schedule_title),
                 scrollBehavior = scrollBehavior,
-                expandedHeight = 48.dp,
-                windowInsets = WindowInsets(0),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                    titleContentColor = c.text,
-                    actionIconContentColor = c.text,
-                ),
-                modifier = Modifier.graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
+                actions = {
+                    AnimatedContent(targetState = MonthYear.format(selected), label = "month") { month -> BarTextAction(month) }
+                },
             )
         }
-        Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = Space.Page, end = Space.Page, top = 14.dp)) {
+        // Same 14 dp under the title as the tabs in Library, and a little air below before the list starts.
+        Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = Space.Page, end = Space.Page, top = 14.dp, bottom = 6.dp)) {
             WeekStrip(
                 days = state.days,
                 position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
@@ -244,8 +234,10 @@ private fun DayList(
     onOpenTitle: (Long) -> Unit,
 ) {
     val c = Yozora.colors
+    val listState = rememberLazyListState()
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        state = listState,
+        modifier = Modifier.fillMaxSize().fadeTop(listState),
         // 10 dp each side plus the 10 dp inside each row gives the 20 dp page margin, with room for the row's highlight.
         contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 18.dp, bottom = 24.dp),
     ) {

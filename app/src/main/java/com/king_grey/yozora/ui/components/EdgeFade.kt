@@ -67,3 +67,33 @@ fun Modifier.fadeEdges(state: LazyListState, width: Dp = 28.dp): Modifier {
             }
         }
 }
+
+/**
+ * Fades the top of a vertical list into the page once it has scrolled, so rows slide away under whatever sits above
+ * the list (a day strip, tabs) instead of being cut off by a hard edge. At the very top nothing is faded.
+ */
+@Composable
+fun Modifier.fadeTop(state: LazyListState, height: Dp = 20.dp): Modifier {
+    val amount = animateFloatAsState(
+        targetValue = if (state.canScrollBackward) 1f else 0f,
+        animationSpec = tween(Motion.Medium, easing = Motion.Standard),
+        label = "fadeTop",
+    )
+    return this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val shown = amount.value
+            if (shown > 0f) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Black.copy(alpha = 1f - shown), Color.Black),
+                        startY = 0f,
+                        endY = height.toPx(),
+                    ),
+                    size = Size(size.width, height.toPx()),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }
+}

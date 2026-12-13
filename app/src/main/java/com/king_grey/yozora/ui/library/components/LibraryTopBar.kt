@@ -1,8 +1,6 @@
 package com.king_grey.yozora.ui.library.components
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -10,10 +8,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,8 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -48,12 +42,10 @@ fun LibraryTopBar(
 ) {
     val c = Yozora.colors
     var menuOpen by remember { mutableStateOf(false) }
-    TopAppBar(
-        // The bar insets its title 16 dp and its last icon's glyph 16 dp; 4 dp more lines both up with the 20 dp page margin.
-        title = { Text(stringResource(R.string.library_title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 4.dp)) },
-        modifier = modifier
-            .padding(end = 4.dp)
-            .graphicsLayer { alpha = 1f - (scrollBehavior?.state?.collapsedFraction ?: 0f) },
+    YozoraTopBar(
+        title = stringResource(R.string.library_title),
+        modifier = modifier,
+        scrollBehavior = scrollBehavior,
         actions = {
             IconButton(onClick = onSearch) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.library_search), modifier = Modifier.size(24.dp))
@@ -86,14 +78,5 @@ fun LibraryTopBar(
                 }
             }
         },
-        scrollBehavior = scrollBehavior,
-        expandedHeight = 56.dp,
-        windowInsets = WindowInsets(0),
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = Color.Transparent,
-            titleContentColor = c.text,
-            actionIconContentColor = c.text,
-        ),
     )
 }

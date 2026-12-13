@@ -24,8 +24,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -108,7 +108,8 @@ internal fun LibraryContent(
     val pagerState = rememberPagerState(pageCount = { PageCount })
     val scope = rememberCoroutineScope()
     // True for the first moments only: the staggered reveal plays then, and never again as rows scroll in.
-    var intro by remember { mutableStateOf(true) }
+    // Saved with the screen, like its scroll position: coming back to the tab must not play the entrance again.
+    var intro by rememberSaveable { mutableStateOf(true) }
     // The reveal starts when the posters can first appear, not when the screen opens, so slow data still staggers in.
     LaunchedEffect(state.loaded) {
         if (state.loaded) {

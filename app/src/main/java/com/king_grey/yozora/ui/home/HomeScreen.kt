@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,7 +81,8 @@ fun HomeScreen(
     val state by viewModel.state.collectAsState()
     val feed = state.feed
     val c = Yozora.colors
-    var intro by remember { mutableStateOf(true) }
+    // Saved with the screen, like its scroll position: coming back to the tab must not play the entrance again.
+    var intro by rememberSaveable { mutableStateOf(true) }
     // The reveal runs once the content exists, so a slow first load still staggers in.
     LaunchedEffect(feed != null) {
         if (feed != null) {
