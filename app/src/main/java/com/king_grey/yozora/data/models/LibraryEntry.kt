@@ -1,6 +1,7 @@
 package com.king_grey.yozora.data.models
 
 import java.time.Instant
+import kotlinx.serialization.Serializable
 
 /** Which of the user's lists a title is on. */
 enum class WatchStatus { Watching, Planning, Completed, Paused, Dropped }
@@ -14,6 +15,7 @@ enum class AiringState { Airing, Finished, Upcoming }
  * [id] is the show's AniList id. [cover] is an image URL. [episodes] is null while the total is unknown
  * (long-running shows), and [episodeMinutes] while the length of an episode is.
  */
+@Serializable
 data class LibraryEntry(
     val id: Long,
     val title: String,
@@ -23,7 +25,7 @@ data class LibraryEntry(
     val progress: Int,
     val episodes: Int?,
     val score: Double?,
-    val updatedAt: Instant,
+    @Serializable(with = InstantAsMillis::class) val updatedAt: Instant,
     val genres: List<String> = emptyList(),
     val episodeMinutes: Int? = null,
 )

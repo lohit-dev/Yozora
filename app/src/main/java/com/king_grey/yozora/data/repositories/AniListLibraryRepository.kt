@@ -1,10 +1,12 @@
 package com.king_grey.yozora.data.repositories
 
+import com.king_grey.yozora.data.local.SnapshotStore
 import com.king_grey.yozora.data.models.LibraryEntry
 import com.king_grey.yozora.data.remote.anilist.AniListClient
 import com.king_grey.yozora.data.remote.anilist.dto.LibraryResponse
 import com.king_grey.yozora.data.remote.anilist.mapping.toEntries
 import com.king_grey.yozora.data.remote.anilist.queries.LibraryQuery
+import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -28,6 +31,7 @@ import kotlinx.serialization.json.put
 class AniListLibraryRepository @Inject constructor(
     private val client: AniListClient,
     private val accounts: AccountRepository,
+    private val store: SnapshotStore,
     private val clock: Clock,
 ) : LibraryRepository {
 
@@ -37,12 +41,25 @@ class AniListLibraryRepository @Inject constructor(
     private val lock = Mutex()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun entries(): Flow<List<LibraryEntry>> = accounts.account.flatMapLatest { account ->
-        if (account == null) flowOf(emptyList()) else flow { emit(lock.withLock { load(account.id) }) }
+    override fun entries(refresh: Boolean): Flow<List<LibraryEntry>> = accounts.account.flatMapLatest { account ->
+        if (account == null) flowOf(emptyList()) else flow {
+            val key = "library_${account.id}"
+            var shown = false
+            if (!refresh) {
+                store.read(key, Saved)?.let { emit(it.value); shown = true }
+            }
+            val fresh = try {
+                lock.withLock { load(account.id, refresh) }.also { store.write(key, Saved, it) }
+            } catch (e: IOException) {
+                // The saved copy on screen beats an error; with none, the error is the answer.
+                if (shown) return@flow else throw e
+            }
+            emit(fresh)
+        }
     }
 
-    private suspend fun load(userId: Long): List<LibraryEntry> {
-        cached?.takeIf { it.userId == userId && Duration.between(it.fetchedAt, clock.instant()) < Ttl }?.let { return it.entries }
+    private suspend fun load(userId: Long, refresh: Boolean): List<LibraryEntry> {
+        cached?.takeIf { !refresh && it.userId == userId && Duration.between(it.fetchedAt, clock.instant()) < Ttl }?.let { return it.entries }
         val entries = ArrayList<LibraryEntry>()
         var chunk = 1
         do {
@@ -62,6 +79,7 @@ class AniListLibraryRepository @Inject constructor(
     }
 
     private companion object {
+        val Saved = ListSerializer(LibraryEntry.serializer())
         val Ttl: Duration = Duration.ofMinutes(5)
         const val MaxChunks = 10
     }

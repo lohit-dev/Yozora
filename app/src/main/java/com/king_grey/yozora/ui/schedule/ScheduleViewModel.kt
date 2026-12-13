@@ -26,6 +26,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -42,6 +45,8 @@ data class ScheduleUiState(
     val loaded: Boolean = false,
     /** True when AniList could not be reached, so an empty day must not claim that nothing airs. */
     val failed: Boolean = false,
+    /** True while a pull to refresh is waiting for its answer. */
+    val refreshing: Boolean = false,
 )
 
 private typealias Week = Map<LocalDate, List<AiringEpisode>>
@@ -75,16 +80,25 @@ class ScheduleViewModel @Inject constructor(
     private val reminderTaps = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
 
     /** Every day of the current week with its episodes, or null when AniList cannot be reached. A new week replaces it at midnight. */
-    private val week: Flow<Week?> = today
-        .map { weekContaining(it, firstDayOfWeek) }
-        .distinctUntilChanged()
-        .flatMapLatest { days ->
-            repository.episodesIn(days)
+    private val refreshes = MutableStateFlow(0)
+    private val refreshing = MutableStateFlow(false)
+    @Volatile private var hasWeek = false
+
+    private val week: Flow<Week?> = combine(
+        today.map { weekContaining(it, firstDayOfWeek) }.distinctUntilChanged(),
+        refreshes,
+    ) { days, refresh -> days to refresh }
+        .flatMapLatest { (days, refresh) ->
+            repository.episodesIn(days, refresh > 0)
                 .map<Week, Week?> { it }
-                .catch { if (it is IOException) emit(null) else throw it }
+                .onStart { refreshing.value = refresh > 0 }
+                .onEach { if (it != null) hasWeek = true }
+                // A failed refresh keeps the week on screen; only a first load with no answer is a failure.
+                .catch { if (it is IOException) { if (!hasWeek) emit(null) } else throw it }
+                .onCompletion { cause -> if (cause == null) refreshing.value = false }
         }
 
-    val state: StateFlow<ScheduleUiState> = combine(today, week, reminderTaps) { current, byDay, taps ->
+    val state: StateFlow<ScheduleUiState> = combine(today, week, reminderTaps, refreshing) { current, byDay, taps, refreshing ->
         if (byDay == null) {
             ScheduleUiState(today = current, days = weekContaining(current, firstDayOfWeek), loaded = true, failed = true)
         } else {
@@ -94,6 +108,7 @@ class ScheduleViewModel @Inject constructor(
                 episodes = byDay,
                 reminders = byDay.values.flatten().filter { taps[it.id] ?: it.reminder }.mapTo(HashSet()) { it.id },
                 loaded = true,
+                refreshing = refreshing,
             )
         }
     }.stateIn(
@@ -101,6 +116,11 @@ class ScheduleViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = LocalDate.now(clock).let { ScheduleUiState(today = it, days = weekContaining(it, firstDayOfWeek)) },
     )
+
+    /** Pull to refresh: asks AniList again, ignoring the saved week. */
+    fun refresh() {
+        refreshes.update { it + 1 }
+    }
 
     fun toggleReminder(episode: AiringEpisode) {
         reminderTaps.update { taps ->

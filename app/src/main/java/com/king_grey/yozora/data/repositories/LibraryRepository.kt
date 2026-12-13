@@ -3,7 +3,10 @@ package com.king_grey.yozora.data.repositories
 import com.king_grey.yozora.data.models.LibraryEntry
 import kotlinx.coroutines.flow.Flow
 
-/** The user's lists. Backed by sample data now; AniList later without touching any screen. */
+/**
+ * The user's lists, empty when nobody is signed in. The saved copy comes first when there is one and the fresh one
+ * follows; [refresh] skips both caches. Fails with an IOException only when there is no saved copy and no connection.
+ */
 interface LibraryRepository {
-    fun entries(): Flow<List<LibraryEntry>>
+    fun entries(refresh: Boolean = false): Flow<List<LibraryEntry>>
 }

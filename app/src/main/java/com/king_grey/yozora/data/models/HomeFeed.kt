@@ -1,6 +1,9 @@
 package com.king_grey.yozora.data.models
 
+import kotlinx.serialization.Serializable
+
 /** A show on one of Home's poster shelves. [meta] is the quiet second line ("Action · 8.7"). */
+@Serializable
 data class HomeTitle(
     val id: Long,
     val title: String,
@@ -9,6 +12,7 @@ data class HomeTitle(
 )
 
 /** A trending show. [change] is how many places it moved since yesterday (positive is up); AniList does not say, so it stays 0. */
+@Serializable
 data class RankedTitle(
     val title: HomeTitle,
     val rank: Int,
@@ -16,6 +20,7 @@ data class RankedTitle(
 )
 
 /** Something the user is part way through: [episode] is the next one to watch, [progress] is 0..1 of the series. */
+@Serializable
 data class ContinueEntry(
     val id: Long,
     val title: String,
@@ -26,6 +31,7 @@ data class ContinueEntry(
 )
 
 /** The show on the hero. [nextEpisode] is set when it is something the user is watching, null for a featured pick. */
+@Serializable
 data class Featured(
     val id: Long,
     val title: String,
@@ -36,6 +42,7 @@ data class Featured(
 )
 
 /** The seasonal banner. */
+@Serializable
 data class SeasonSpotlight(
     val season: Season,
     val year: Int,
@@ -43,6 +50,7 @@ data class SeasonSpotlight(
     val cover: String,
 )
 
+@Serializable
 data class GenreTile(
     val name: String,
     val cover: String,
@@ -52,6 +60,7 @@ data class GenreTile(
  * Everything Home draws that is not tied to the clock. [continueWatching] is empty when nobody is signed in.
  * [recommendedFor] is the show the [recommended] shelf is based on, or null when it is just what is popular.
  */
+@Serializable
 data class HomeFeed(
     val hero: Featured,
     val continueWatching: List<ContinueEntry>,

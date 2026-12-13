@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.home
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -11,13 +12,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,13 +37,16 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.EmptyState
+import com.king_grey.yozora.data.models.HomeFeed
 import com.king_grey.yozora.ui.components.Enter
+import com.king_grey.yozora.ui.components.YozoraPullToRefresh
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.home.components.AiringTodayRows
 import com.king_grey.yozora.ui.home.components.CaughtUpFooter
 import com.king_grey.yozora.ui.home.components.ContinueShelf
 import com.king_grey.yozora.ui.home.components.GenreGrid
 import com.king_grey.yozora.ui.home.components.HomeHero
+import com.king_grey.yozora.ui.home.components.HomeSkeleton
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import com.king_grey.yozora.ui.home.components.SeasonBanner
 import com.king_grey.yozora.ui.home.components.SectionHeader
@@ -50,6 +54,7 @@ import com.king_grey.yozora.ui.home.components.TrendingShelf
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -75,9 +80,12 @@ fun HomeScreen(
     val feed = state.feed
     val c = Yozora.colors
     var intro by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        delay(IntroMillis.milliseconds)
-        intro = false
+    // The reveal runs once the content exists, so a slow first load still staggers in.
+    LaunchedEffect(feed != null) {
+        if (feed != null) {
+            delay(IntroMillis.milliseconds)
+            intro = false
+        }
     }
     val listState = rememberLazyListState()
     // Once the hero has scrolled away, content would run under the clock and icons; a page-coloured band keeps them legible.
@@ -88,23 +96,65 @@ fun HomeScreen(
         label = "statusScrim",
     )
 
-    if (feed == null) {
-        if (state.failed) {
-            Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.Center) {
+    val phase = when {
+        feed != null -> HomePhase.Content
+        state.failed -> HomePhase.Failed
+        else -> HomePhase.Loading
+    }
+    // Doherty: something shaped like the page is on screen immediately, then it fills in.
+    Crossfade(
+        targetState = phase,
+        modifier = modifier.fillMaxSize().background(c.bg),
+        animationSpec = tween(Motion.Medium, easing = Motion.Standard),
+        label = "homePhase",
+    ) { shown ->
+        when (shown) {
+            HomePhase.Loading -> HomeSkeleton()
+            HomePhase.Failed -> Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
                 EmptyState(
                     title = stringResource(R.string.home_error_title),
                     body = stringResource(R.string.home_error_body),
                 )
             }
-        } else {
-            // Nothing to draw yet; the page colour keeps the tab from flashing.
-            Spacer(modifier.fillMaxSize().background(c.bg))
+            HomePhase.Content -> if (feed != null) {
+                HomeContent(
+                    state = state,
+                    feed = feed,
+                    intro = intro,
+                    listState = listState,
+                    scrimAlpha = scrimAlpha,
+                    zone = viewModel.zone,
+                    onRefresh = viewModel::refresh,
+                    onOpenTitle = onOpenTitle,
+                    onOpenProfile = onOpenProfile,
+                    onOpenLibrary = onOpenLibrary,
+                    onOpenSearch = onOpenSearch,
+                    onOpenAiring = onOpenAiring,
+                )
+            }
         }
-        return
     }
-    val hero = feed.hero
+}
 
-    Box(modifier.fillMaxSize().background(c.bg)) {
+private enum class HomePhase { Loading, Failed, Content }
+
+@Composable
+private fun HomeContent(
+    state: HomeUiState,
+    feed: HomeFeed,
+    intro: Boolean,
+    listState: LazyListState,
+    scrimAlpha: Float,
+    zone: ZoneId,
+    onRefresh: () -> Unit,
+    onOpenTitle: (Long) -> Unit,
+    onOpenProfile: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenAiring: () -> Unit,
+) {
+    val hero = feed.hero
+    YozoraPullToRefresh(refreshing = state.refreshing, onRefresh = onRefresh, belowStatusBar = true) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().contentWidth(max = 900.dp),
@@ -144,7 +194,7 @@ fun HomeScreen(
                         actionLabel = stringResource(R.string.home_airing_link),
                         onAction = onOpenAiring,
                     )
-                    AiringTodayRows(state.airingToday, state.now, viewModel.zone, onOpenTitle, Modifier)
+                    AiringTodayRows(state.airingToday, state.now, zone, onOpenTitle, Modifier)
                 }
             }
             section("because", intro, 3, Modifier.padding(top = Space.Section)) {
@@ -200,7 +250,8 @@ private fun LazyListScope.section(
     content: @Composable ColumnScope.() -> Unit,
 ) = item(key = key, contentType = "section") {
     // Sections rise in one after another on first load, never again as they scroll into view.
-    Enter(delayMs = 80 + index * 70, enabled = intro, modifier = modifier) {
+    // Translation only: the skeleton has just crossfaded to the same shapes, so fading again would flash.
+    Enter(delayMs = Motion.stagger(index), enabled = intro, fade = false, rise = 16.dp, modifier = modifier) {
         Column(content = content)
     }
 }

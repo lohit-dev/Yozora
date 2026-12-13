@@ -1,11 +1,13 @@
 package com.king_grey.yozora.data.repositories
 
+import com.king_grey.yozora.data.local.SnapshotStore
 import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.data.remote.anilist.AniListClient
 import com.king_grey.yozora.data.remote.anilist.dto.AiringSlot
 import com.king_grey.yozora.data.remote.anilist.dto.ScheduleResponse
 import com.king_grey.yozora.data.remote.anilist.mapping.groupedByDay
 import com.king_grey.yozora.data.remote.anilist.queries.ScheduleQuery
+import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -16,6 +18,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -26,6 +31,7 @@ import kotlinx.serialization.json.put
 @Singleton
 class AniListScheduleRepository @Inject constructor(
     private val client: AniListClient,
+    private val store: SnapshotStore,
     private val clock: Clock,
 ) : ScheduleRepository {
 
@@ -34,13 +40,27 @@ class AniListScheduleRepository @Inject constructor(
     private val cache = HashMap<LocalDate, Cached>()
     private val lock = Mutex()
 
-    override fun episodesIn(days: List<LocalDate>): Flow<Map<LocalDate, List<AiringEpisode>>> = flow {
-        emit(lock.withLock { load(days) })
+    override fun episodesIn(days: List<LocalDate>, refresh: Boolean): Flow<Map<LocalDate, List<AiringEpisode>>> = flow {
+        // The saved answer is for exactly these days, so a new week never starts from last week's.
+        val key = "schedule_${days.first()}_${days.last()}"
+        var shown = false
+        if (!refresh) {
+            store.read(key, Saved)?.let { snapshot ->
+                emit(snapshot.value.mapKeys { LocalDate.parse(it.key) })
+                shown = true
+            }
+        }
+        val fresh = try {
+            lock.withLock { load(days, refresh) }.also { store.write(key, Saved, it.mapKeys { (day, _) -> day.toString() }) }
+        } catch (e: IOException) {
+            if (shown) return@flow else throw e
+        }
+        emit(fresh)
     }
 
-    private suspend fun load(days: List<LocalDate>): Map<LocalDate, List<AiringEpisode>> {
+    private suspend fun load(days: List<LocalDate>, refresh: Boolean): Map<LocalDate, List<AiringEpisode>> {
         val now = clock.instant()
-        val stale = days.filter { day -> cache[day]?.let { Duration.between(it.fetchedAt, now) < Ttl } != true }
+        val stale = days.filter { day -> refresh || cache[day]?.let { Duration.between(it.fetchedAt, now) < Ttl } != true }
         if (stale.isNotEmpty()) {
             // One request for the span of what is missing; every day inside it is stored, not only the stale ones.
             val first = stale.min()
@@ -73,6 +93,7 @@ class AniListScheduleRepository @Inject constructor(
     }
 
     private companion object {
+        val Saved = MapSerializer(String.serializer(), ListSerializer(AiringEpisode.serializer()))
         val Ttl: Duration = Duration.ofMinutes(15)
         const val MaxPages = 10
     }

@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.library
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,8 +42,10 @@ import com.king_grey.yozora.ui.components.PagerTabs
 import com.king_grey.yozora.ui.components.PillButton
 import com.king_grey.yozora.ui.components.pagerBackGesture
 import com.king_grey.yozora.ui.components.PosterCard
+import com.king_grey.yozora.ui.components.YozoraPullToRefresh
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.library.components.AddAnimeFab
+import com.king_grey.yozora.ui.library.components.LibrarySkeleton
 import com.king_grey.yozora.ui.library.components.LibraryTopBar
 import com.king_grey.yozora.ui.library.components.StatusChips
 import com.king_grey.yozora.ui.theme.Motion
@@ -80,6 +83,7 @@ fun LibraryScreen(
         onOpenTitle = onOpenTitle,
         onAddAnime = onAddAnime,
         onSignIn = onSignIn,
+        onRefresh = viewModel::refresh,
         modifier = modifier,
     )
 }
@@ -92,6 +96,7 @@ internal fun LibraryContent(
     onOpenTitle: (Long) -> Unit,
     onAddAnime: () -> Unit,
     onSignIn: () -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
@@ -99,9 +104,12 @@ internal fun LibraryContent(
     val scope = rememberCoroutineScope()
     // True for the first moments only: the staggered reveal plays then, and never again as rows scroll in.
     var intro by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        delay(IntroMillis)
-        intro = false
+    // The reveal starts when the posters can first appear, not when the screen opens, so slow data still staggers in.
+    LaunchedEffect(state.loaded) {
+        if (state.loaded) {
+            delay(IntroMillis)
+            intro = false
+        }
     }
     val tabLabels = listOf(
         stringResource(R.string.library_tab_lists),
@@ -127,13 +135,25 @@ internal fun LibraryContent(
                 modifier = Modifier.weight(1f).pagerBackGesture(pagerState, homePage = PageLists),
             ) { page ->
                 when (page) {
-                    PageLists -> ListsPage(
-                        state = state,
-                        intro = intro,
-                        onSelectStatus = onSelectStatus,
-                        onOpenTitle = onOpenTitle,
-                        onSignIn = onSignIn,
-                    )
+                    PageLists -> Crossfade(
+                        targetState = state.loaded,
+                        animationSpec = tween(Motion.Medium, easing = Motion.Standard),
+                        label = "libraryLoaded",
+                    ) { loaded ->
+                        if (!loaded) {
+                            LibrarySkeleton()
+                        } else {
+                            YozoraPullToRefresh(refreshing = state.refreshing, onRefresh = onRefresh) {
+                                ListsPage(
+                                    state = state,
+                                    intro = intro,
+                                    onSelectStatus = onSelectStatus,
+                                    onOpenTitle = onOpenTitle,
+                                    onSignIn = onSignIn,
+                                )
+                            }
+                        }
+                    }
                     else -> EmptyState(
                         title = stringResource(R.string.library_nothing_title),
                         body = stringResource(if (page == PageHistory) R.string.library_history_empty else R.string.library_downloads_empty),
@@ -210,7 +230,7 @@ private fun ListsPage(
         } else {
             itemsIndexed(state.entries, key = { _, entry -> entry.id }) { index, entry ->
                 Enter(
-                    delayMs = 120 + index.coerceAtMost(10) * 45,
+                    delayMs = Motion.stagger(index),
                     enabled = intro,
                     // The 20 dp between poster rows lives on the card, so the chips and sort row can set their own gaps.
                     modifier = Modifier.padding(bottom = 20.dp).animateItem(
@@ -252,5 +272,5 @@ private fun LibraryEntry.meta(): String {
 @Preview(showBackground = true, backgroundColor = 0xFF0B0B0A, widthDp = 390, heightDp = 844)
 @Composable
 private fun LibraryEmptyPreview() {
-    YozoraTheme { LibraryContent(LibraryUiState(loaded = true), {}, {}, {}, {}, {}) }
+    YozoraTheme { LibraryContent(LibraryUiState(loaded = true), {}, {}, {}, {}, {}, {}) }
 }

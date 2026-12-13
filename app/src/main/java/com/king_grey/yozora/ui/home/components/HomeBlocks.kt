@@ -83,6 +83,8 @@ fun AiringTodayRows(
     modifier: Modifier = Modifier,
 ) {
     val pages = remember(episodes) { episodes.chunked(RowsPerPage) }
+    // Von Restorff: the one episode about to air is the only green row in the list.
+    val nextUpId = remember(episodes, now) { episodes.firstOrNull { it.airsAt.isAfter(now) }?.id }
     val listState = rememberLazyListState()
     // ListItem insets its content by 16 dp, so this is what is left to reach the page margin.
     LazyRow(
@@ -93,7 +95,7 @@ fun AiringTodayRows(
     ) {
         items(pages, key = { it.first().id }, contentType = { "airingPage" }) { page ->
             Column(Modifier.fillParentMaxWidth(if (pages.size > 1) PageWidth else 1f)) {
-                page.forEach { episode -> AiringRow(episode, now, zone, onOpen) }
+                page.forEach { episode -> AiringRow(episode, now, zone, episode.id == nextUpId, onOpen) }
             }
         }
     }
@@ -104,6 +106,7 @@ private fun AiringRow(
     episode: AiringEpisode,
     now: Instant,
     zone: ZoneId,
+    nextUp: Boolean,
     onOpen: (Long) -> Unit,
 ) {
     val c = Yozora.colors
@@ -135,7 +138,7 @@ private fun AiringRow(
                     stringResource(R.string.home_airing_in, episode.episode, untilLabel(Duration.between(now, episode.airsAt)))
                 },
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                color = c.text2,
+                color = if (nextUp) c.ok else c.text2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -144,7 +147,7 @@ private fun AiringRow(
             Icon(
                 painterResource(if (aired) R.drawable.ic_check else R.drawable.ic_bell),
                 contentDescription = null,
-                tint = c.text2,
+                tint = if (nextUp) c.ok else c.text2,
                 modifier = Modifier.size(22.dp),
             )
         },

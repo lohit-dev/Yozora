@@ -1,6 +1,8 @@
 package com.king_grey.yozora.ui.schedule
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,9 +42,13 @@ import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.contentWidth
+import com.king_grey.yozora.ui.components.SkeletonLine
+import com.king_grey.yozora.ui.components.YozoraPullToRefresh
 import com.king_grey.yozora.ui.components.pagerBackGesture
+import com.king_grey.yozora.ui.schedule.components.EpisodeRowsSkeleton
 import com.king_grey.yozora.ui.schedule.components.EpisodeRow
 import com.king_grey.yozora.ui.schedule.components.WeekStrip
+import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import java.time.Instant
@@ -84,6 +90,7 @@ fun ScheduleScreen(
                 now = now,
                 zone = viewModel.zone,
                 onToggleReminder = viewModel::toggleReminder,
+                onRefresh = viewModel::refresh,
                 onOpenTitle = onOpenTitle,
             )
         }
@@ -96,6 +103,7 @@ private fun WeekPager(
     now: State<Instant>,
     zone: ZoneId,
     onToggleReminder: (AiringEpisode) -> Unit,
+    onRefresh: () -> Unit,
     onOpenTitle: (Long) -> Unit,
 ) {
     val c = Yozora.colors
@@ -103,9 +111,12 @@ private fun WeekPager(
     val startPage = state.days.indexOf(state.today).coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = startPage, pageCount = { state.days.size })
     var intro by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        delay(IntroMillis)
-        intro = false
+    // The reveal starts when the rows can first appear, not when the screen opens, so slow data still staggers in.
+    LaunchedEffect(state.loaded) {
+        if (state.loaded) {
+            delay(IntroMillis)
+            intro = false
+        }
     }
     val selected = state.days[pagerState.currentPage.coerceIn(state.days.indices)]
 
@@ -143,6 +154,8 @@ private fun WeekPager(
                 now = now,
                 zone = zone,
                 intro = intro && page == startPage,
+                refreshing = state.refreshing,
+                onRefresh = onRefresh,
                 onToggleReminder = onToggleReminder,
                 onOpenTitle = onOpenTitle,
             )
@@ -161,13 +174,51 @@ private fun DayPage(
     now: State<Instant>,
     zone: ZoneId,
     intro: Boolean,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    onToggleReminder: (AiringEpisode) -> Unit,
+    onOpenTitle: (Long) -> Unit,
+) {
+    val nextUp = remember(episodes) {
+        derivedStateOf { episodes.firstOrNull { it.airsAt > now.value }?.id }
+    }
+    Crossfade(
+        targetState = loaded,
+        animationSpec = tween(Motion.Medium, easing = Motion.Standard),
+        label = "dayLoaded",
+    ) { isLoaded ->
+        if (!isLoaded) {
+            // Same insets and header as the real list, so the rows only fill in.
+            Column(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    SkeletonLine(width = 110.dp, height = 18.dp)
+                    SkeletonLine(width = 64.dp, height = 13.dp)
+                }
+                EpisodeRowsSkeleton()
+            }
+        } else {
+            YozoraPullToRefresh(refreshing = refreshing, onRefresh = onRefresh) {
+                DayList(day, today, episodes, failed, reminders, now, nextUp, zone, intro, onToggleReminder, onOpenTitle)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayList(
+    day: LocalDate,
+    today: LocalDate,
+    episodes: List<AiringEpisode>,
+    failed: Boolean,
+    reminders: Set<Long>,
+    now: State<Instant>,
+    nextUp: State<Long?>,
+    zone: ZoneId,
+    intro: Boolean,
     onToggleReminder: (AiringEpisode) -> Unit,
     onOpenTitle: (Long) -> Unit,
 ) {
     val c = Yozora.colors
-    val nextUp = remember(episodes) {
-        derivedStateOf { episodes.firstOrNull { it.airsAt > now.value }?.id }
-    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         // 10 dp each side plus the 10 dp inside each row gives the 20 dp page margin, with room for the row's highlight.
@@ -185,17 +236,15 @@ private fun DayPage(
                     color = c.text,
                     modifier = Modifier.alignByBaseline(),
                 )
-                if (loaded) {
-                    Text(
-                        text = pluralStringResource(R.plurals.schedule_episode_count, episodes.size, episodes.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = c.text2,
-                        modifier = Modifier.alignByBaseline(),
-                    )
-                }
+                Text(
+                    text = pluralStringResource(R.plurals.schedule_episode_count, episodes.size, episodes.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.text2,
+                    modifier = Modifier.alignByBaseline(),
+                )
             }
         }
-        if (loaded && episodes.isEmpty()) {
+        if (episodes.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
                     title = stringResource(if (failed) R.string.schedule_error_title else R.string.schedule_empty_title),
@@ -205,7 +254,7 @@ private fun DayPage(
             }
         }
         itemsIndexed(episodes, key = { _, episode -> episode.id }, contentType = { _, _ -> "episode" }) { index, episode ->
-            Enter(delayMs = 140 + index * 70, enabled = intro) {
+            Enter(delayMs = Motion.stagger(index), enabled = intro) {
                 EpisodeRow(
                     episode = episode,
                     zone = zone,

@@ -1,6 +1,7 @@
 package com.king_grey.yozora.data.repositories
 
 import com.king_grey.yozora.data.local.AccountStore
+import com.king_grey.yozora.data.local.SnapshotStore
 import com.king_grey.yozora.data.models.Account
 import com.king_grey.yozora.data.remote.anilist.AniListClient
 import com.king_grey.yozora.data.remote.anilist.dto.ViewerResponse
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.JsonObject
 class AccountRepository @Inject constructor(
     private val store: AccountStore,
     private val client: AniListClient,
+    private val snapshots: SnapshotStore,
 ) {
     val account: Flow<Account?> = store.account
 
@@ -34,5 +36,10 @@ class AccountRepository @Inject constructor(
         }
     }
 
-    suspend fun signOut() = store.clear()
+    suspend fun signOut() {
+        store.clear()
+        // The saved lists and the personal Home feed belong to the account that just left.
+        snapshots.clear("library_")
+        snapshots.clear("home_")
+    }
 }

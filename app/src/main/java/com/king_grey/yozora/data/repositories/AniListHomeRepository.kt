@@ -1,5 +1,6 @@
 package com.king_grey.yozora.data.repositories
 
+import com.king_grey.yozora.data.local.SnapshotStore
 import com.king_grey.yozora.data.models.HomeFeed
 import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.data.models.LibraryEntry
@@ -28,7 +29,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
@@ -49,6 +50,7 @@ class AniListHomeRepository @Inject constructor(
     private val json: Json,
     private val accounts: AccountRepository,
     private val library: LibraryRepository,
+    private val store: SnapshotStore,
     private val clock: Clock,
 ) : HomeRepository {
 
@@ -60,11 +62,28 @@ class AniListHomeRepository @Inject constructor(
 
     /** Starts over when the user signs in or out. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun feed(): Flow<HomeFeed> = accounts.account.flatMapLatest { flow { emit(load()) } }
+    override fun feed(refresh: Boolean): Flow<HomeFeed> = accounts.account.flatMapLatest { account ->
+        flow {
+            val key = "home_${account?.id ?: 0}"
+            var shown = false
+            if (!refresh) {
+                store.read(key, HomeFeed.serializer())?.let { emit(it.value); shown = true }
+            }
+            val fresh = try {
+                load(refresh).also { store.write(key, HomeFeed.serializer(), it) }
+            } catch (e: IOException) {
+                // The saved feed on screen beats an error; with none, the error is the answer.
+                if (shown) return@flow else throw e
+            }
+            emit(fresh)
+        }
+    }
 
-    private suspend fun load(): HomeFeed {
-        val browse = browse()
-        val entries = optional { library.entries().first() }.orEmpty()
+    private suspend fun load(refresh: Boolean): HomeFeed {
+        if (refresh) recommendationCache.clear()
+        val browse = browse(refresh)
+        // The library flow may answer twice (saved copy, then fresh); the last answer is the newest.
+        val entries = optional { library.entries(refresh).last() }.orEmpty()
 
         val watching = entries
             .filter { it.status == WatchStatus.Watching }
@@ -102,8 +121,8 @@ class AniListHomeRepository @Inject constructor(
         )
     }
 
-    private suspend fun browse(): Browse = browseLock.withLock {
-        browseCache?.takeIf { Duration.between(it.fetchedAt, clock.instant()) < Ttl }
+    private suspend fun browse(refresh: Boolean): Browse = browseLock.withLock {
+        browseCache?.takeIf { !refresh && Duration.between(it.fetchedAt, clock.instant()) < Ttl }
             ?.let { return it.browse }
         val today = LocalDate.now(clock)
         val reply = client.query(

@@ -1,7 +1,6 @@
 package com.king_grey.yozora.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
@@ -16,7 +15,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.king_grey.yozora.ui.theme.Motion
 
 /**
- * The small press-in every tappable does. Pass [interactionSource] to `clickable`/`selectable`
+ * The small press-in every tappable does: it dips quickly on touch (anticipation: the control gives before it acts)
+ * and springs back with a little overshoot on release (follow-through). Both are springs, so a second tap mid-bounce
+ * continues from where the first left off.
+ * Pass [interactionSource] to `clickable`/`selectable`
  * and put [modifier] on the visuals that should shrink.
  *
  * The scale is read inside graphicsLayer, so pressing never recomposes anything.
@@ -33,12 +35,12 @@ class PressScale internal constructor(
 }
 
 @Composable
-fun rememberPressScale(pressedScale: Float = 0.97f): PressScale {
+fun rememberPressScale(pressedScale: Float = 0.96f): PressScale {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale = animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = tween(Motion.Short, easing = Motion.Standard),
+        animationSpec = if (pressed) Motion.PressDown else Motion.PressRelease,
         label = "pressScale",
     )
     return remember(interaction, scale) { PressScale(interaction, scale) }
