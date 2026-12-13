@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +52,7 @@ fun Poster(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val bitmap = rememberPosterBitmap(cover).value
-    val alpha by animateFloatAsState(
+    val alpha = animateFloatAsState(
         targetValue = if (bitmap != null) 1f else 0f,
         animationSpec = tween(Motion.Medium, easing = Motion.Standard),
         label = "posterFade",
@@ -68,7 +67,7 @@ fun Poster(
                 bitmap = bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
+                modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value },
             )
         }
         content()

@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +64,7 @@ fun EpisodeRow(
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
+    val haptics = LocalHapticFeedback.current
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -107,7 +110,10 @@ fun EpisodeRow(
             // Material 3 toggle button: the bell turns into a check with a small pop when the reminder is set.
             FilledIconToggleButton(
                 checked = reminded,
-                onCheckedChange = { onToggleReminder() },
+                onCheckedChange = { on ->
+                    haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                    onToggleReminder()
+                },
                 modifier = Modifier.size(48.dp),
                 colors = IconButtonDefaults.filledIconToggleButtonColors(
                     containerColor = c.surface2,

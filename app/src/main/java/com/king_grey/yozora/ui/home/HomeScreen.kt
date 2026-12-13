@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -90,7 +91,7 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     // Once the hero has scrolled away, content would run under the clock and icons; a page-coloured band keeps them legible.
     val pastHero by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    val scrimAlpha by animateFloatAsState(
+    val scrimAlpha = animateFloatAsState(
         targetValue = if (pastHero) 1f else 0f,
         animationSpec = tween(Motion.Medium, easing = Motion.Standard),
         label = "statusScrim",
@@ -144,7 +145,7 @@ private fun HomeContent(
     feed: HomeFeed,
     intro: Boolean,
     listState: LazyListState,
-    scrimAlpha: Float,
+    scrimAlpha: State<Float>,
     zone: ZoneId,
     onRefresh: () -> Unit,
     onOpenTitle: (Long) -> Unit,
@@ -224,7 +225,7 @@ private fun HomeContent(
                 CaughtUpFooter(cover = R.drawable.moon_mountain, onBrowse = onOpenSearch)
             }
         }
-        StatusBarScrim(Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = scrimAlpha })
+        StatusBarScrim(Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = scrimAlpha.value })
     }
 }
 

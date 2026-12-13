@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -25,12 +24,13 @@ import com.king_grey.yozora.ui.theme.Motion
  */
 @Composable
 fun Modifier.fadeEdges(state: LazyListState, width: Dp = 28.dp): Modifier {
-    val start by animateFloatAsState(
+    // Both fades are read only while drawing, so a shelf scrolling to or from its end never recomposes.
+    val start = animateFloatAsState(
         targetValue = if (state.canScrollBackward) 1f else 0f,
         animationSpec = tween(Motion.Medium, easing = Motion.Standard),
         label = "fadeStart",
     )
-    val end by animateFloatAsState(
+    val end = animateFloatAsState(
         targetValue = if (state.canScrollForward) 1f else 0f,
         animationSpec = tween(Motion.Medium, easing = Motion.Standard),
         label = "fadeEnd",
@@ -40,6 +40,8 @@ fun Modifier.fadeEdges(state: LazyListState, width: Dp = 28.dp): Modifier {
         .drawWithContent {
             drawContent()
             val w = width.toPx()
+            val start = start.value
+            val end = end.value
             if (start > 0f) {
                 drawRect(
                     brush = Brush.horizontalGradient(

@@ -18,6 +18,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
@@ -97,6 +99,7 @@ private fun BarItem(
         label = "tabLift",
     )
     val press = rememberPressScale()
+    val haptics = LocalHapticFeedback.current
     Column(
         modifier = modifier
             .height(70.dp)
@@ -106,7 +109,10 @@ private fun BarItem(
                 interactionSource = press.interactionSource,
                 indication = null,
                 role = Role.Tab,
-                onClick = onClick,
+                onClick = {
+                    if (!selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onClick()
+                },
             )
             .padding(top = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

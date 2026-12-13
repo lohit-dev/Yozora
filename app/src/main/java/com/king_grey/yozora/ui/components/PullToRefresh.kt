@@ -7,9 +7,15 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.king_grey.yozora.ui.theme.Yozora
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 
 /**
  * Material 3's pull to refresh in Yozora's colours. The indicator follows the finger with the stock rubber band
@@ -27,6 +33,14 @@ fun YozoraPullToRefresh(
 ) {
     val c = Yozora.colors
     val state = rememberPullToRefreshState()
+    val haptics = LocalHapticFeedback.current
+    // One tick when the pull passes the point where letting go will refresh: the finger feels the threshold.
+    LaunchedEffect(state) {
+        snapshotFlow { state.distanceFraction >= 1f }
+            .distinctUntilChanged()
+            .filter { it }
+            .collect { haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
+    }
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = onRefresh,

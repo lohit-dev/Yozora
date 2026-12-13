@@ -1,6 +1,6 @@
 package com.king_grey.yozora.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
@@ -8,7 +8,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -37,13 +39,16 @@ class PressScale internal constructor(
 @Composable
 fun rememberPressScale(pressedScale: Float = 0.96f): PressScale {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale = animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = if (pressed) Motion.PressDown else Motion.PressRelease,
-        label = "pressScale",
-    )
-    return remember(interaction, scale) { PressScale(interaction, scale) }
+    // Neither the press nor the scale is read in composition, so a touch never recomposes the control.
+    val pressed = interaction.collectIsPressedAsState()
+    val scale = remember { Animatable(1f) }
+    LaunchedEffect(interaction, pressedScale) {
+        // An Animatable keeps its velocity when the target flips mid-flight, so a quick second tap is continuous.
+        snapshotFlow { pressed.value }.collectLatest { down ->
+            scale.animateTo(if (down) pressedScale else 1f, if (down) Motion.PressDown else Motion.PressRelease)
+        }
+    }
+    return remember(interaction, scale) { PressScale(interaction, scale.asState()) }
 }
 
 /** Tappable with the same press-in as everything else and no ripple, for banners and tiles that are one big button. */

@@ -4,9 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.data.repositories.ScheduleRepository
+import com.king_grey.yozora.utils.Fetch
+import com.king_grey.yozora.utils.RefreshRequests
 import com.king_grey.yozora.utils.weekContaining
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -20,15 +21,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onCompletion
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -79,37 +76,27 @@ class ScheduleViewModel @Inject constructor(
     /** Taps on the bell: episode id to the new state. Wins over the saved state. */
     private val reminderTaps = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
 
-    /** Every day of the current week with its episodes, or null when AniList cannot be reached. A new week replaces it at midnight. */
-    private val refreshes = MutableStateFlow(0)
-    private val refreshing = MutableStateFlow(false)
-    @Volatile private var hasWeek = false
+    private val pulls = RefreshRequests()
 
-    private val week: Flow<Week?> = combine(
-        today.map { weekContaining(it, firstDayOfWeek) }.distinctUntilChanged(),
-        refreshes,
-    ) { days, refresh -> days to refresh }
-        .flatMapLatest { (days, refresh) ->
-            repository.episodesIn(days, refresh > 0)
-                .map<Week, Week?> { it }
-                .onStart { refreshing.value = refresh > 0 }
-                .onEach { if (it != null) hasWeek = true }
-                // A failed refresh keeps the week on screen; only a first load with no answer is a failure.
-                .catch { if (it is IOException) { if (!hasWeek) emit(null) } else throw it }
-                .onCompletion { cause -> if (cause == null) refreshing.value = false }
-        }
+    /** Every day of the current week with its episodes. A new week replaces it at midnight. */
+    private val week: Flow<Fetch<Week>> = today
+        .map { weekContaining(it, firstDayOfWeek) }
+        .distinctUntilChanged()
+        .flatMapLatest { days -> pulls.fetch { refresh -> repository.episodesIn(days, refresh) } }
 
-    val state: StateFlow<ScheduleUiState> = combine(today, week, reminderTaps, refreshing) { current, byDay, taps, refreshing ->
-        if (byDay == null) {
-            ScheduleUiState(today = current, days = weekContaining(current, firstDayOfWeek), loaded = true, failed = true)
-        } else {
-            ScheduleUiState(
+    val state: StateFlow<ScheduleUiState> = combine(today, week, reminderTaps) { current, week, taps ->
+        val byDay = week.value
+        when {
+            byDay != null -> ScheduleUiState(
                 today = current,
                 days = byDay.keys.toList(),
                 episodes = byDay,
                 reminders = byDay.values.flatten().filter { taps[it.id] ?: it.reminder }.mapTo(HashSet()) { it.id },
                 loaded = true,
-                refreshing = refreshing,
+                refreshing = week.refreshing,
             )
+            week.failed -> ScheduleUiState(today = current, days = weekContaining(current, firstDayOfWeek), loaded = true, failed = true)
+            else -> ScheduleUiState(today = current, days = weekContaining(current, firstDayOfWeek))
         }
     }.stateIn(
         scope = viewModelScope,
@@ -119,7 +106,7 @@ class ScheduleViewModel @Inject constructor(
 
     /** Pull to refresh: asks AniList again, ignoring the saved week. */
     fun refresh() {
-        refreshes.update { it + 1 }
+        pulls.request()
     }
 
     fun toggleReminder(episode: AiringEpisode) {
