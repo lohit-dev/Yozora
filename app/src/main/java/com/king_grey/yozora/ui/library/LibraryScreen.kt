@@ -30,10 +30,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.LibraryEntry
 import com.king_grey.yozora.data.models.LibrarySort
@@ -55,7 +56,7 @@ import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraTheme
-import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -111,7 +112,7 @@ internal fun LibraryContent(
     // The reveal starts when the posters can first appear, not when the screen opens, so slow data still staggers in.
     LaunchedEffect(state.loaded) {
         if (state.loaded) {
-            delay(IntroMillis)
+            delay(IntroMillis.milliseconds)
             intro = false
         }
     }
@@ -273,7 +274,8 @@ private fun LibraryEntry.badge(): String =
 @Composable
 private fun LibraryEntry.meta(): String {
     val state = stringResource(airing.label())
-    return if (score != null) stringResource(R.string.poster_meta, state, String.format(Locale.getDefault(), "%.1f", score)) else state
+    val locale = LocalLocale.current.platformLocale
+    return if (score != null) stringResource(R.string.poster_meta, state, String.format(locale, "%.1f", score)) else state
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFF0B0B0A, widthDp = 390, heightDp = 844)

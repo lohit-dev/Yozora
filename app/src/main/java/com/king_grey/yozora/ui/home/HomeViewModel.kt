@@ -16,6 +16,7 @@ import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,7 +57,7 @@ class HomeViewModel @Inject constructor(
         while (true) {
             val instant = clock.instant()
             emit(instant)
-            delay(60_000 - instant.toEpochMilli() % 60_000)
+            delay((60_000 - instant.toEpochMilli() % 60_000).milliseconds)
         }
     }
 

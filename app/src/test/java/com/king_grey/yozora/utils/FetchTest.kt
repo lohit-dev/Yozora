@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.milliseconds
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -24,11 +25,11 @@ class FetchTest {
 
     @Test
     fun refreshEndsOnTheFirstAnswerEvenWhenTheSourceNeverCompletes() = runBlocking {
-        withTimeout(5_000) {
+        withTimeout(5_000.milliseconds) {
             val pulls = RefreshRequests()
             val (seen, job) = collect(pulls) { refresh -> flow { emit(if (refresh) 2 else 1); awaitCancellation() } }
             assertEquals(Fetch(1), seen.receive())
-            delay(100)
+            delay(100.milliseconds)
             pulls.request()
             assertEquals(Fetch(1, refreshing = true), seen.receive())
             assertEquals(Fetch(2), seen.receive())
@@ -38,11 +39,11 @@ class FetchTest {
 
     @Test
     fun aFailedRefreshKeepsTheValueAndStopsTheSpinner() = runBlocking {
-        withTimeout(5_000) {
+        withTimeout(5_000.milliseconds) {
             val pulls = RefreshRequests()
             val (seen, job) = collect(pulls) { refresh -> flow { if (refresh) throw IOException() else { emit(1); awaitCancellation() } } }
             assertEquals(Fetch(1), seen.receive())
-            delay(100)
+            delay(100.milliseconds)
             pulls.request()
             assertEquals(Fetch(1, refreshing = true), seen.receive())
             assertEquals(Fetch(1), seen.receive())
@@ -52,7 +53,7 @@ class FetchTest {
 
     @Test
     fun aFailedFirstLoadWithNothingToShowIsAFailure() = runBlocking {
-        withTimeout(5_000) {
+        withTimeout(5_000.milliseconds) {
             val (seen, job) = collect(RefreshRequests()) { flow { throw IOException() } }
             assertEquals(Fetch<Int>(failed = true), seen.receive())
             job.cancel()

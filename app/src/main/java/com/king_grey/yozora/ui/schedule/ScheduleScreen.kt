@@ -40,10 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.ui.components.EmptyState
@@ -63,7 +64,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -122,7 +123,7 @@ private fun WeekPager(
     // The reveal starts when the rows can first appear, not when the screen opens, so slow data still staggers in.
     LaunchedEffect(state.loaded) {
         if (state.loaded) {
-            delay(IntroMillis)
+            delay(IntroMillis.milliseconds)
             intro = false
         }
     }
@@ -310,5 +311,5 @@ private fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
     today -> stringResource(R.string.schedule_today)
     today.plusDays(1) -> stringResource(R.string.schedule_tomorrow)
     today.minusDays(1) -> stringResource(R.string.schedule_yesterday)
-    else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+    else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, LocalLocale.current.platformLocale)
 }

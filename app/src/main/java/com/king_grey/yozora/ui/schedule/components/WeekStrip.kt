@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,7 +31,6 @@ import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlin.math.abs
 
 private val Gap = 6.dp
@@ -87,7 +87,7 @@ private fun DayTile(day: LocalDate, index: Int, position: () -> Float, onClick: 
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+            text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, LocalLocale.current.platformLocale),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
             color = lerp(c.text2, c.onBtn.copy(alpha = 0.7f), onPill),
             maxLines = 1,

@@ -17,6 +17,7 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -64,7 +65,7 @@ class ScheduleViewModel @Inject constructor(
         while (true) {
             val instant = clock.instant()
             emit(instant)
-            delay(1_000 - instant.toEpochMilli() % 1_000)
+            delay((1_000 - instant.toEpochMilli() % 1_000).milliseconds)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), clock.instant())
 
