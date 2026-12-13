@@ -66,9 +66,10 @@ fun AppNavigation(
 
     fun openTab(tab: Tab) {
         navController.navigate(tab.route) {
-            popUpTo(Tab.Home.route) { saveState = true }
+            popUpTo(Tab.Home.route) {
+                inclusive = true
+            }
             launchSingleTop = true
-            restoreState = true
         }
     }
 
