@@ -5,6 +5,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -22,9 +23,14 @@ internal object NavTransitions {
     /** Time Onboarding has to fade out before Home starts appearing. */
     private const val IntroGap = Motion.Short + 30
 
-    /** Switching between tabs: a quick cross-fade, nothing travels. */
-    val TabEnter: EnterTransition = fadeIn(tween(Motion.Medium, easing = Motion.Decelerate))
-    val TabExit: ExitTransition = fadeOut(tween(Motion.Short, easing = Motion.Accelerate))
+    /**
+     * Switching between tabs is a fade through: the old tab leaves first and the new one fades in while growing
+     * a few percent, so the two never overlap and the new screen eases to rest (slow out).
+     */
+    val TabEnter: EnterTransition =
+        fadeIn(tween(Motion.FadeIn, delayMillis = Motion.FadeOut, easing = Motion.Decelerate)) +
+            scaleIn(tween(Motion.FadeIn, delayMillis = Motion.FadeOut, easing = Motion.Decelerate), initialScale = Motion.FadeScale)
+    val TabExit: ExitTransition = fadeOut(tween(Motion.FadeOut, easing = Motion.Accelerate))
 
     /** Onboarding leaves quickly and fully before Home arrives. */
     val IntroExit: ExitTransition = fadeOut(tween(Motion.Short + 30, easing = Motion.Accelerate))
@@ -39,22 +45,29 @@ internal object NavTransitions {
         fadeIn(tween(Motion.Long, delayMillis = IntroGap, easing = Motion.Decelerate)) +
             slideInVertically(tween<IntOffset>(Motion.Long, delayMillis = IntroGap, easing = Motion.Decelerate)) { it / 2 }
 
-    /** A screen opened from a tab (Appearance): eases in from the right edge while fading. */
+    /** A screen opened from a tab (Appearance): eases in from the right edge while fading, slowing to rest. */
     val DetailEnter: EnterTransition =
-        fadeIn(tween(Motion.Medium, easing = Motion.Decelerate)) +
-            slideInHorizontally(tween<IntOffset>(Motion.Medium, easing = Motion.Decelerate)) { it / 8 }
+        fadeIn(tween(Motion.ScreenEnter, easing = Motion.Decelerate)) +
+            slideInHorizontally(tween<IntOffset>(Motion.ScreenEnter, easing = Motion.Decelerate)) { it / 6 }
+
+    /** The tab under it: it slides a little the other way and dims, so the new screen reads as on top of it. */
+    val BackdropExit: ExitTransition =
+        fadeOut(tween(Motion.ScreenExit, easing = Motion.Accelerate)) +
+            slideOutHorizontally(tween<IntOffset>(Motion.ScreenExit, easing = Motion.Accelerate)) { -it / 12 }
 
     /**
      * Back from that screen, and the shape of the predictive back gesture: dragging it shrinks the screen and
      * pushes it toward the edge while the page behind shows through, and letting go finishes or undoes the same motion.
      */
     val DetailPopExit: ExitTransition =
-        fadeOut(tween(Motion.Medium, easing = Motion.Accelerate)) +
-            scaleOut(tween<Float>(Motion.Medium, easing = Motion.Accelerate), targetScale = 0.9f) +
-            slideOutHorizontally(tween<IntOffset>(Motion.Medium, easing = Motion.Accelerate)) { it / 8 }
+        fadeOut(tween(Motion.ScreenExit, easing = Motion.Accelerate)) +
+            scaleOut(tween<Float>(Motion.ScreenExit, easing = Motion.Accelerate), targetScale = 0.9f) +
+            slideOutHorizontally(tween<IntOffset>(Motion.ScreenExit, easing = Motion.Accelerate)) { it / 6 }
 
-    /** The page behind, revealed as the detail screen leaves. */
-    val DetailPopEnter: EnterTransition = fadeIn(tween(Motion.Medium, easing = Motion.Decelerate))
+    /** The page behind, sliding back from where [BackdropExit] sent it as the detail screen leaves. */
+    val DetailPopEnter: EnterTransition =
+        fadeIn(tween(Motion.ScreenEnter, easing = Motion.Decelerate)) +
+            slideInHorizontally(tween<IntOffset>(Motion.ScreenEnter, easing = Motion.Decelerate)) { -it / 12 }
 
-    val BarExit: ExitTransition = fadeOut(tween(Motion.Short, easing = Motion.Accelerate))
+    val BarExit: ExitTransition = fadeOut(tween(Motion.FadeOut, easing = Motion.Accelerate))
 }

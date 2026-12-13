@@ -14,6 +14,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -49,7 +50,7 @@ class AniListLibraryRepository @Inject constructor(
                 store.read(key, Saved)?.let { emit(it.value); shown = true }
             }
             val fresh = try {
-                lock.withLock { load(account.id, refresh) }.also { store.write(key, Saved, it) }
+                fetch(account.id, refresh)
             } catch (e: IOException) {
                 // The saved copy on screen beats an error; with none, the error is the answer.
                 if (shown) return@flow else throw e
@@ -57,6 +58,14 @@ class AniListLibraryRepository @Inject constructor(
             emit(fresh)
         }
     }
+
+    override suspend fun current(refresh: Boolean): List<LibraryEntry> {
+        val account = accounts.account.first() ?: return emptyList()
+        return fetch(account.id, refresh)
+    }
+
+    private suspend fun fetch(userId: Long, refresh: Boolean): List<LibraryEntry> =
+        lock.withLock { load(userId, refresh) }.also { store.write("library_$userId", Saved, it) }
 
     private suspend fun load(userId: Long, refresh: Boolean): List<LibraryEntry> {
         cached?.takeIf { !refresh && it.userId == userId && Duration.between(it.fetchedAt, clock.instant()) < Ttl }?.let { return it.entries }

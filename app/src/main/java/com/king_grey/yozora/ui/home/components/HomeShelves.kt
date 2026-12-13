@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,7 @@ import com.king_grey.yozora.data.models.ContinueEntry
 import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.data.models.RankedTitle
 import com.king_grey.yozora.ui.components.PosterCard
+import com.king_grey.yozora.ui.components.fadeEdges
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
@@ -97,7 +99,8 @@ fun ContinueShelf(
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyRow(modifier, contentPadding = ShelfPadding, horizontalArrangement = ShelfGap) {
+    val listState = rememberLazyListState()
+    LazyRow(modifier.fadeEdges(listState), state = listState, contentPadding = ShelfPadding, horizontalArrangement = ShelfGap) {
         items(items, key = { it.id }, contentType = { "continue" }) { entry ->
             PosterCard(
                 cover = entry.cover,
@@ -131,7 +134,8 @@ fun TrendingShelf(
     modifier: Modifier = Modifier,
 ) {
     val strokePx = with(LocalDensity.current) { 2.dp.toPx() }
-    LazyRow(modifier, contentPadding = ShelfPadding, horizontalArrangement = ShelfGap) {
+    val listState = rememberLazyListState()
+    LazyRow(modifier.fadeEdges(listState), state = listState, contentPadding = ShelfPadding, horizontalArrangement = ShelfGap) {
         items(items, key = { it.title.id }, contentType = { "ranked" }) { ranked ->
             PosterCard(
                 cover = ranked.title.cover,
@@ -196,7 +200,8 @@ fun PosterShelf(
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyRow(modifier, contentPadding = ShelfPadding, horizontalArrangement = ShelfGap) {
+    val listState = rememberLazyListState()
+    LazyRow(modifier.fadeEdges(listState), state = listState, contentPadding = ShelfPadding, horizontalArrangement = ShelfGap) {
         items(items, key = { it.id }, contentType = { "poster" }) { item ->
             PosterCard(
                 cover = item.cover,

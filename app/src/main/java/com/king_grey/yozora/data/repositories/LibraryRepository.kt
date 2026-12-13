@@ -9,4 +9,7 @@ import kotlinx.coroutines.flow.Flow
  */
 interface LibraryRepository {
     fun entries(refresh: Boolean = false): Flow<List<LibraryEntry>>
+
+    /** One answer for whoever is signed in now, then done: for callers that need the list once, not a stream. */
+    suspend fun current(refresh: Boolean = false): List<LibraryEntry>
 }

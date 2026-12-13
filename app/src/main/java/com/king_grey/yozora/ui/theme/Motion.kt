@@ -15,6 +15,17 @@ object Motion {
     const val Medium = 300  // theme change, sheet content
     const val Long = 500    // screen enter, hero fades
 
+    /**
+     * Screens: what arrives takes longer than what leaves, so the old screen gets out of the way fast
+     * (Doherty) and the new one has time to settle. A tab switch is a fade through: the old tab is gone in
+     * [FadeOut], then the new one fades in over [FadeIn] while growing from [FadeScale].
+     */
+    const val FadeOut = 90
+    const val FadeIn = 210
+    const val FadeScale = 0.94f
+    const val ScreenEnter = 400
+    const val ScreenExit = 200
+
     /** One enter takes this long; the stagger between neighbours is [Stagger], and never more than [StaggerSteps] of them. */
     const val Enter = 360
     const val Stagger = 40
@@ -29,6 +40,9 @@ object Motion {
      */
     val PressDown: SpringSpec<Float> = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
     val PressRelease: SpringSpec<Float> = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow)
+
+    /** The selected tab's icon: a little bounce on arrival. */
+    val TabSelect: SpringSpec<Float> = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow)
 
     val Standard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val Decelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)  // things arriving

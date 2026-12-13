@@ -29,7 +29,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
@@ -82,8 +81,7 @@ class AniListHomeRepository @Inject constructor(
     private suspend fun load(refresh: Boolean): HomeFeed {
         if (refresh) recommendationCache.clear()
         val browse = browse(refresh)
-        // The library flow may answer twice (saved copy, then fresh); the last answer is the newest.
-        val entries = optional { library.entries(refresh).last() }.orEmpty()
+        val entries = optional { library.current(refresh) }.orEmpty()
 
         val watching = entries
             .filter { it.status == WatchStatus.Watching }

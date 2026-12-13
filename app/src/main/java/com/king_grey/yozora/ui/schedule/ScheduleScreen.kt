@@ -18,8 +18,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -33,6 +37,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -97,6 +104,7 @@ fun ScheduleScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WeekPager(
     state: ScheduleUiState,
@@ -120,14 +128,30 @@ private fun WeekPager(
     }
     val selected = state.days[pagerState.currentPage.coerceIn(state.days.indices)]
 
-    Column(Modifier.contentWidth().fillMaxSize()) {
-        Enter(delayMs = 0, enabled = intro, modifier = Modifier.padding(start = Space.Page, end = Space.Page, top = 16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.schedule_title), style = MaterialTheme.typography.headlineLarge, color = c.text)
-                AnimatedContent(targetState = MonthYear.format(selected), label = "month") { month ->
-                    Text(month, style = MaterialTheme.typography.bodyMedium, color = c.text2)
-                }
-            }
+    // Same behaviour as Library: the title bar leaves as a day scrolls up and returns on the first scroll down.
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+
+    Column(Modifier.contentWidth().fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
+        Enter(delayMs = 0, enabled = intro, modifier = Modifier.padding(top = 8.dp)) {
+            TopAppBar(
+                // The bar insets its content 16 dp; 4 dp more on the title and 16 dp at the end of the month line them up with the 20 dp margin.
+                title = { Text(stringResource(R.string.schedule_title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 4.dp)) },
+                actions = {
+                    AnimatedContent(targetState = MonthYear.format(selected), label = "month") { month ->
+                        Text(month, style = MaterialTheme.typography.bodyMedium, color = c.text2, modifier = Modifier.padding(end = 16.dp))
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+                expandedHeight = 48.dp,
+                windowInsets = WindowInsets(0),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
+                    titleContentColor = c.text,
+                    actionIconContentColor = c.text,
+                ),
+                modifier = Modifier.graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
+            )
         }
         Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = Space.Page, end = Space.Page, top = 14.dp)) {
             WeekStrip(

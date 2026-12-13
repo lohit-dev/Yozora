@@ -98,8 +98,12 @@ fun AppNavigation(
             navController = navController,
             startDestination = startDestination,
             enterTransition = { NavTransitions.TabEnter },
-            exitTransition = { NavTransitions.TabExit },
-            popEnterTransition = { NavTransitions.TabEnter },
+            exitTransition = {
+                if (targetState.destination.route == Routes.Appearance) NavTransitions.BackdropExit else NavTransitions.TabExit
+            },
+            popEnterTransition = {
+                if (initialState.destination.route == Routes.Appearance) NavTransitions.DetailPopEnter else NavTransitions.TabEnter
+            },
             popExitTransition = { NavTransitions.TabExit },
         ) {
             composable(

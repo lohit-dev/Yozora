@@ -1,6 +1,7 @@
 package com.king_grey.yozora.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +90,12 @@ private fun BarItem(
         animationSpec = tween(Motion.Short, easing = Motion.Standard),
         label = "tabTint",
     )
+    // The chosen icon settles into place with a small overshoot, so the change of tab has a follow-through.
+    val lift by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = Motion.TabSelect,
+        label = "tabLift",
+    )
     val press = rememberPressScale()
     Column(
         modifier = modifier
@@ -104,7 +112,18 @@ private fun BarItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Icon(painterResource(tab.icon), contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+        Icon(
+            painterResource(tab.icon),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier
+                .size(26.dp)
+                .graphicsLayer {
+                    val scale = 0.9f + 0.1f * lift.coerceAtLeast(0f)
+                    scaleX = scale
+                    scaleY = scale
+                },
+        )
         Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, color = tint)
     }
 }

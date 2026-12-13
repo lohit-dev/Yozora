@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -88,6 +91,7 @@ fun LibraryScreen(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LibraryContent(
     state: LibraryUiState,
@@ -117,10 +121,13 @@ internal fun LibraryContent(
         stringResource(R.string.library_tab_downloads),
     )
 
+    // The title bar leaves as the list scrolls up and comes back on the first scroll down; the tabs stay put.
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+
     Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.contentWidth(max = 900.dp).fillMaxSize()) {
+        Column(Modifier.contentWidth(max = 900.dp).fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
             Enter(delayMs = 0, enabled = intro, modifier = Modifier) {
-                LibraryTopBar(sort = state.sort, onSortChange = onSelectSort, onSearch = onAddAnime)
+                LibraryTopBar(sort = state.sort, onSortChange = onSelectSort, onSearch = onAddAnime, scrollBehavior = scrollBehavior)
             }
             Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = Space.Page, end = Space.Page, top = 14.dp)) {
                 PagerTabs(
