@@ -166,7 +166,9 @@ fun TrendingShelf(
                         text = ranked.rank.toString(),
                         style = YozoraText.Rank.copy(drawStyle = Stroke(width = strokePx)),
                         color = Color.White,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 2.dp),
+                        // The font's line box keeps room for descenders the digits never use, so the figure is moved down
+                        // until it sits near the bottom edge of the poster instead of floating above it.
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 2.dp).offset(y = 12.dp),
                     )
                 },
             )

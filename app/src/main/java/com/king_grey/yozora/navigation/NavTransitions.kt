@@ -5,11 +5,11 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 import com.king_grey.yozora.ui.theme.Motion
 
@@ -24,13 +24,20 @@ internal object NavTransitions {
     private const val IntroGap = Motion.Short + 30
 
     /**
-     * Switching between tabs is a fade through: the old tab leaves first and the new one fades in while growing
-     * a few percent, so the two never overlap and the new screen eases to rest (slow out).
+     * Switching between tabs is a fade through: the old tab leaves first and the new one fades in, so the two never
+     * overlap. Nothing scales or slides: a tab is a place you are already in, not a screen that arrives.
      */
-    val TabEnter: EnterTransition =
-        fadeIn(tween(Motion.FadeIn, delayMillis = Motion.FadeOut, easing = Motion.Decelerate)) +
-            scaleIn(tween(Motion.FadeIn, delayMillis = Motion.FadeOut, easing = Motion.Decelerate), initialScale = Motion.FadeScale)
+    val TabEnter: EnterTransition = fadeIn(tween(Motion.FadeIn, delayMillis = Motion.FadeOut, easing = Motion.Decelerate))
     val TabExit: ExitTransition = fadeOut(tween(Motion.FadeOut, easing = Motion.Accelerate))
+
+    /**
+     * Back from a tab, and the shape of the predictive back gesture on it: the tab slides a little toward the
+     * edge the finger comes from while it fades, and the page behind (see [DetailPopEnter]) slides back in.
+     * Nothing scales around the centre, so the motion always points at the edge being dragged.
+     */
+    val TabPopExit: ExitTransition =
+        fadeOut(tween(Motion.ScreenExit, easing = Motion.Accelerate)) +
+            slideOutHorizontally(tween<IntOffset>(Motion.ScreenExit, easing = Motion.Accelerate)) { it / 12 }
 
     /** Onboarding leaves quickly and fully before Home arrives. */
     val IntroExit: ExitTransition = fadeOut(tween(Motion.Short + 30, easing = Motion.Accelerate))
@@ -56,12 +63,13 @@ internal object NavTransitions {
             slideOutHorizontally(tween<IntOffset>(Motion.ScreenExit, easing = Motion.Accelerate)) { -it / 12 }
 
     /**
-     * Back from that screen, and the shape of the predictive back gesture: dragging it shrinks the screen and
-     * pushes it toward the edge while the page behind shows through, and letting go finishes or undoes the same motion.
+     * Back from that screen, and the shape of the predictive back gesture: dragging it shrinks the screen a little
+     * toward the edge it came in from (not around its centre) and pushes it that way while the page behind shows through.
+     * Letting go finishes or undoes the same motion.
      */
     val DetailPopExit: ExitTransition =
         fadeOut(tween(Motion.ScreenExit, easing = Motion.Accelerate)) +
-            scaleOut(tween<Float>(Motion.ScreenExit, easing = Motion.Accelerate), targetScale = 0.9f) +
+            scaleOut(tween<Float>(Motion.ScreenExit, easing = Motion.Accelerate), targetScale = 0.94f, transformOrigin = TransformOrigin(1f, 0.5f)) +
             slideOutHorizontally(tween<IntOffset>(Motion.ScreenExit, easing = Motion.Accelerate)) { it / 6 }
 
     /** The page behind, sliding back from where [BackdropExit] sent it as the detail screen leaves. */
