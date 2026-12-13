@@ -101,8 +101,10 @@ fun AppNavigation(
             exitTransition = {
                 if (targetState.destination.route == Routes.Appearance) NavTransitions.BackdropExit else NavTransitions.TabExit
             },
-            popEnterTransition = { NavTransitions.DetailPopEnter },
-            popExitTransition = { NavTransitions.TabPopExit },
+            popEnterTransition = {
+                if (initialState.destination.route == Routes.Appearance) NavTransitions.DetailPopEnter else NavTransitions.TabEnter
+            },
+            popExitTransition = { NavTransitions.TabExit },
         ) {
             composable(
                 route = Routes.Onboarding,
