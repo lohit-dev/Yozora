@@ -27,15 +27,17 @@ class AniListCatalogRepository @Inject constructor(
         val today = LocalDate.now(clock)
         val variables = buildJsonObject {
             put("page", page)
-            putJsonArray("sort") { add((sort ?: source.defaultSort).apiName) }
+            val order = sort ?: source.defaultSort
+            putJsonArray("sort") { add(order.apiName) }
+            // A score means little with a handful of votes, so "top rated" only counts shows enough people have rated.
+            if (order == CatalogSort.TopRated) put("minPopularity", MinPopularityForTopRated)
             when (source) {
                 is CatalogSource.Genre -> put("genre", source.name)
                 CatalogSource.CurrentSeason -> {
                     put("season", Season.of(today).apiName)
                     put("year", today.year)
                 }
-                CatalogSource.TopRated -> put("minPopularity", MinPopularityForTopRated)
-                CatalogSource.Trending, CatalogSource.Popular -> Unit
+                CatalogSource.Trending, CatalogSource.Popular, CatalogSource.TopRated -> Unit
             }
         }
         val reply = client.query(CatalogQuery, variables, CatalogResponse.serializer()).page

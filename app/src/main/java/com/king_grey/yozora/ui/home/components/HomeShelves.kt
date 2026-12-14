@@ -44,6 +44,8 @@ import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.data.models.RankedTitle
 import com.king_grey.yozora.ui.components.PosterCard
 import com.king_grey.yozora.ui.components.fadeEdges
+import com.king_grey.yozora.ui.components.parallaxX
+import com.king_grey.yozora.ui.components.rowFraction
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
@@ -95,6 +97,9 @@ fun SectionHeader(
 }
 
 /** Wide cards with a thin progress line along the bottom edge. */
+/** How far a shelf picture slides inside its card from one end of the screen to the other. */
+private val ShelfParallax = 10.dp
+
 @Composable
 fun ContinueShelf(
     items: List<ContinueEntry>,
@@ -115,6 +120,7 @@ fun ContinueShelf(
                 onClick = { onOpen(entry.id) },
                 modifier = Modifier.width(236.dp),
                 aspectRatio = 16f / 9f,
+                imageModifier = Modifier.parallaxX(ShelfParallax) { listState.rowFraction(entry.id) },
                 overlay = { ProgressLine(entry.progress, Modifier.align(Alignment.BottomStart)) },
             )
         }
@@ -145,6 +151,7 @@ fun TrendingShelf(
                 meta = ranked.title.meta,
                 onClick = { onOpen(ranked.title.id) },
                 modifier = Modifier.width(136.dp),
+                imageModifier = Modifier.parallaxX(ShelfParallax) { listState.rowFraction(ranked.title.id) },
                 metaEnd = if (ranked.change != 0) {
                     { RankChange(ranked.change) }
                 } else {
@@ -213,6 +220,7 @@ fun PosterShelf(
                 meta = item.meta,
                 onClick = { onOpen(item.id) },
                 modifier = Modifier.width(cardWidth),
+                imageModifier = Modifier.parallaxX(ShelfParallax) { listState.rowFraction(item.id) },
             )
         }
     }

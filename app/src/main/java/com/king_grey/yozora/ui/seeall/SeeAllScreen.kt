@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.seeall
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -69,6 +70,8 @@ import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.PosterCard
 import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.components.contentWidth
+import com.king_grey.yozora.ui.components.columnFraction
+import com.king_grey.yozora.ui.components.parallaxX
 import com.king_grey.yozora.ui.components.pressable
 import com.king_grey.yozora.ui.home.label
 import com.king_grey.yozora.ui.seeall.components.SeeAllSkeleton
@@ -84,6 +87,10 @@ import kotlin.time.Duration.Companion.milliseconds
 /** First reveal only: the first rows rise in one after another, later pages just appear. */
 private const val IntroMillis = 900L
 private const val IntroRows = 8
+
+/** How far a picture slides sideways inside its frame from the top of the list to the bottom. */
+private val RowParallax = 5.dp
+private val GridParallax = 8.dp
 
 /** Start loading the next page when this many items are left below the last visible one. */
 private const val PrefetchDistance = 6
@@ -119,7 +126,8 @@ private fun SeeAllContent(
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
-    val grid = state.source.sortable
+    val grid = !state.source.ranked
+    val order = state.sort ?: state.source.defaultSort
     // Saved with the screen: coming back from the title screen must not play the entrance again.
     var intro by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(state.loading) {
@@ -136,10 +144,10 @@ private fun SeeAllContent(
 
     Column(modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
         Box(Modifier.contentWidth()) {
-            SeeAllHeader(title = title(state.source), caption = caption(state), onBack = onBack)
+            SeeAllHeader(title = title(state.source, order), caption = caption(state, order), onBack = onBack)
         }
-        if (state.source.sortable) {
-            SortChips(selected = state.sort ?: state.source.defaultSort, onSelect = onSelectSort, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
+        Box(Modifier.contentWidth()) {
+            SortChips(sorts = state.source.sorts, selected = order, onSelect = onSelectSort, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
         }
         Crossfade(
             targetState = phase,
@@ -167,25 +175,36 @@ private fun SeeAllContent(
     }
 }
 
+/** A ranked list is named for the order it is in, so switching the chip renames the page with it. */
 @Composable
-private fun title(source: CatalogSource): String = when (source) {
-    CatalogSource.Trending -> stringResource(R.string.home_trending)
-    CatalogSource.Popular -> stringResource(R.string.home_popular)
-    CatalogSource.TopRated -> stringResource(R.string.home_top_rated)
-    CatalogSource.CurrentSeason -> {
+private fun title(source: CatalogSource, order: CatalogSort): String = when {
+    source.ranked -> stringResource(
+        when (order) {
+            CatalogSort.Popular -> R.string.home_popular
+            CatalogSort.TopRated -> R.string.home_top_rated
+            else -> R.string.home_trending
+        },
+    )
+    source == CatalogSource.CurrentSeason -> {
         val today = remember { LocalDate.now() }
         stringResource(R.string.home_season_name, stringResource(Season.of(today).label()), today.year)
     }
-    is CatalogSource.Genre -> source.name
+    source is CatalogSource.Genre -> source.name
+    else -> ""
 }
 
 @Composable
-private fun caption(state: SeeAllUiState): String? = when (state.source) {
-    CatalogSource.Trending -> stringResource(R.string.see_all_trending_caption)
-    CatalogSource.Popular -> stringResource(R.string.see_all_popular_caption)
-    CatalogSource.TopRated -> stringResource(R.string.see_all_top_caption)
+private fun caption(state: SeeAllUiState, order: CatalogSort): String? = when {
+    state.source.ranked -> stringResource(
+        when (order) {
+            CatalogSort.Popular -> R.string.see_all_popular_caption
+            CatalogSort.TopRated -> R.string.see_all_top_caption
+            else -> R.string.see_all_trending_caption
+        },
+    )
     // The count is only known once the first page is in.
-    else -> if (state.total > 0) stringResource(R.string.see_all_titles, NumberFormat.getIntegerInstance().format(state.total)) else null
+    state.total > 0 -> stringResource(R.string.see_all_titles, NumberFormat.getIntegerInstance().format(state.total))
+    else -> null
 }
 
 /** Back, a title and one quiet line under it; the same 56 dp and 20 dp arrow position as Appearance. */
@@ -215,21 +234,23 @@ private fun SeeAllHeader(title: String, caption: String?, onBack: () -> Unit) {
     }
 }
 
-private val SortOptions = listOf(
-    CatalogSort.Popular to R.string.sort_popular,
-    CatalogSort.TopRated to R.string.sort_top_rated,
-    CatalogSort.New to R.string.sort_new,
-    CatalogSort.Title to R.string.sort_az,
-)
+@StringRes
+private fun CatalogSort.label(): Int = when (this) {
+    CatalogSort.Trending -> R.string.sort_trending
+    CatalogSort.Popular -> R.string.sort_popular
+    CatalogSort.TopRated -> R.string.sort_top_rated
+    CatalogSort.New -> R.string.sort_new
+    CatalogSort.Title -> R.string.sort_az
+}
 
 @Composable
-private fun SortChips(selected: CatalogSort, onSelect: (CatalogSort) -> Unit, modifier: Modifier = Modifier) {
+private fun SortChips(sorts: List<CatalogSort>, selected: CatalogSort, onSelect: (CatalogSort) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SortOptions.forEach { (sort, label) ->
-            YozoraFilterChip(label = stringResource(label), selected = sort == selected, onClick = { onSelect(sort) })
+        sorts.forEach { sort ->
+            YozoraFilterChip(label = stringResource(sort.label()), selected = sort == selected, onClick = { onSelect(sort) })
         }
     }
 }
@@ -246,7 +267,12 @@ private fun RankedList(state: SeeAllUiState, intro: Boolean, onLoadMore: () -> U
     ) {
         itemsIndexed(state.items, key = { _, title -> title.id }, contentType = { _, _ -> "row" }) { index, title ->
             Enter(delayMs = Motion.stagger(index), enabled = intro && index < IntroRows, fade = false, rise = 16.dp) {
-                RankedRow(rank = index + 1, title = title, onClick = { onOpenTitle(title.id) })
+                RankedRow(
+                    rank = index + 1,
+                    title = title,
+                    onClick = { onOpenTitle(title.id) },
+                    imageModifier = Modifier.parallaxX(RowParallax) { listState.columnFraction(title.id) },
+                )
             }
         }
         item(key = "footer", contentType = "footer") { Footer(state, onLoadMore) }
@@ -255,7 +281,7 @@ private fun RankedList(state: SeeAllUiState, intro: Boolean, onLoadMore: () -> U
 
 /** A native list item in the design's layout: rank, poster, then title and its quiet line. */
 @Composable
-private fun RankedRow(rank: Int, title: HomeTitle, onClick: () -> Unit) {
+private fun RankedRow(rank: Int, title: HomeTitle, onClick: () -> Unit, imageModifier: Modifier) {
     val c = Yozora.colors
     ListItem(
         modifier = Modifier
@@ -273,7 +299,7 @@ private fun RankedRow(rank: Int, title: HomeTitle, onClick: () -> Unit) {
                     color = c.text2,
                     modifier = Modifier.width(28.dp),
                 )
-                Poster(url = title.cover, radius = 12.dp, modifier = Modifier.size(width = 64.dp, height = 92.dp))
+                Poster(url = title.cover, radius = 12.dp, modifier = Modifier.size(width = 64.dp, height = 92.dp), imageModifier = imageModifier)
             }
         },
         headlineContent = {
@@ -306,7 +332,13 @@ private fun PosterGrid(state: SeeAllUiState, intro: Boolean, onLoadMore: () -> U
     ) {
         itemsIndexed(state.items, key = { _, title -> title.id }, contentType = { _, _ -> "poster" }) { index, title ->
             Enter(delayMs = Motion.stagger(index), enabled = intro && index < IntroRows, fade = false, rise = 16.dp) {
-                PosterCard(cover = title.cover, title = title.title, meta = title.meta, onClick = { onOpenTitle(title.id) })
+                PosterCard(
+                    cover = title.cover,
+                    title = title.title,
+                    meta = title.meta,
+                    onClick = { onOpenTitle(title.id) },
+                    imageModifier = Modifier.parallaxX(GridParallax) { gridState.columnFraction(title.id) },
+                )
             }
         }
         item(key = "footer", span = { GridItemSpan(maxLineSpan) }, contentType = "footer") { Footer(state, onLoadMore) }

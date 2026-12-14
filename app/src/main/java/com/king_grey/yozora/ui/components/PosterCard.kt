@@ -83,6 +83,7 @@ fun Poster(
     url: String,
     radius: Dp,
     modifier: Modifier = Modifier,
+    imageModifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -98,7 +99,7 @@ fun Poster(
             model = request,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(imageModifier),
         )
         content()
     }
@@ -139,6 +140,8 @@ fun PosterCard(
     modifier: Modifier = Modifier,
     badge: String? = null,
     aspectRatio: Float = 2f / 3f,
+    /** Applied to the picture only, not its frame: for [parallaxX]. */
+    imageModifier: Modifier = Modifier,
     /** Right end of the meta line, for things like a rank change. */
     metaEnd: (@Composable () -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
@@ -150,7 +153,7 @@ fun PosterCard(
             .then(press.modifier)
             .clickable(interactionSource = press.interactionSource, indication = null, role = Role.Button, onClick = onClick),
     ) {
-        Poster(url = cover, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio)) {
+        Poster(url = cover, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio), imageModifier = imageModifier) {
             overlay()
             if (badge != null) {
                 PosterBadge(badge, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 8.dp))

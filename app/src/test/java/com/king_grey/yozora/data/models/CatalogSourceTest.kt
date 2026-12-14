@@ -24,10 +24,16 @@ class CatalogSourceTest {
     }
 
     @Test
-    fun onlySeasonAndGenreListsCanBeReordered() {
-        assertTrue(CatalogSource.CurrentSeason.sortable)
-        assertTrue(CatalogSource.Genre("Action").sortable)
-        assertFalse(CatalogSource.Trending.sortable)
-        assertFalse(CatalogSource.TopRated.sortable)
+    fun rankedListsAreRowsAndTheRestAreGrids() {
+        assertTrue(CatalogSource.Trending.ranked)
+        assertTrue(CatalogSource.TopRated.ranked)
+        assertFalse(CatalogSource.CurrentSeason.ranked)
+        assertFalse(CatalogSource.Genre("Action").ranked)
+    }
+
+    @Test
+    fun theDefaultOrderIsOneOfTheChipsOfItsOwnList() {
+        listOf(CatalogSource.Trending, CatalogSource.Popular, CatalogSource.TopRated, CatalogSource.CurrentSeason, CatalogSource.Genre("Action"))
+            .forEach { assertTrue(it.defaultSort in it.sorts) }
     }
 }

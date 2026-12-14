@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.ui.components.ShimmerHost
@@ -56,7 +55,7 @@ fun HomeSkeleton(modifier: Modifier = Modifier) {
 @Composable
 private fun HeroSkeleton() {
     val c = Yozora.colors
-    val height = (LocalConfiguration.current.screenHeightDp * 0.675f).coerceIn(440f, 640f).dp
+    val height = heroHeight()
     Box(
         Modifier.fillMaxWidth().height(height).background(
             Brush.verticalGradient(0.1f to c.surface, 0.9f to c.bg),

@@ -11,12 +11,13 @@ enum class CatalogSort(val apiName: String) {
 
 /**
  * Which long list a See all page shows. [key] is how it travels through navigation and back.
- * [sortable] lists let the user pick the order; the others are defined by their order (Trending, Top rated).
+ * A [ranked] list shows its order as numbers (rows); the others are poster grids. Every list offers [sorts] as chips.
  */
 sealed interface CatalogSource {
     val key: String
     val defaultSort: CatalogSort
-    val sortable: Boolean get() = false
+    val ranked: Boolean get() = true
+    val sorts: List<CatalogSort> get() = RankedSorts
 
     /** What AniList calls trending right now. */
     data object Trending : CatalogSource {
@@ -39,16 +40,24 @@ sealed interface CatalogSource {
     data object CurrentSeason : CatalogSource {
         override val key = "season"
         override val defaultSort = CatalogSort.Popular
-        override val sortable = true
+        override val ranked = false
+        override val sorts = GridSorts
     }
 
     data class Genre(val name: String) : CatalogSource {
         override val key = "genre:$name"
         override val defaultSort = CatalogSort.Popular
-        override val sortable = true
+        override val ranked = false
+        override val sorts = GridSorts
     }
 
     companion object {
+        /** What a ranked list can be ordered by: the three the app already has shelves for. */
+        val RankedSorts = listOf(CatalogSort.Trending, CatalogSort.Popular, CatalogSort.TopRated)
+
+        /** What a grid can be ordered by, as in the Genre design. */
+        val GridSorts = listOf(CatalogSort.Popular, CatalogSort.TopRated, CatalogSort.New, CatalogSort.Title)
+
         /** The inverse of [key]; anything unknown falls back to Trending so a stale link never crashes. */
         fun parse(key: String?): CatalogSource = when {
             key == null -> Trending

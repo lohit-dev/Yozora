@@ -34,6 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -41,10 +45,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.king_grey.yozora.R
@@ -64,6 +70,20 @@ import kotlin.math.min
 /** Light text for anything sitting on the artwork: it is dark under the scrim in every theme. */
 internal val OnArt = Color(0xFFF4F4F1)
 internal val OnArtQuiet = Color(0xFFC9C9C4)
+
+/**
+ * 67.5% of the screen's height, but never taller than 1.35 x the hero's own width: a tablet or a phone on its side
+ * would otherwise get a hero several screens wide and short of everything else. 440 to 640 dp either way.
+ */
+@Composable
+fun heroHeight(): Dp {
+    val configuration = LocalConfiguration.current
+    val byHeight = configuration.screenHeightDp * 0.675f
+    val byWidth = min(configuration.screenWidthDp, MaxHeroWidth) * 1.35f
+    return min(byHeight, byWidth).coerceIn(440f, 640f).dp
+}
+
+private const val MaxHeroWidth = 900
 
 /** How long a page stays before the carousel moves on by itself. */
 private const val AdvanceMillis = 6_000L
@@ -90,7 +110,7 @@ fun HomeHero(
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
-    val height = (LocalConfiguration.current.screenHeightDp * 0.675f).coerceIn(440f, 640f).dp
+    val height = heroHeight()
     val profileLabel = stringResource(R.string.home_profile)
     val count = heroes.size
     val loops = count > 1
@@ -125,6 +145,20 @@ fun HomeHero(
                 onOpen = onOpen,
             )
         }
+        // Page colour rising from the bottom: the same stops as the design's .hero .shade, measured from the top.
+        // It sits over the whole pager, not on each page, so every slide, and the gap while one passes another, melts into the same background.
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    0.08f to c.bg.copy(alpha = 0f),
+                    0.32f to c.bg.copy(alpha = 0.26f),
+                    0.54f to c.bg.copy(alpha = 0.62f),
+                    0.74f to c.bg.copy(alpha = 0.9f),
+                    0.95f to c.bg,
+                    1f to c.bg,
+                ),
+            ),
+        )
         // Keeps the status bar and the header legible over bright artwork.
         Box(
             Modifier.fillMaxWidth().height(120.dp).background(
@@ -182,19 +216,6 @@ private fun HeroPage(entry: Featured, pagerState: PagerState, page: Int, onOpen:
             alignment = Alignment.TopCenter,
             modifier = Modifier.fillMaxSize().graphicsLayer { translationX = offset() * size.width * Parallax },
         )
-        // Page colour rising from the bottom: the same stops as the design's .hero .shade, measured from the top.
-        Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(
-                    0.08f to c.bg.copy(alpha = 0f),
-                    0.32f to c.bg.copy(alpha = 0.26f),
-                    0.54f to c.bg.copy(alpha = 0.62f),
-                    0.74f to c.bg.copy(alpha = 0.9f),
-                    0.95f to c.bg,
-                    1f to c.bg,
-                ),
-            ),
-        )
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -250,25 +271,30 @@ private fun HeroPage(entry: Featured, pagerState: PagerState, page: Int, onOpen:
 /** Capsules that follow the finger: the dot for the page in view is wide, and the width is handed over as pages cross. */
 @Composable
 private fun PageDots(pagerState: PagerState, count: Int, modifier: Modifier = Modifier) {
-    val c = Yozora.colors
     val description = stringResource(R.string.home_hero_page, pagerState.currentPage % count + 1, count)
-    Row(
-        modifier.semantics { contentDescription = description },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        repeat(count) { index ->
-            // Read during composition: three tiny boxes recomposing while a page moves is cheaper than a custom layout.
-            val focus = focus(pagerState, index, count)
-            Box(
-                Modifier
-                    .height(6.dp)
-                    .width((6f + 16f * focus).dp)
-                    .clip(CircleShape)
-                    .background(lerp(c.text2.copy(alpha = 0.4f), OnArt, focus)),
-            )
-        }
-    }
+    val spacing = with(LocalDensity.current) { 6.dp.toPx() }
+    val rest = Color(0x66C9C9C4)
+    Box(
+        modifier
+            .size(width = (6f * count + 16f + 6f * (count - 1)).dp, height = 6.dp)
+            .semantics { contentDescription = description }
+            // Drawn, not composed: the capsules change width every frame of a swipe, and nothing recomposes for it.
+            .drawBehind {
+                val dot = 6.dp.toPx()
+                var x = 0f
+                repeat(count) { index ->
+                    val focus = focus(pagerState, index, count)
+                    val width = dot + 16.dp.toPx() * focus
+                    drawRoundRect(
+                        color = lerp(rest, OnArt, focus),
+                        topLeft = Offset(x, 0f),
+                        size = Size(width, dot),
+                        cornerRadius = CornerRadius(dot / 2f),
+                    )
+                    x += width + spacing
+                }
+            },
+    )
 }
 
 /** 1 when dot [index] is the page in view, falling to 0 a page away, measured around the loop. */
