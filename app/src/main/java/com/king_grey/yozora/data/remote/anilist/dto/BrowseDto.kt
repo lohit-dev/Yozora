@@ -36,3 +36,7 @@ class RecommendationNode(
     val rating: Int? = null,
     val mediaRecommendation: BrowseMedia? = null,
 )
+
+/** The reply of CatalogQuery: a single `Page`. */
+@Serializable
+class CatalogResponse(@SerialName("Page") val page: MediaPage)

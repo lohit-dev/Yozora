@@ -57,7 +57,7 @@ class SnapshotRoundTripTest {
     fun homeFeedSurvivesTheRoundTrip() {
         val title = HomeTitle(id = 1, title = "T", cover = "c", meta = "m")
         val feed = HomeFeed(
-            hero = Featured(id = 1, title = "T", cover = "c", genres = listOf("Action"), episodeMinutes = 24, nextEpisode = null),
+            heroes = listOf(Featured(id = 1, title = "T", cover = "c", genres = listOf("Action"), episodeMinutes = 24)),
             continueWatching = listOf(ContinueEntry(id = 2, title = "C", cover = "c", episode = 3, episodeMinutes = null, progress = 0.5f)),
             trending = listOf(RankedTitle(title, rank = 1, change = -2)),
             recommendedFor = null,

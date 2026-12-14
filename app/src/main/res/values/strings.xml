@@ -8,8 +8,8 @@
 
     <string name="home_for_you">For you</string>
     <string name="home_profile">Profile and appearance</string>
-    <string name="home_continue_label">Continue · E%1$d</string>
-    <string name="home_resume">Resume</string>
+    <string name="home_featured">Featured</string>
+    <string name="home_hero_page">Featured, %1$d of %2$d</string>
     <string name="home_details">Details</string>
     <string name="home_minutes">%1$d min</string>
     <string name="home_view">View</string>
@@ -108,4 +108,15 @@
     <string name="onboarding_continue">Continue with AniList</string>
     <string name="onboarding_skip">Skip for now</string>
     <string name="onboarding_footnote">Syncs progress, scores and lists. Uses Kitsu if AniList is down.</string>
+    <string name="see_all_trending_caption">Updated daily</string>
+    <string name="see_all_popular_caption">By popularity</string>
+    <string name="see_all_top_caption">By score</string>
+    <string name="see_all_titles">%1$s titles</string>
+    <string name="see_all_error_title">Could not load this list</string>
+    <string name="see_all_error_body">Check your connection and try again.</string>
+    <string name="see_all_more_failed">Could not load more. Try again</string>
+    <string name="sort_popular">Popular</string>
+    <string name="sort_top_rated">Top rated</string>
+    <string name="sort_new">New</string>
+    <string name="sort_az">A to Z</string>
 </resources>

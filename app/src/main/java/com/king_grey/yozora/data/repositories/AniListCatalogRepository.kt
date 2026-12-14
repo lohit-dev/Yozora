@@ -1,0 +1,53 @@
+package com.king_grey.yozora.data.repositories
+
+import com.king_grey.yozora.data.models.CatalogPage
+import com.king_grey.yozora.data.models.CatalogSort
+import com.king_grey.yozora.data.models.CatalogSource
+import com.king_grey.yozora.data.models.Season
+import com.king_grey.yozora.data.remote.anilist.AniListClient
+import com.king_grey.yozora.data.remote.anilist.dto.CatalogResponse
+import com.king_grey.yozora.data.remote.anilist.mapping.toHomeTitle
+import com.king_grey.yozora.data.remote.anilist.queries.CatalogQuery
+import java.time.Clock
+import java.time.LocalDate
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+@Singleton
+class AniListCatalogRepository @Inject constructor(
+    private val client: AniListClient,
+    private val clock: Clock,
+) : CatalogRepository {
+
+    override suspend fun page(source: CatalogSource, sort: CatalogSort?, page: Int): CatalogPage {
+        val today = LocalDate.now(clock)
+        val variables = buildJsonObject {
+            put("page", page)
+            putJsonArray("sort") { add((sort ?: source.defaultSort).apiName) }
+            when (source) {
+                is CatalogSource.Genre -> put("genre", source.name)
+                CatalogSource.CurrentSeason -> {
+                    put("season", Season.of(today).apiName)
+                    put("year", today.year)
+                }
+                CatalogSource.TopRated -> put("minPopularity", MinPopularityForTopRated)
+                CatalogSource.Trending, CatalogSource.Popular -> Unit
+            }
+        }
+        val reply = client.query(CatalogQuery, variables, CatalogResponse.serializer()).page
+        return CatalogPage(
+            items = reply.media.mapNotNull { it.toHomeTitle() },
+            hasNext = reply.pageInfo.hasNextPage,
+            total = reply.pageInfo.total,
+        )
+    }
+
+    private companion object {
+        /** Same bar as Home's Top rated shelf, so the page opens with the shelf's own first titles. */
+        const val MinPopularityForTopRated = 100_000
+    }
+}

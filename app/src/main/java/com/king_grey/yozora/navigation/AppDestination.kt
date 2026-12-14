@@ -2,13 +2,24 @@ package com.king_grey.yozora.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import android.net.Uri
 import com.king_grey.yozora.R
+import com.king_grey.yozora.data.models.CatalogSource
 
 object Routes {
     const val Onboarding = "onboarding"
 
     /** Theme and navigation style. Not a tab, so the bar hides while it is open. */
     const val Appearance = "appearance"
+
+    /** A full "See all" list. The argument is a [CatalogSource.key]; build the path with [seeAll]. */
+    const val SeeAll = "seeall/{source}"
+    const val SeeAllArg = "source"
+
+    fun seeAll(source: CatalogSource): String = "seeall/${Uri.encode(source.key)}"
+
+    /** True for the screens that open over a tab with the detail motion instead of a tab switch. */
+    fun isDetail(route: String?): Boolean = route == Appearance || route == SeeAll
 }
 
 /** The four tabs in the bottom bar. Detail screens (title, player) are not tabs and hide the bar. */

@@ -10,10 +10,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.king_grey.yozora.data.models.Account
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
@@ -24,6 +26,7 @@ import com.king_grey.yozora.ui.library.LibraryScreen
 import com.king_grey.yozora.ui.onboarding.OnboardingScreen
 import com.king_grey.yozora.ui.placeholder.PlaceholderScreen
 import com.king_grey.yozora.ui.schedule.ScheduleScreen
+import com.king_grey.yozora.ui.seeall.SeeAllScreen
 import com.king_grey.yozora.ui.settings.AppearanceScreen
 import com.king_grey.yozora.ui.theme.AppFont
 import com.king_grey.yozora.ui.theme.AppTheme
@@ -100,10 +103,10 @@ fun AppNavigation(
             startDestination = startDestination,
             enterTransition = { NavTransitions.TabEnter },
             exitTransition = {
-                if (targetState.destination.route == Routes.Appearance) NavTransitions.BackdropExit else NavTransitions.TabExit
+                if (Routes.isDetail(targetState.destination.route)) NavTransitions.BackdropExit else NavTransitions.TabExit
             },
             popEnterTransition = {
-                if (initialState.destination.route == Routes.Appearance) NavTransitions.DetailPopEnter else NavTransitions.TabEnter
+                if (Routes.isDetail(initialState.destination.route)) NavTransitions.DetailPopEnter else NavTransitions.TabEnter
             },
             popExitTransition = { NavTransitions.TabExit },
         ) {
@@ -131,7 +134,21 @@ fun AppNavigation(
                     onOpenLibrary = { openTab(Tab.Library) },
                     onOpenSearch = { openTab(Tab.Search) },
                     onOpenAiring = { openTab(Tab.Airing) },
+                    onOpenSeeAll = { source -> navController.navigate(Routes.seeAll(source)) },
                     modifier = tabModifier,
+                )
+            }
+            composable(
+                route = Routes.SeeAll,
+                arguments = listOf(navArgument(Routes.SeeAllArg) { type = NavType.StringType }),
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                SeeAllScreen(
+                    onBack = { navController.popBackStack() },
+                    // The title screen does not exist yet; taps will open it.
+                    onOpenTitle = {},
                 )
             }
             composable(

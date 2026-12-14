@@ -1,8 +1,10 @@
 package com.king_grey.yozora.di
 
+import com.king_grey.yozora.data.repositories.AniListCatalogRepository
 import com.king_grey.yozora.data.repositories.AniListHomeRepository
 import com.king_grey.yozora.data.repositories.AniListLibraryRepository
 import com.king_grey.yozora.data.repositories.AniListScheduleRepository
+import com.king_grey.yozora.data.repositories.CatalogRepository
 import com.king_grey.yozora.data.repositories.HomeRepository
 import com.king_grey.yozora.data.repositories.LibraryRepository
 import com.king_grey.yozora.data.repositories.ScheduleRepository
@@ -26,6 +28,9 @@ abstract class AppModule {
 
     @Binds
     abstract fun homeRepository(impl: AniListHomeRepository): HomeRepository
+
+    @Binds
+    abstract fun catalogRepository(impl: AniListCatalogRepository): CatalogRepository
 
     companion object {
         /** One clock for everything that needs "now", so tests can fix the time. */

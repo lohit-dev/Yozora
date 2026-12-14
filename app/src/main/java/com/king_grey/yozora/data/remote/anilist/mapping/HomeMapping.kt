@@ -47,10 +47,10 @@ fun BrowseMedia.toHomeTitle(): HomeTitle? {
     return HomeTitle(id, name, coverImage?.poster().orEmpty(), listOfNotNull(kind, score).joinToString(" · "))
 }
 
-/** A featured pick, not something the user is watching, so there is no next episode. */
+/** A featured pick for the hero carousel. */
 fun BrowseMedia.toFeatured(): Featured? {
     val name = title.display ?: return null
-    return Featured(id, name, coverImage?.poster().orEmpty(), genres, duration, nextEpisode = null)
+    return Featured(id, name, coverImage?.poster().orEmpty(), genres, duration)
 }
 
 /** Recommendations the community rated up, without the shows the user already has. */
@@ -67,13 +67,4 @@ fun LibraryEntry.toContinueEntry() = ContinueEntry(
     episode = progress + 1,
     episodeMinutes = episodeMinutes,
     progress = if (episodes != null && episodes > 0) (progress.toFloat() / episodes).coerceIn(0f, 1f) else 0f,
-)
-
-fun LibraryEntry.toFeatured() = Featured(
-    id = id,
-    title = title,
-    cover = cover,
-    genres = genres,
-    episodeMinutes = episodeMinutes,
-    nextEpisode = progress + 1,
 )

@@ -89,9 +89,14 @@ class AniListHomeRepository @Inject constructor(
             .take(MaxContinue)
         val trending = browse.trending.mapNotNull { it.toHomeTitle() }
             .mapIndexed { i, title -> RankedTitle(title, rank = i + 1) }
-        val hero = watching.firstOrNull()?.toFeatured()
-            ?: browse.trending.firstNotNullOfOrNull { it.toFeatured() }
-            ?: throw AniListException("AniList returned no trending titles")
+        // A different handful each time Home loads, from what is popular, not from what the user is watching.
+        val heroes = (browse.trending + browse.popular + browse.top)
+            .distinctBy { it.id }
+            .mapNotNull { it.toFeatured() }
+            .filter { it.cover.isNotEmpty() }
+            .shuffled()
+            .take(HeroCount)
+            .ifEmpty { throw AniListException("AniList returned no titles for the hero") }
 
         // Based on the show the user touched last, never on one they have not started.
         val seed = entries
@@ -103,7 +108,7 @@ class AniListHomeRepository @Inject constructor(
 
         val today = LocalDate.now(clock)
         return HomeFeed(
-            hero = hero,
+            heroes = heroes,
             continueWatching = watching.map(LibraryEntry::toContinueEntry),
             trending = trending,
             recommendedFor = seed?.title.takeIf { recommended.isNotEmpty() },
@@ -158,5 +163,6 @@ class AniListHomeRepository @Inject constructor(
     private companion object {
         val Ttl: Duration = Duration.ofMinutes(15)
         const val MaxContinue = 8
+        const val HeroCount = 5
     }
 }

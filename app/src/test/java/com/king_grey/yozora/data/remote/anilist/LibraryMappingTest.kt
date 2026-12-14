@@ -5,7 +5,6 @@ import com.king_grey.yozora.data.models.WatchStatus
 import com.king_grey.yozora.data.remote.anilist.dto.LibraryResponse
 import com.king_grey.yozora.data.remote.anilist.mapping.toContinueEntry
 import com.king_grey.yozora.data.remote.anilist.mapping.toEntries
-import com.king_grey.yozora.data.remote.anilist.mapping.toFeatured
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -62,7 +61,6 @@ class LibraryMappingTest {
         assertEquals(13, aot.episode)
         assertEquals(12f / 25f, aot.progress, 0.0001f)
         assertEquals(0f, entries[1].toContinueEntry().progress, 0f)
-        assertEquals("https://img/xl.jpg", entries[0].toFeatured().cover)
-        assertEquals(13, entries[0].toFeatured().nextEpisode)
+        assertEquals("https://img/xl.jpg", entries[0].toContinueEntry().cover)
     }
 }

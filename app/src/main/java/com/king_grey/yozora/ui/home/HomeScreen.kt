@@ -47,6 +47,7 @@ import com.king_grey.yozora.ui.home.components.AiringTodayRows
 import com.king_grey.yozora.ui.home.components.CaughtUpFooter
 import com.king_grey.yozora.ui.home.components.ContinueShelf
 import com.king_grey.yozora.ui.home.components.GenreGrid
+import com.king_grey.yozora.data.models.CatalogSource
 import com.king_grey.yozora.ui.home.components.HomeHero
 import com.king_grey.yozora.ui.home.components.HomeSkeleton
 import com.king_grey.yozora.ui.home.components.PosterShelf
@@ -64,9 +65,9 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val IntroMillis = 1_000L
 
 /**
- * Home tab: the show you were watching as a full-bleed hero, then shelves, today's airing, the season
- * banner and genres. Nothing here is a dead end yet: the title screen and "see all" lists do not exist,
- * so those taps go to the nearest tab that does (Library, Search, Airing) or open the show.
+ * Home tab: a rotating carousel of featured shows as a full-bleed hero, then shelves, today's airing, the season
+ * banner and genres. "See all" opens the full list. The title screen does not exist yet,
+ * so show taps do nothing until it does.
  */
 @Composable
 fun HomeScreen(
@@ -75,6 +76,7 @@ fun HomeScreen(
     onOpenLibrary: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAiring: () -> Unit,
+    onOpenSeeAll: (CatalogSource) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -128,6 +130,7 @@ fun HomeScreen(
                     intro = intro,
                     listState = listState,
                     scrimAlpha = scrimAlpha,
+                    pastHero = pastHero,
                     zone = viewModel.zone,
                     onRefresh = viewModel::refresh,
                     onOpenTitle = onOpenTitle,
@@ -135,6 +138,7 @@ fun HomeScreen(
                     onOpenLibrary = onOpenLibrary,
                     onOpenSearch = onOpenSearch,
                     onOpenAiring = onOpenAiring,
+                    onOpenSeeAll = onOpenSeeAll,
                 )
             }
         }
@@ -150,6 +154,7 @@ private fun HomeContent(
     intro: Boolean,
     listState: LazyListState,
     scrimAlpha: State<Float>,
+    pastHero: Boolean,
     zone: ZoneId,
     onRefresh: () -> Unit,
     onOpenTitle: (Long) -> Unit,
@@ -157,8 +162,8 @@ private fun HomeContent(
     onOpenLibrary: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAiring: () -> Unit,
+    onOpenSeeAll: (CatalogSource) -> Unit,
 ) {
-    val hero = feed.hero
     YozoraPullToRefresh(refreshing = state.refreshing, onRefresh = onRefresh, belowStatusBar = true) {
         LazyColumn(
             state = listState,
@@ -167,11 +172,12 @@ private fun HomeContent(
         ) {
             item(key = "hero") {
                 HomeHero(
-                    entry = hero,
+                    heroes = feed.heroes,
                     avatar = state.avatar,
-                    onResume = { onOpenTitle(hero.id) },
-                    onDetails = { onOpenTitle(hero.id) },
+                    onOpen = onOpenTitle,
                     onProfile = onOpenProfile,
+                    // Turning pages nobody can see only wastes frames.
+                    autoAdvance = !pastHero,
                 )
             }
             if (feed.continueWatching.isNotEmpty()) {
@@ -188,7 +194,7 @@ private fun HomeContent(
                 SectionHeader(
                     title = stringResource(R.string.home_trending),
                     actionLabel = stringResource(R.string.home_see_all),
-                    onAction = onOpenSearch,
+                    onAction = { onOpenSeeAll(CatalogSource.Trending) },
                 )
                 TrendingShelf(feed.trending, onOpenTitle, Modifier.padding(top = Space.Header))
             }
@@ -205,23 +211,24 @@ private fun HomeContent(
             section("because", intro, 3, Modifier.padding(top = Space.Section)) {
                 SectionHeader(
                     title = feed.recommendedFor?.let { stringResource(R.string.home_because, it) } ?: stringResource(R.string.home_popular),
-                    actionLabel = stringResource(R.string.home_see_all),
-                    onAction = onOpenSearch,
+                    // A personalised shelf already shows every pick; only the generic popular one has more behind it.
+                    actionLabel = if (feed.recommendedFor == null) stringResource(R.string.home_see_all) else null,
+                    onAction = { onOpenSeeAll(CatalogSource.Popular) },
                 )
                 PosterShelf(feed.recommended, 120.dp, onOpenTitle, Modifier.padding(top = Space.Header))
             }
             section("season", intro, 4, Modifier.padding(top = Space.Section)) {
-                SeasonBanner(feed.season, onClick = onOpenSearch)
+                SeasonBanner(feed.season, onClick = { onOpenSeeAll(CatalogSource.CurrentSeason) })
             }
             section("genres", intro, 5, Modifier.padding(top = Space.Section)) {
                 SectionHeader(title = stringResource(R.string.home_browse_genre))
-                GenreGrid(feed.genres, onOpen = { onOpenSearch() }, modifier = Modifier.padding(top = Space.Header))
+                GenreGrid(feed.genres, onOpen = { onOpenSeeAll(CatalogSource.Genre(it.name)) }, modifier = Modifier.padding(top = Space.Header))
             }
             section("top", intro, 6, Modifier.padding(top = Space.Section)) {
                 SectionHeader(
                     title = stringResource(R.string.home_top_rated),
                     actionLabel = stringResource(R.string.home_see_all),
-                    onAction = onOpenSearch,
+                    onAction = { onOpenSeeAll(CatalogSource.TopRated) },
                 )
                 PosterShelf(feed.topRated, 110.dp, onOpenTitle, Modifier.padding(top = Space.Header))
             }

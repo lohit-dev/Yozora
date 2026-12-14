@@ -30,7 +30,7 @@ data class ContinueEntry(
     val progress: Float,
 )
 
-/** The show on the hero. [nextEpisode] is set when it is something the user is watching, null for a featured pick. */
+/** One page of the hero carousel: a featured pick, never something the user is watching (that has its own shelf). */
 @Serializable
 data class Featured(
     val id: Long,
@@ -38,7 +38,6 @@ data class Featured(
     val cover: String,
     val genres: List<String>,
     val episodeMinutes: Int?,
-    val nextEpisode: Int?,
 )
 
 /** The seasonal banner. */
@@ -62,7 +61,7 @@ data class GenreTile(
  */
 @Serializable
 data class HomeFeed(
-    val hero: Featured,
+    val heroes: List<Featured>,
     val continueWatching: List<ContinueEntry>,
     val trending: List<RankedTitle>,
     val recommendedFor: String?,

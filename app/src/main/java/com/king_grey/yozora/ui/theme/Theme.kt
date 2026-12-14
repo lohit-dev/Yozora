@@ -1,6 +1,8 @@
 package com.king_grey.yozora.ui.theme
 
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -13,6 +15,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.king_grey.yozora.ui.components.RubberBandOverscrollFactory
 
 // Not static: the colours animate on a theme change, and a static local would recompose the whole tree every frame.
 val LocalYozoraColors = compositionLocalOf { AppTheme.Black.colors }
@@ -64,6 +67,7 @@ private fun YozoraColors.toMaterial() = darkColorScheme(
 )
 
 /** Yozora is dark only: no light scheme and no dynamic colour. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun YozoraTheme(
     theme: AppTheme = AppTheme.Black,
@@ -82,6 +86,8 @@ fun YozoraTheme(
                 LocalRippleConfiguration provides RippleConfiguration(
                     color = colors.text,
                 ),
+                // Every list, pager and scroll view stretches and springs back the same way.
+                LocalOverscrollFactory provides RubberBandOverscrollFactory,
                 content = content,
             )
         }
