@@ -130,20 +130,9 @@ fun HomeHero(
     }
 
     Box(modifier.fillMaxWidth().height(height).background(c.bg)) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize(),
-            beyondViewportPageCount = 1,
-        ) { page ->
-            HeroPage(
-                entry = heroes[page % count],
-                pagerState = pagerState,
-                page = page,
-                onOpen = onOpen,
-            )
-        }
+        HeroArt(heroes = heroes, pagerState = pagerState)
         // Page colour rising from the bottom: the same stops as the design's .hero .shade, measured from the top.
-        // It sits over the whole pager, not on each page, so every slide, and the gap while one passes another, melts into the same background.
+        // One shade over the artwork and under the text: the artwork changes beneath it, and the text stays readable.
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(
@@ -156,6 +145,18 @@ fun HomeHero(
                 ),
             ),
         )
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1,
+        ) { page ->
+            HeroText(
+                entry = heroes[page % count],
+                pagerState = pagerState,
+                page = page,
+                onOpen = onOpen,
+            )
+        }
         // Keeps the status bar and the header legible over bright artwork.
         Box(
             Modifier.fillMaxWidth().height(120.dp).background(
@@ -196,30 +197,46 @@ fun HomeHero(
     }
 }
 
-/** One show: artwork that dissolves into the next, and the text that slides and fades with the page. */
+/**
+ * The pictures of every show stacked in one place, fixed while the pager's text slides. Each one is as visible as its
+ * show is close to the page in view, so a swipe dissolves one into the next with no seam down the screen.
+ */
 @Composable
-private fun HeroPage(entry: Featured, pagerState: PagerState, page: Int, onOpen: (Long) -> Unit) {
-    val c = Yozora.colors
+private fun HeroArt(heroes: List<Featured>, pagerState: PagerState) {
     val context = LocalContext.current
-    val art = remember(entry.cover) { ImageRequest.Builder(context).data(entry.cover.ifEmpty { null }).crossfade(Motion.Medium).build() }
-    // 0 when this page is the one in view, 1 or -1 a full page away; read inside the layer blocks so a swipe never recomposes.
+    val count = heroes.size
+    Box(Modifier.fillMaxSize()) {
+        heroes.forEachIndexed { index, entry ->
+            val art = remember(entry.cover) { ImageRequest.Builder(context).data(entry.cover.ifEmpty { null }).crossfade(Motion.Medium).build() }
+            AsyncImage(
+                model = art,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    // Steeper than linear, so two neighbours never both sit at half strength and let the dark page through.
+                    alpha = (1.5f * (1f - distance(pagerState, index, count))).coerceIn(0f, 1f)
+                },
+            )
+        }
+    }
+}
+
+/** How many pages the pager's position is from show [index], around the loop. */
+private fun distance(pagerState: PagerState, index: Int, count: Int): Float {
+    val position = ((pagerState.currentPage + pagerState.currentPageOffsetFraction) % count + count) % count
+    val d = abs(position - index)
+    return min(d, count - d)
+}
+
+/** The words and buttons of one show: they slide with the page and fade as it leaves. */
+@Composable
+private fun HeroText(entry: Featured, pagerState: PagerState, page: Int, onOpen: (Long) -> Unit) {
+    val c = Yozora.colors
+    // 0 when this page is the one in view, 1 or -1 a full page away; read inside the layer block so a swipe never recomposes.
     fun offset() = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
 
     Box(Modifier.fillMaxSize()) {
-        AsyncImage(
-            model = art,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.TopCenter,
-            // The pager slides every page sideways; the picture slides back by the same amount, so it stays put and the
-            // next one fades in over it. No seam runs down the screen mid-swipe, only the text travels.
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                val o = offset()
-                translationX = o * size.width
-                // Steeper than linear, so the two never both sit at half strength and let the dark page through.
-                alpha = (1.5f * (1f - abs(o))).coerceIn(0f, 1f)
-            },
-        )
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)

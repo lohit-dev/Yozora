@@ -1,0 +1,29 @@
+package com.king_grey.yozora.data.remote.anilist.queries
+
+/** One show with everything its screen needs, in a single round trip. */
+val DetailsQuery: String = $$"""
+query Details($id: Int) {
+  Media(id: $id, type: ANIME) {
+    id format status episodes duration source seasonYear averageScore genres siteUrl
+    description(asHtml: false)
+    title { romaji english }
+    coverImage { large extraLarge }
+    nextAiringEpisode { episode airingAt }
+    studios(isMain: true) { nodes { name } }
+    trailer { id site }
+    characters(sort: [ROLE, RELEVANCE], perPage: 12) {
+      edges {
+        role
+        node { name { userPreferred } image { large } }
+        voiceActors(language: JAPANESE) { name { userPreferred } }
+      }
+    }
+    recommendations(sort: RATING_DESC, perPage: 14) {
+      nodes {
+        rating
+        mediaRecommendation { id format averageScore duration genres title { romaji english } coverImage { large extraLarge } }
+      }
+    }
+  }
+}
+""".trimIndent()

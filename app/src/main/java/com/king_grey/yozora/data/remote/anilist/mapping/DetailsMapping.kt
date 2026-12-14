@@ -1,0 +1,88 @@
+package com.king_grey.yozora.data.remote.anilist.mapping
+
+import com.king_grey.yozora.data.models.CastMember
+import com.king_grey.yozora.data.models.NextEpisode
+import com.king_grey.yozora.data.models.TitleDetails
+import com.king_grey.yozora.data.models.TitleStatus
+import com.king_grey.yozora.data.models.Trailer
+import com.king_grey.yozora.data.remote.anilist.dto.DetailsMedia
+import java.time.Instant
+import java.util.Locale
+
+/** Null when the show has no title at all, which would leave nothing to put at the top of the screen. */
+fun DetailsMedia.toDetails(): TitleDetails? {
+    val name = title.display ?: return null
+    return TitleDetails(
+        id = id,
+        title = name,
+        cover = coverImage?.poster().orEmpty(),
+        status = when (status) {
+            "RELEASING" -> TitleStatus.Releasing
+            "FINISHED" -> TitleStatus.Finished
+            "NOT_YET_RELEASED" -> TitleStatus.NotYetReleased
+            "CANCELLED" -> TitleStatus.Cancelled
+            "HIATUS" -> TitleStatus.Hiatus
+            else -> null
+        },
+        score = averageScore?.let { it / 10.0 },
+        year = seasonYear,
+        format = format?.toFormatLabel(),
+        episodeMinutes = duration,
+        episodes = episodes,
+        genres = genres,
+        synopsis = description.toPlainText(),
+        studio = studios?.nodes?.firstNotNullOfOrNull { it.name },
+        source = source?.toSentence(),
+        next = nextAiringEpisode?.takeIf { it.episode > 0 && it.airingAt > 0 }
+            ?.let { NextEpisode(it.episode, Instant.ofEpochSecond(it.airingAt)) },
+        trailer = trailer?.toUrl()?.let(::Trailer),
+        shareUrl = siteUrl,
+        cast = characters?.edges.orEmpty().mapNotNull { edge ->
+            val character = edge.node?.name?.userPreferred ?: return@mapNotNull null
+            CastMember(
+                name = character,
+                image = edge.node.image?.large,
+                role = edge.role?.toSentence(),
+                voice = edge.voiceActors.firstNotNullOfOrNull { it.name?.userPreferred },
+            )
+        },
+        similar = recommendations?.nodes.orEmpty().toRecommended(owned = emptySet()),
+    )
+}
+
+private fun com.king_grey.yozora.data.remote.anilist.dto.TrailerDto.toUrl(): String? {
+    val key = id ?: return null
+    return when (site?.lowercase(Locale.ROOT)) {
+        "youtube" -> "https://www.youtube.com/watch?v=$key"
+        "dailymotion" -> "https://www.dailymotion.com/video/$key"
+        else -> null
+    }
+}
+
+private fun String.toFormatLabel(): String = when (this) {
+    "TV" -> "TV"
+    "TV_SHORT" -> "TV short"
+    "MOVIE" -> "Movie"
+    "OVA", "ONA" -> this
+    else -> toSentence()
+}
+
+/** "LIGHT_NOVEL" -> "Light novel". */
+fun String.toSentence(): String =
+    lowercase(Locale.ROOT).replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }
+
+private val Tag = Regex("<[^>]+>")
+private val LineBreak = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
+private val BlankRuns = Regex("\n{3,}")
+
+/** AniList descriptions come with HTML bits (<br>, <i>) even when asked for plain text; this keeps the words and the paragraphs. */
+fun String?.toPlainText(): String = (this ?: return "")
+    .replace(LineBreak, "\n")
+    .replace(Tag, "")
+    .replace("&quot;", "\"")
+    .replace("&#039;", "'")
+    .replace("&lt;", "<")
+    .replace("&gt;", ">")
+    .replace("&amp;", "&")
+    .replace(BlankRuns, "\n\n")
+    .trim()

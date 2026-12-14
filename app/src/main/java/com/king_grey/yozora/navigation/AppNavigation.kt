@@ -17,10 +17,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.king_grey.yozora.data.models.Account
+import com.king_grey.yozora.data.models.CatalogSource
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.account.rememberSignIn
 import com.king_grey.yozora.ui.components.YozoraBottomBar
+import com.king_grey.yozora.ui.details.DetailsScreen
 import com.king_grey.yozora.ui.home.HomeScreen
 import com.king_grey.yozora.ui.library.LibraryScreen
 import com.king_grey.yozora.ui.onboarding.OnboardingScreen
@@ -76,6 +78,10 @@ fun AppNavigation(
         }
     }
 
+    fun openTitle(id: Long) {
+        navController.navigate(Routes.title(id))
+    }
+
     Scaffold(
         containerColor = Yozora.colors.bg,
         // Every screen handles its own system bar insets, so the scaffold adds none.
@@ -127,8 +133,7 @@ fun AppNavigation(
                 },
             ) {
                 HomeScreen(
-                    // The title screen does not exist yet; taps will open it.
-                    onOpenTitle = {},
+                    onOpenTitle = ::openTitle,
                     // No profile screen yet, so the picture opens Appearance (theme and navigation style).
                     onOpenProfile = { navController.navigate(Routes.Appearance) },
                     onOpenLibrary = { openTab(Tab.Library) },
@@ -147,8 +152,20 @@ fun AppNavigation(
             ) {
                 SeeAllScreen(
                     onBack = { navController.popBackStack() },
-                    // The title screen does not exist yet; taps will open it.
-                    onOpenTitle = {},
+                    onOpenTitle = ::openTitle,
+                )
+            }
+            composable(
+                route = Routes.Title,
+                arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                DetailsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenTitle = ::openTitle,
+                    onOpenGenre = { genre -> navController.navigate(Routes.seeAll(CatalogSource.Genre(genre))) },
                 )
             }
             composable(
@@ -168,8 +185,7 @@ fun AppNavigation(
             composable(Tab.Search.route) { PlaceholderScreen(stringResource(Tab.Search.label), tabModifier) }
             composable(Tab.Library.route) {
                 LibraryScreen(
-                    // The title screen does not exist yet; taps will open it.
-                    onOpenTitle = {},
+                    onOpenTitle = ::openTitle,
                     onAddAnime = { openTab(Tab.Search) },
                     onSignIn = signIn,
                     modifier = tabModifier,
@@ -177,7 +193,7 @@ fun AppNavigation(
             }
             composable(Tab.Airing.route) {
                 ScheduleScreen(
-                    onOpenTitle = {},
+                    onOpenTitle = ::openTitle,
                     modifier = tabModifier,
                 )
             }

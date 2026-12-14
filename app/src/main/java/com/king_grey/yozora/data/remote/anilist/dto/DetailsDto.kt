@@ -1,0 +1,63 @@
+package com.king_grey.yozora.data.remote.anilist.dto
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** The reply of DetailsQuery. */
+@Serializable
+class DetailsResponse(@SerialName("Media") val media: DetailsMedia)
+
+@Serializable
+class DetailsMedia(
+    val id: Long = 0,
+    val format: String? = null,
+    val status: String? = null,
+    val episodes: Int? = null,
+    val duration: Int? = null,
+    val source: String? = null,
+    val seasonYear: Int? = null,
+    /** 0 to 100. */
+    val averageScore: Int? = null,
+    val genres: List<String> = emptyList(),
+    val description: String? = null,
+    val siteUrl: String? = null,
+    val title: MediaTitle = MediaTitle(),
+    val coverImage: MediaCover? = null,
+    val nextAiringEpisode: NextAiringDto? = null,
+    val studios: StudioNodes? = null,
+    val trailer: TrailerDto? = null,
+    val characters: CharacterEdges? = null,
+    val recommendations: RecommendationNodes? = null,
+)
+
+/** [airingAt] is in seconds since the epoch. */
+@Serializable
+class NextAiringDto(val episode: Int = 0, val airingAt: Long = 0)
+
+@Serializable
+class StudioNodes(val nodes: List<StudioDto> = emptyList())
+
+@Serializable
+class StudioDto(val name: String? = null)
+
+@Serializable
+class TrailerDto(val id: String? = null, val site: String? = null)
+
+@Serializable
+class CharacterEdges(val edges: List<CharacterEdge> = emptyList())
+
+@Serializable
+class CharacterEdge(
+    val role: String? = null,
+    val node: CharacterNode? = null,
+    val voiceActors: List<VoiceActorDto> = emptyList(),
+)
+
+@Serializable
+class CharacterNode(val name: PersonName? = null, val image: MediaCover? = null)
+
+@Serializable
+class VoiceActorDto(val name: PersonName? = null)
+
+@Serializable
+class PersonName(val userPreferred: String? = null)

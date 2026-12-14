@@ -120,4 +120,23 @@
     <string name="sort_top_rated">Top rated</string>
     <string name="sort_new">New</string>
     <string name="sort_az">A to Z</string>
+    <string name="details_error_title">Could not load this show</string>
+    <string name="details_error_body">Check your connection and try again.</string>
+    <string name="details_share">Share</string>
+    <string name="details_trailer">Watch trailer</string>
+    <string name="details_more">More</string>
+    <string name="details_less">Less</string>
+    <string name="details_studio">Studio</string>
+    <string name="details_status">Status</string>
+    <string name="details_source">Source</string>
+    <string name="details_episodes">Episodes</string>
+    <string name="details_format">Format</string>
+    <string name="details_cast">Characters and voices</string>
+    <string name="details_similar">More like this</string>
+    <string name="details_airing_next">Airing · Ep %1$d %2$s</string>
+    <string name="details_status_airing">Airing</string>
+    <string name="details_status_finished">Finished</string>
+    <string name="details_status_upcoming">Not yet released</string>
+    <string name="details_status_cancelled">Cancelled</string>
+    <string name="details_status_hiatus">On hiatus</string>
 </resources>

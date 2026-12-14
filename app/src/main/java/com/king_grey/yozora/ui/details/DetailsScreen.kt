@@ -1,0 +1,434 @@
+package com.king_grey.yozora.ui.details
+
+import android.content.Intent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.king_grey.yozora.R
+import com.king_grey.yozora.data.models.CastMember
+import com.king_grey.yozora.data.models.TitleDetails
+import com.king_grey.yozora.data.models.TitleStatus
+import com.king_grey.yozora.ui.components.EmptyState
+import com.king_grey.yozora.ui.components.Poster
+import com.king_grey.yozora.ui.components.YozoraFilterChip
+import com.king_grey.yozora.ui.components.contentWidth
+import com.king_grey.yozora.ui.components.fadeEdges
+import com.king_grey.yozora.ui.details.components.DetailsSkeleton
+import com.king_grey.yozora.ui.home.components.PosterShelf
+import com.king_grey.yozora.ui.home.components.SectionHeader
+import com.king_grey.yozora.ui.theme.Motion
+import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.theme.YozoraText
+import com.king_grey.yozora.utils.Fetch
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** White on artwork whatever the theme, like the Home hero. */
+private val OnArt = Color(0xFFF4F4F1)
+
+/** One show: artwork and title up top, then the story, the facts, the cast and what else to watch. */
+@Composable
+fun DetailsScreen(
+    onBack: () -> Unit,
+    onOpenTitle: (Long) -> Unit,
+    onOpenGenre: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: DetailsViewModel = hiltViewModel(),
+) {
+    val fetch by viewModel.state.collectAsState()
+    DetailsContent(fetch, onBack, onOpenTitle, onOpenGenre, viewModel::retry, modifier)
+}
+
+private enum class Phase { Loading, Failed, Ready }
+
+@Composable
+private fun DetailsContent(
+    fetch: Fetch<TitleDetails>,
+    onBack: () -> Unit,
+    onOpenTitle: (Long) -> Unit,
+    onOpenGenre: (String) -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = Yozora.colors
+    val details = fetch.value
+    val phase = when {
+        details != null -> Phase.Ready
+        fetch.failed -> Phase.Failed
+        else -> Phase.Loading
+    }
+    Box(modifier.fillMaxSize().background(c.bg)) {
+        Crossfade(
+            targetState = phase,
+            modifier = Modifier.fillMaxSize(),
+            animationSpec = tween(Motion.Medium, easing = Motion.Standard),
+            label = "detailsPhase",
+        ) { shown ->
+            when (shown) {
+                Phase.Loading -> DetailsSkeleton()
+                Phase.Failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(
+                        title = stringResource(R.string.details_error_title),
+                        body = stringResource(R.string.details_error_body),
+                        actionLabel = stringResource(R.string.action_retry),
+                        onAction = onRetry,
+                    )
+                }
+                // `details` is null only while another phase is fading out, so the last one is kept on screen by Crossfade.
+                Phase.Ready -> details?.let { Body(it, onOpenTitle, onOpenGenre) }
+            }
+        }
+        // Over everything, so Back is there while loading, on an error and while the page scrolls.
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.Page, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            GlassButton(R.drawable.ic_back, stringResource(R.string.back), onBack)
+            if (details?.shareUrl != null) ShareButton(details)
+        }
+    }
+}
+
+@Composable
+private fun ShareButton(details: TitleDetails) {
+    val context = LocalContext.current
+    val chooser = stringResource(R.string.details_share)
+    GlassButton(R.drawable.ic_share, chooser) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "${details.title}\n${details.shareUrl}")
+        }
+        context.startActivity(Intent.createChooser(send, chooser))
+    }
+}
+
+/** A dark translucent circle, the design's glass button: readable over any artwork. */
+@Composable
+private fun GlassButton(icon: Int, label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.size(44.dp).semantics { contentDescription = label },
+        shape = CircleShape,
+        color = Color.Black.copy(alpha = 0.4f),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = OnArt, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+@Composable
+private fun Body(details: TitleDetails, onOpenTitle: (Long) -> Unit, onOpenGenre: (String) -> Unit) {
+    val listState = rememberLazyListState()
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().contentWidth(max = 720.dp),
+        contentPadding = PaddingValues(bottom = Space.ScreenBottom),
+    ) {
+        item(key = "hero") { Hero(details, listState) }
+        if (details.synopsis.isNotEmpty()) {
+            item(key = "synopsis") { Synopsis(details.synopsis, Modifier.padding(horizontal = Space.Page)) }
+        }
+        if (details.genres.isNotEmpty()) {
+            item(key = "genres") {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page).padding(top = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // A genre is a way into the rest of the app: it opens that genre's list.
+                    details.genres.forEach { genre -> YozoraFilterChip(label = genre, selected = false, onClick = { onOpenGenre(genre) }) }
+                }
+            }
+        }
+        item(key = "facts") { Facts(details, Modifier.padding(horizontal = Space.Page).padding(top = 18.dp)) }
+        if (details.cast.isNotEmpty()) {
+            item(key = "cast") {
+                Column(Modifier.padding(top = 28.dp)) {
+                    SectionHeader(stringResource(R.string.details_cast))
+                    Cast(details.cast, Modifier.padding(top = 14.dp))
+                }
+            }
+        }
+        if (details.similar.isNotEmpty()) {
+            item(key = "similar") {
+                Column(Modifier.padding(top = 28.dp)) {
+                    SectionHeader(stringResource(R.string.details_similar))
+                    PosterShelf(details.similar, 120.dp, onOpenTitle, Modifier.padding(top = Space.Header))
+                }
+            }
+        }
+    }
+}
+
+/** Height follows the screen, as the Home hero's does, and never grows past what a tablet column can use. */
+@Composable
+private fun Hero(details: TitleDetails, listState: LazyListState) {
+    val c = Yozora.colors
+    val context = LocalContext.current
+    val uri = LocalUriHandler.current
+    val configuration = LocalConfiguration.current
+    val height = (configuration.screenHeightDp * 0.6f).coerceIn(400f, 560f).dp
+    val art = remember(details.cover) { ImageRequest.Builder(context).data(details.cover.ifEmpty { null }).crossfade(Motion.Medium).build() }
+    Box(Modifier.fillMaxWidth().height(height)) {
+        AsyncImage(
+            model = art,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                // The artwork drifts up at half the speed of the page: set back from the words, as on Home.
+                if (listState.firstVisibleItemIndex == 0) translationY = listState.firstVisibleItemScrollOffset * 0.5f
+            },
+        )
+        Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color(0x730B0B0A), Color(0x000B0B0A)))))
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    0.1f to c.bg.copy(alpha = 0f),
+                    0.4f to c.bg.copy(alpha = 0.35f),
+                    0.62f to c.bg.copy(alpha = 0.78f),
+                    0.82f to c.bg.copy(alpha = 0.96f),
+                    1f to c.bg,
+                ),
+            ),
+        )
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = Space.Page).padding(bottom = 16.dp)) {
+            status(details)?.let { label ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(if (details.status == TitleStatus.Releasing) c.ok else c.text2))
+                    Text(label, style = MaterialTheme.typography.bodySmall, color = c.text2)
+                }
+            }
+            Text(
+                text = details.title,
+                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 38.sp, lineHeight = 41.sp),
+                color = OnArt,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+            )
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                details.score?.let { score ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_star), contentDescription = null, tint = c.text, modifier = Modifier.size(16.dp))
+                        Text(String.format(Locale.ROOT, "%.1f", score), style = YozoraText.Mono.copy(fontSize = 14.sp), color = c.text)
+                    }
+                }
+                Text(facts(details), style = MaterialTheme.typography.bodyMedium, color = c.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            details.trailer?.let { trailer ->
+                Button(
+                    onClick = { uri.openUri(trailer.url) },
+                    modifier = Modifier.padding(top = 16.dp).fillMaxWidth().height(48.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
+                ) {
+                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.details_trailer), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+/** "Airing · Ep 8 Sun 22:30", "Finished"... or nothing when AniList does not say. */
+@Composable
+private fun status(details: TitleDetails): String? {
+    val next = details.next
+    return when (details.status) {
+        TitleStatus.Releasing -> if (next != null) {
+            val time = remember(next) {
+                DateTimeFormatter.ofPattern("EEE HH:mm", Locale.getDefault()).withZone(ZoneId.systemDefault()).format(next.airsAt)
+            }
+            stringResource(R.string.details_airing_next, next.number, time)
+        } else {
+            stringResource(R.string.details_status_airing)
+        }
+        TitleStatus.Finished -> stringResource(R.string.details_status_finished)
+        TitleStatus.NotYetReleased -> stringResource(R.string.details_status_upcoming)
+        TitleStatus.Cancelled -> stringResource(R.string.details_status_cancelled)
+        TitleStatus.Hiatus -> stringResource(R.string.details_status_hiatus)
+        null -> null
+    }
+}
+
+/** "2020 · TV · 24 min · Action". */
+@Composable
+private fun facts(details: TitleDetails): String {
+    val minutes = details.episodeMinutes?.let { stringResource(R.string.home_minutes, it) }
+    return listOfNotNull(details.year?.toString(), details.format, minutes, details.genres.firstOrNull()).joinToString(" · ")
+}
+
+/** Four lines of the story, with More to read the rest. More only appears when there is a rest. */
+@Composable
+private fun Synopsis(text: String, modifier: Modifier = Modifier) {
+    val c = Yozora.colors
+    var expanded by rememberSaveable(text) { mutableStateOf(false) }
+    var overflows by remember(text) { mutableStateOf(false) }
+    Column(modifier.padding(top = 4.dp).animateContentSize()) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp),
+            color = c.text2,
+            maxLines = if (expanded) Int.MAX_VALUE else CollapsedLines,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+        )
+        if (overflows || expanded) {
+            TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(vertical = 4.dp)) {
+                Text(
+                    stringResource(if (expanded) R.string.details_less else R.string.details_more),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.text,
+                )
+            }
+        }
+    }
+}
+
+private const val CollapsedLines = 4
+
+/** The design's two-column card; a fact AniList does not have is left out, not shown as a dash. */
+@Composable
+private fun Facts(details: TitleDetails, modifier: Modifier = Modifier) {
+    val c = Yozora.colors
+    val rows = listOfNotNull(
+        details.studio?.let { stringResource(R.string.details_studio) to it },
+        details.status?.let { stringResource(R.string.details_status) to statusName(it) },
+        details.source?.let { stringResource(R.string.details_source) to it },
+        details.episodes?.let { stringResource(R.string.details_episodes) to it.toString() },
+        details.format?.let { stringResource(R.string.details_format) to it },
+    )
+    if (rows.isEmpty()) return
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = c.surface) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            rows.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    pair.forEach { (label, value) ->
+                        Column(Modifier.weight(1f)) {
+                            Text(label, style = MaterialTheme.typography.bodySmall, color = c.text2)
+                            Text(
+                                value,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                                color = c.text,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
+                    // An odd last row keeps its single fact on the left, at half width like the others.
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun statusName(status: TitleStatus): String = stringResource(
+    when (status) {
+        TitleStatus.Releasing -> R.string.details_status_airing
+        TitleStatus.Finished -> R.string.details_status_finished
+        TitleStatus.NotYetReleased -> R.string.details_status_upcoming
+        TitleStatus.Cancelled -> R.string.details_status_cancelled
+        TitleStatus.Hiatus -> R.string.details_status_hiatus
+    },
+)
+
+/** Round pictures of the characters, with the voice behind each, as in the design. */
+@Composable
+private fun Cast(cast: List<CastMember>, modifier: Modifier = Modifier) {
+    val c = Yozora.colors
+    val listState = rememberLazyListState()
+    LazyRow(
+        modifier.fadeEdges(listState),
+        state = listState,
+        contentPadding = PaddingValues(horizontal = Space.Page),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(cast, key = { it.name }, contentType = { "cast" }) { member ->
+            Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (member.image != null) {
+                    Poster(url = member.image, radius = 36.dp, modifier = Modifier.size(72.dp))
+                } else {
+                    Box(Modifier.size(72.dp).clip(CircleShape).background(c.surface2), contentAlignment = Alignment.Center) {
+                        Text(member.name.take(2).uppercase(), style = MaterialTheme.typography.titleLarge, color = c.text2)
+                    }
+                }
+                Text(
+                    member.name,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                member.voice?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
