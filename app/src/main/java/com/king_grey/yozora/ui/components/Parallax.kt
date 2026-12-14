@@ -29,14 +29,6 @@ fun LazyListState.rowFraction(key: Any): Float {
     return if (half == 0f) 0f else (item.offset + item.size / 2f - half) / half
 }
 
-/** Where the item with [key] is along a vertically scrolling list: -1 at the top edge, 0 in the middle, 1 at the bottom. */
-fun LazyListState.columnFraction(key: Any): Float {
-    val info = layoutInfo
-    val item = info.visibleItemsInfo.firstOrNull { it.key == key } ?: return 0f
-    val half = info.viewportSize.height / 2f
-    return if (half == 0f) 0f else (item.offset + item.size / 2f - half) / half
-}
-
 /** [columnFraction] for a grid. */
 fun LazyGridState.columnFraction(key: Any): Float {
     val info = layoutInfo

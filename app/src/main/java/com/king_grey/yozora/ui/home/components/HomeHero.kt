@@ -88,9 +88,6 @@ private const val MaxHeroWidth = 900
 /** How long a page stays before the carousel moves on by itself. */
 private const val AdvanceMillis = 6_000L
 
-/** The page's artwork moves this much of its own travel slower than the page, so the picture seems set back from the text. */
-private const val Parallax = 0.4f
-
 /** A loop of this many pages is "endless" for anyone's thumb and lets the last page flow into the first. */
 private const val LoopPages = 10_000
 
@@ -199,7 +196,7 @@ fun HomeHero(
     }
 }
 
-/** One show: artwork that trails the swipe, the page colour rising over it, and the text that fades as the page leaves. */
+/** One show: artwork that dissolves into the next, and the text that slides and fades with the page. */
 @Composable
 private fun HeroPage(entry: Featured, pagerState: PagerState, page: Int, onOpen: (Long) -> Unit) {
     val c = Yozora.colors
@@ -214,7 +211,14 @@ private fun HeroPage(entry: Featured, pagerState: PagerState, page: Int, onOpen:
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopCenter,
-            modifier = Modifier.fillMaxSize().graphicsLayer { translationX = offset() * size.width * Parallax },
+            // The pager slides every page sideways; the picture slides back by the same amount, so it stays put and the
+            // next one fades in over it. No seam runs down the screen mid-swipe, only the text travels.
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                val o = offset()
+                translationX = o * size.width
+                // Steeper than linear, so the two never both sit at half strength and let the dark page through.
+                alpha = (1.5f * (1f - abs(o))).coerceIn(0f, 1f)
+            },
         )
         Column(
             modifier = Modifier

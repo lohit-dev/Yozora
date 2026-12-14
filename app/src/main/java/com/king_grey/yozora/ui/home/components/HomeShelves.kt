@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -141,7 +142,6 @@ fun TrendingShelf(
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val strokePx = with(LocalDensity.current) { 2.dp.toPx() }
     val listState = rememberLazyListState()
     LazyRow(modifier.fadeEdges(listState), state = listState, contentPadding = ShelfPadding, horizontalArrangement = ShelfGap) {
         items(items, key = { it.title.id }, contentType = { "ranked" }) { ranked ->
@@ -157,32 +157,37 @@ fun TrendingShelf(
                 } else {
                     null
                 },
-                overlay = {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .fillMaxHeight(0.68f)
-                            .background(
-                                Brush.verticalGradient(
-                                    0f to Color.Black.copy(alpha = 0f),
-                                    0.62f to Color.Black.copy(alpha = 0.72f),
-                                    1f to Color.Black.copy(alpha = 0.94f),
-                                ),
-                            ),
-                    )
-                    Text(
-                        text = ranked.rank.toString(),
-                        style = YozoraText.Rank.copy(drawStyle = Stroke(width = strokePx)),
-                        color = Color.White,
-                        // The font's line box keeps room for descenders the digits never use, so the figure is moved down
-                        // until it sits near the bottom edge of the poster instead of floating above it.
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 2.dp).offset(y = 12.dp),
-                    )
-                },
+                overlay = { RankOverlay(ranked.rank) },
             )
         }
     }
+}
+
+/** A dark fade up the poster's lower part with its rank as a big outlined figure, for ranked shelves and lists. */
+@Composable
+fun BoxScope.RankOverlay(rank: Int) {
+    val strokePx = with(LocalDensity.current) { 2.dp.toPx() }
+    Box(
+        Modifier
+            .align(Alignment.BottomStart)
+            .fillMaxWidth()
+            .fillMaxHeight(0.68f)
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 0f),
+                    0.62f to Color.Black.copy(alpha = 0.72f),
+                    1f to Color.Black.copy(alpha = 0.94f),
+                ),
+            ),
+    )
+    Text(
+        text = rank.toString(),
+        style = YozoraText.Rank.copy(drawStyle = Stroke(width = strokePx)),
+        color = Color.White,
+        // The font's line box keeps room for descenders the digits never use, so the figure is moved down
+        // until it sits near the bottom edge of the poster instead of floating above it.
+        modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 2.dp).offset(y = 12.dp),
+    )
 }
 
 /** How far a show moved: a small arrow and the number, green up and red down, at the right end of the meta line. */

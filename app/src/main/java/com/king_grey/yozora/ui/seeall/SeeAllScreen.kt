@@ -17,23 +17,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,37 +41,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.CatalogSort
 import com.king_grey.yozora.data.models.CatalogSource
-import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.data.models.Season
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.MinColumns
-import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.PosterCard
+import com.king_grey.yozora.ui.home.components.RankOverlay
 import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.columnFraction
 import com.king_grey.yozora.ui.components.parallaxX
-import com.king_grey.yozora.ui.components.pressable
 import com.king_grey.yozora.ui.home.label
 import com.king_grey.yozora.ui.seeall.components.SeeAllSkeleton
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
-import com.king_grey.yozora.ui.theme.YozoraText
 import java.text.NumberFormat
 import java.time.LocalDate
 import kotlinx.coroutines.delay
@@ -89,7 +76,6 @@ private const val IntroMillis = 900L
 private const val IntroRows = 8
 
 /** How far a picture slides sideways inside its frame from the top of the list to the bottom. */
-private val RowParallax = 5.dp
 private val GridParallax = 8.dp
 
 /** Start loading the next page when this many items are left below the last visible one. */
@@ -126,7 +112,6 @@ private fun SeeAllContent(
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
-    val grid = !state.source.ranked
     val order = state.sort ?: state.source.defaultSort
     // Saved with the screen: coming back from the title screen must not play the entrance again.
     var intro by rememberSaveable { mutableStateOf(true) }
@@ -156,7 +141,7 @@ private fun SeeAllContent(
             label = "seeAllPhase",
         ) { shown ->
             when (shown) {
-                Phase.Loading -> SeeAllSkeleton(grid = grid)
+                Phase.Loading -> SeeAllSkeleton()
                 Phase.Failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(
                         title = stringResource(R.string.see_all_error_title),
@@ -165,11 +150,7 @@ private fun SeeAllContent(
                         onAction = onLoadMore,
                     )
                 }
-                Phase.Content -> if (grid) {
-                    PosterGrid(state, intro, onLoadMore, onOpenTitle)
-                } else {
-                    RankedList(state, intro, onLoadMore, onOpenTitle)
-                }
+                Phase.Content -> PosterGrid(state, intro, onLoadMore, onOpenTitle)
             }
         }
     }
@@ -255,69 +236,7 @@ private fun SortChips(sorts: List<CatalogSort>, selected: CatalogSort, onSelect:
     }
 }
 
-/** Trending, Popular, Top rated: the order is the point, so every row carries its rank. */
-@Composable
-private fun RankedList(state: SeeAllUiState, intro: Boolean, onLoadMore: () -> Unit, onOpenTitle: (Long) -> Unit) {
-    val listState = rememberLazyListState()
-    PrefetchWhenNearEnd(listState, state, onLoadMore)
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().contentWidth(max = 900.dp),
-        contentPadding = PaddingValues(top = 6.dp, bottom = Space.ScreenBottom),
-    ) {
-        itemsIndexed(state.items, key = { _, title -> title.id }, contentType = { _, _ -> "row" }) { index, title ->
-            Enter(delayMs = Motion.stagger(index), enabled = intro && index < IntroRows, fade = false, rise = 16.dp) {
-                RankedRow(
-                    rank = index + 1,
-                    title = title,
-                    onClick = { onOpenTitle(title.id) },
-                    imageModifier = Modifier.parallaxX(RowParallax) { listState.columnFraction(title.id) },
-                )
-            }
-        }
-        item(key = "footer", contentType = "footer") { Footer(state, onLoadMore) }
-    }
-}
-
-/** A native list item in the design's layout: rank, poster, then title and its quiet line. */
-@Composable
-private fun RankedRow(rank: Int, title: HomeTitle, onClick: () -> Unit, imageModifier: Modifier) {
-    val c = Yozora.colors
-    ListItem(
-        modifier = Modifier
-            // 4 dp here plus the 16 dp ListItem pads itself puts the rank on the 20 dp page margin.
-            .padding(horizontal = 4.dp)
-            // Poster corner 12 plus the 8 dp ListItem padding keeps the row's shape concentric with it.
-            .clip(RoundedCornerShape(20.dp))
-            .pressable(onClick),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = rank.toString(),
-                    style = YozoraText.Mono.copy(fontSize = 20.sp, lineHeight = 24.sp),
-                    color = c.text2,
-                    modifier = Modifier.width(28.dp),
-                )
-                Poster(url = title.cover, radius = 12.dp, modifier = Modifier.size(width = 64.dp, height = 92.dp), imageModifier = imageModifier)
-            }
-        },
-        headlineContent = {
-            Text(
-                text = title.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 21.sp),
-                color = c.text,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = {
-            Text(text = title.meta, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp), color = c.text2, maxLines = 1)
-        },
-    )
-}
-
-/** This season and genres: posters in a grid that adds columns on wide screens, like Library. */
+/** Every list is the poster grid, which adds columns on wide screens; a ranked list lays its rank over each poster. */
 @Composable
 private fun PosterGrid(state: SeeAllUiState, intro: Boolean, onLoadMore: () -> Unit, onOpenTitle: (Long) -> Unit) {
     val gridState = rememberLazyGridState()
@@ -338,6 +257,11 @@ private fun PosterGrid(state: SeeAllUiState, intro: Boolean, onLoadMore: () -> U
                     meta = title.meta,
                     onClick = { onOpenTitle(title.id) },
                     imageModifier = Modifier.parallaxX(GridParallax) { gridState.columnFraction(title.id) },
+                    overlay = if (state.source.ranked) {
+                        { RankOverlay(rank = index + 1) }
+                    } else {
+                        {}
+                    },
                 )
             }
         }
@@ -361,19 +285,6 @@ private fun Footer(state: SeeAllUiState, onRetry: () -> Unit) {
 }
 
 /** Asks for the next page while the user is still [PrefetchDistance] items from the bottom, so there is no wait at the end. */
-@Composable
-private fun PrefetchWhenNearEnd(listState: LazyListState, state: SeeAllUiState, onLoadMore: () -> Unit) {
-    val nearEnd by remember(listState) {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - PrefetchDistance
-        }
-    }
-    LaunchedEffect(nearEnd, state.items.size, state.hasNext, state.loadingMore, state.moreFailed) {
-        if (nearEnd && state.hasNext && !state.loadingMore && !state.moreFailed) onLoadMore()
-    }
-}
-
 @Composable
 private fun PrefetchWhenNearEnd(gridState: LazyGridState, state: SeeAllUiState, onLoadMore: () -> Unit) {
     val nearEnd by remember(gridState) {
