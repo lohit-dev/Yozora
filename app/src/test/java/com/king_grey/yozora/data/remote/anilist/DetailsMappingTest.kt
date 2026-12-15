@@ -24,6 +24,15 @@ class DetailsMappingTest {
           "nextAiringEpisode":{"episode":8,"airingAt":1735684200},
           "studios":{"nodes":[{"name":"MAPPA"}]},
           "trailer":{"id":"abc123","site":"youtube"},
+          "externalLinks":[
+            {"url":"https://crunchyroll.com/jjk","site":"Crunchyroll","type":"STREAMING","isDisabled":false},
+            {"url":"https://crunchyroll.com/jjk-2","site":"Crunchyroll","type":"STREAMING"},
+            {"url":"https://netflix.com/jjk","site":"Netflix","type":"STREAMING","isDisabled":true},
+            {"url":"https://jjk.fandom.com","site":"Fandom","type":"INFO"}],
+          "streamingEpisodes":[
+            {"title":"Episode 1 - Ryomen Sukuna","thumbnail":"https://img/e1.jpg","url":"https://crunchyroll.com/e1","site":"Crunchyroll"},
+            {"title":null,"url":"https://crunchyroll.com/e2"},
+            {"title":"No link"}],
           "characters":{"edges":[
             {"role":"MAIN","node":{"name":{"userPreferred":"Yuji Itadori"},"image":{"large":"https://img/yuji.jpg"}},"voiceActors":[{"name":{"userPreferred":"Junya Enoki"}}]},
             {"role":"SUPPORTING","node":{"name":{"userPreferred":"Satoru Gojo"}},"voiceActors":[]},
@@ -46,6 +55,22 @@ class DetailsMappingTest {
         assertEquals(8, details.next!!.number)
         assertEquals("https://www.youtube.com/watch?v=abc123", details.trailer!!.url)
         assertEquals("https://anilist.co/anime/113415", details.shareUrl)
+    }
+
+    @Test
+    fun watchKeepsOneLiveStreamingLinkPerSite() {
+        val watch = json.decodeFromString(DetailsResponse.serializer(), reply).media.toDetails()!!.watch
+
+        assertEquals(listOf("Crunchyroll"), watch.map { it.site })
+        assertEquals("https://crunchyroll.com/jjk", watch[0].url)
+    }
+
+    @Test
+    fun episodeListKeepsEpisodesThatCanBeTitledAndOpened() {
+        val episodes = json.decodeFromString(DetailsResponse.serializer(), reply).media.toDetails()!!.episodeList
+
+        assertEquals(listOf("Episode 1 - Ryomen Sukuna"), episodes.map { it.title })
+        assertEquals("https://img/e1.jpg", episodes[0].thumbnail)
     }
 
     @Test
@@ -81,6 +106,8 @@ class DetailsMappingTest {
         assertNull(details.trailer)
         assertNull(details.next)
         assertEquals(emptyList<Any>(), details.cast)
+        assertEquals(emptyList<Any>(), details.watch)
+        assertEquals(emptyList<Any>(), details.episodeList)
     }
 
     @Test

@@ -11,6 +11,12 @@ data class NextEpisode(val number: Int, val airsAt: Instant)
 /** A character with the person who voices them in Japanese. [role] is "Main" or "Supporting"; [voice] may be missing. */
 data class CastMember(val name: String, val image: String?, val role: String?, val voice: String?)
 
+/** A place to watch the show: [site] is its name ("Crunchyroll"), [url] opens it. */
+data class WatchLink(val site: String, val url: String)
+
+/** One episode a streaming site lists for the show, with its own picture when it has one. */
+data class StreamingEpisode(val title: String, val thumbnail: String?, val url: String, val site: String?)
+
 /** A trailer on a site this app can hand to the system to play. */
 data class Trailer(val url: String)
 
@@ -34,6 +40,8 @@ data class TitleDetails(
     val source: String?,
     val next: NextEpisode?,
     val trailer: Trailer?,
+    val watch: List<WatchLink>,
+    val episodeList: List<StreamingEpisode>,
     val shareUrl: String?,
     val cast: List<CastMember>,
     val similar: List<HomeTitle>,

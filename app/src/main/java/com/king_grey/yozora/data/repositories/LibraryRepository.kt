@@ -12,4 +12,13 @@ interface LibraryRepository {
 
     /** One answer for whoever is signed in now, then done: for callers that need the list once, not a stream. */
     suspend fun current(refresh: Boolean = false): List<LibraryEntry>
+
+    /**
+     * Puts [entry] on the signed-in user's AniList list, or replaces what is there. Every screen showing the lists
+     * updates at once. Fails with an IOException when AniList cannot be reached or nobody is signed in.
+     */
+    suspend fun save(entry: LibraryEntry)
+
+    /** Takes the show with [id] off the signed-in user's list; a show that is not on it is already done. */
+    suspend fun remove(id: Long)
 }

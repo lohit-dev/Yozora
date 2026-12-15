@@ -39,6 +39,15 @@ internal fun String.toWatchStatus(): WatchStatus = when (this) {
     else -> WatchStatus.Watching
 }
 
+/** What AniList calls each list: its "current" is our Watching. */
+fun WatchStatus.toApiName(): String = when (this) {
+    WatchStatus.Watching -> "CURRENT"
+    WatchStatus.Planning -> "PLANNING"
+    WatchStatus.Completed -> "COMPLETED"
+    WatchStatus.Paused -> "PAUSED"
+    WatchStatus.Dropped -> "DROPPED"
+}
+
 /** A show on hiatus is still on the air. */
 internal fun String?.toAiringState(): AiringState = when (this) {
     "NOT_YET_RELEASED" -> AiringState.Upcoming

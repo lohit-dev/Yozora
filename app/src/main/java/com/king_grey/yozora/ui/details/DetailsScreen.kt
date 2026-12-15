@@ -15,12 +15,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -66,21 +65,25 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.CastMember
+import com.king_grey.yozora.data.models.LibraryEntry
+import com.king_grey.yozora.data.models.StreamingEpisode
 import com.king_grey.yozora.data.models.TitleDetails
 import com.king_grey.yozora.data.models.TitleStatus
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Poster
+import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.fadeEdges
 import com.king_grey.yozora.ui.details.components.DetailsSkeleton
+import com.king_grey.yozora.ui.details.components.ListSheet
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import com.king_grey.yozora.ui.home.components.SectionHeader
+import com.king_grey.yozora.ui.library.label
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
-import com.king_grey.yozora.utils.Fetch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -88,35 +91,63 @@ import java.util.Locale
 /** White on artwork whatever the theme, like the Home hero. */
 private val OnArt = Color(0xFFF4F4F1)
 
-/** One show: artwork and title up top, then the story, the facts, the cast and what else to watch. */
+/** One show: artwork and title up top, then the story, the facts, where to watch, the cast and what else to watch. */
 @Composable
 fun DetailsScreen(
     onBack: () -> Unit,
     onOpenTitle: (Long) -> Unit,
     onOpenGenre: (String) -> Unit,
+    onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailsViewModel = hiltViewModel(),
 ) {
-    val fetch by viewModel.state.collectAsState()
-    DetailsContent(fetch, onBack, onOpenTitle, onOpenGenre, viewModel::retry, modifier)
+    val ui by viewModel.state.collectAsState()
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    val details = ui.fetch.value
+    val actions = Actions(
+        onOpenTitle = onOpenTitle,
+        onOpenGenre = onOpenGenre,
+        // Signed out there is no list to add to: the button takes the user to AniList's sign-in instead.
+        onList = { if (ui.signedIn) sheetOpen = true else onSignIn() },
+    )
+    DetailsContent(ui, onBack, actions, viewModel::retry, modifier)
+    if (sheetOpen && details != null && ui.signedIn) {
+        ListSheet(
+            details = details,
+            entry = ui.entry,
+            saving = ui.saving,
+            failed = ui.saveFailed,
+            onSave = { status, progress, score -> viewModel.save(details, status, progress, score) { sheetOpen = false } },
+            onRemove = { viewModel.remove { sheetOpen = false } },
+            onDismiss = {
+                sheetOpen = false
+                viewModel.dismissError()
+            },
+        )
+    }
 }
+
+private class Actions(
+    val onOpenTitle: (Long) -> Unit,
+    val onOpenGenre: (String) -> Unit,
+    val onList: () -> Unit,
+)
 
 private enum class Phase { Loading, Failed, Ready }
 
 @Composable
 private fun DetailsContent(
-    fetch: Fetch<TitleDetails>,
+    ui: DetailsUiState,
     onBack: () -> Unit,
-    onOpenTitle: (Long) -> Unit,
-    onOpenGenre: (String) -> Unit,
+    actions: Actions,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
-    val details = fetch.value
+    val details = ui.fetch.value
     val phase = when {
         details != null -> Phase.Ready
-        fetch.failed -> Phase.Failed
+        ui.fetch.failed -> Phase.Failed
         else -> Phase.Loading
     }
     Box(modifier.fillMaxSize().background(c.bg)) {
@@ -137,7 +168,7 @@ private fun DetailsContent(
                     )
                 }
                 // `details` is null only while another phase is fading out, so the last one is kept on screen by Crossfade.
-                Phase.Ready -> details?.let { Body(it, onOpenTitle, onOpenGenre) }
+                Phase.Ready -> details?.let { Body(it, ui.entry, actions) }
             }
         }
         // Over everything, so Back is there while loading, on an error and while the page scrolls.
@@ -180,14 +211,14 @@ private fun GlassButton(icon: Int, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Body(details: TitleDetails, onOpenTitle: (Long) -> Unit, onOpenGenre: (String) -> Unit) {
-    val listState = rememberLazyListState()
+private fun Body(details: TitleDetails, entry: LibraryEntry?, actions: Actions) {
+    var allEpisodes by rememberSaveable(details.id) { mutableStateOf(false) }
+    val episodes = if (allEpisodes) details.episodeList else details.episodeList.take(CollapsedEpisodes)
     LazyColumn(
-        state = listState,
         modifier = Modifier.fillMaxSize().contentWidth(max = 720.dp),
         contentPadding = PaddingValues(bottom = Space.ScreenBottom),
     ) {
-        item(key = "hero") { Hero(details, listState) }
+        item(key = "hero") { Hero(details, entry, actions.onList) }
         if (details.synopsis.isNotEmpty()) {
             item(key = "synopsis") { Synopsis(details.synopsis, Modifier.padding(horizontal = Space.Page)) }
         }
@@ -198,11 +229,41 @@ private fun Body(details: TitleDetails, onOpenTitle: (Long) -> Unit, onOpenGenre
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // A genre is a way into the rest of the app: it opens that genre's list.
-                    details.genres.forEach { genre -> YozoraFilterChip(label = genre, selected = false, onClick = { onOpenGenre(genre) }) }
+                    details.genres.forEach { genre -> YozoraFilterChip(label = genre, selected = false, onClick = { actions.onOpenGenre(genre) }) }
                 }
             }
         }
         item(key = "facts") { Facts(details, Modifier.padding(horizontal = Space.Page).padding(top = 18.dp)) }
+        if (details.watch.isNotEmpty() || details.trailer != null) {
+            item(key = "watch") {
+                Column(Modifier.padding(top = 28.dp)) {
+                    SectionHeader(stringResource(R.string.details_where_to_watch))
+                    WatchLinks(details, Modifier.padding(top = Space.Header))
+                }
+            }
+        }
+        if (details.episodeList.isNotEmpty()) {
+            item(key = "episodes-title") {
+                SectionHeader(stringResource(R.string.details_episodes_title), Modifier.padding(top = 28.dp))
+            }
+            items(episodes, key = { "episode-" + it.url }, contentType = { "episode" }) { episode ->
+                EpisodeRow(episode, Modifier.padding(horizontal = Space.Page).padding(top = 12.dp))
+            }
+            if (details.episodeList.size > CollapsedEpisodes) {
+                item(key = "episodes-toggle") {
+                    TextButton(
+                        onClick = { allEpisodes = !allEpisodes },
+                        modifier = Modifier.padding(horizontal = Space.Page - 12.dp).animateItem(),
+                    ) {
+                        Text(
+                            if (allEpisodes) stringResource(R.string.details_fewer_episodes) else stringResource(R.string.details_all_episodes, details.episodeList.size),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Yozora.colors.text,
+                        )
+                    }
+                }
+            }
+        }
         if (details.cast.isNotEmpty()) {
             item(key = "cast") {
                 Column(Modifier.padding(top = 28.dp)) {
@@ -215,32 +276,81 @@ private fun Body(details: TitleDetails, onOpenTitle: (Long) -> Unit, onOpenGenre
             item(key = "similar") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_similar))
-                    PosterShelf(details.similar, 120.dp, onOpenTitle, Modifier.padding(top = Space.Header))
+                    PosterShelf(details.similar, 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))
                 }
             }
         }
     }
 }
 
-/** Height follows the screen, as the Home hero's does, and never grows past what a tablet column can use. */
+private const val CollapsedEpisodes = 3
+
+/** Chips for each site AniList knows the show is on, and the trailer; each hands its link to the system. */
 @Composable
-private fun Hero(details: TitleDetails, listState: LazyListState) {
+private fun WatchLinks(details: TitleDetails, modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
+    Row(
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        details.watch.forEach { link -> YozoraFilterChip(label = link.site, selected = false, onClick = { uri.openUri(link.url) }) }
+        details.trailer?.let { trailer ->
+            YozoraFilterChip(label = stringResource(R.string.details_trailer), selected = false, onClick = { uri.openUri(trailer.url) })
+        }
+    }
+}
+
+/** An episode a streaming site lists: its picture, its title and the site; tapping opens it there. */
+@Composable
+private fun EpisodeRow(episode: StreamingEpisode, modifier: Modifier = Modifier) {
+    val c = Yozora.colors
+    val uri = LocalUriHandler.current
+    Surface(
+        onClick = { uri.openUri(episode.url) },
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = c.surface,
+    ) {
+        Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // 16 outside, 8 padding, 8 inside: concentric corners.
+            Poster(url = episode.thumbnail.orEmpty(), radius = 8.dp, modifier = Modifier.width(128.dp).height(72.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    episode.title,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = c.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                episode.site?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.text2, modifier = Modifier.padding(top = 2.dp)) }
+            }
+            Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = c.text2, modifier = Modifier.padding(end = 8.dp).size(20.dp))
+        }
+    }
+}
+
+/**
+ * Artwork behind the title, with the buttons over the lower part. The block is at least [heightFraction] of the screen
+ * and grows with a long title, which is pushed down from the top buttons rather than under them.
+ */
+@Composable
+private fun Hero(details: TitleDetails, entry: LibraryEntry?, onList: () -> Unit) {
     val c = Yozora.colors
     val context = LocalContext.current
     val uri = LocalUriHandler.current
     val configuration = LocalConfiguration.current
     val height = (configuration.screenHeightDp * 0.6f).coerceIn(400f, 560f).dp
     val art = remember(details.cover) { ImageRequest.Builder(context).data(details.cover.ifEmpty { null }).crossfade(Motion.Medium).build() }
-    Box(Modifier.fillMaxWidth().height(height)) {
+    val primary = details.watch.firstOrNull()?.let { it.site to it.url }
+        ?: details.trailer?.let { null to it.url }
+    Box(Modifier.fillMaxWidth().heightIn(min = height)) {
         AsyncImage(
             model = art,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopCenter,
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                // The artwork drifts up at half the speed of the page: set back from the words, as on Home.
-                if (listState.firstVisibleItemIndex == 0) translationY = listState.firstVisibleItemScrollOffset * 0.5f
-            },
+            // The artwork stays put: it is under the words, and moving it against the page is what overlapped the story.
+            modifier = Modifier.matchParentSize(),
         )
         Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color(0x730B0B0A), Color(0x000B0B0A)))))
         Box(
@@ -254,7 +364,12 @@ private fun Hero(details: TitleDetails, listState: LazyListState) {
                 ),
             ),
         )
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = Space.Page).padding(bottom = 16.dp)) {
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                // Clear of the back and share buttons (8 + 44 + 12) whatever the title's length.
+                .statusBarsPadding().padding(top = 64.dp)
+                .padding(horizontal = Space.Page).padding(bottom = 16.dp),
+        ) {
             status(details)?.let { label ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(if (details.status == TitleStatus.Releasing) c.ok else c.text2))
@@ -278,16 +393,45 @@ private fun Hero(details: TitleDetails, listState: LazyListState) {
                 }
                 Text(facts(details), style = MaterialTheme.typography.bodyMedium, color = c.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            details.trailer?.let { trailer ->
-                Button(
-                    onClick = { uri.openUri(trailer.url) },
-                    modifier = Modifier.padding(top = 16.dp).fillMaxWidth().height(48.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
-                ) {
-                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.details_trailer), style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.padding(top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (primary != null) {
+                    val (site, url) = primary
+                    Button(
+                        onClick = { uri.openUri(url) },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (site != null) stringResource(R.string.details_watch_on, site) else stringResource(R.string.details_trailer),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    SurfaceIconButton(
+                        icon = if (entry != null) R.drawable.ic_check else R.drawable.ic_plus,
+                        contentDescription = stringResource(if (entry != null) R.string.details_on_list else R.string.details_add_to_list),
+                        onClick = onList,
+                        size = 48.dp,
+                    )
+                } else {
+                    // Nothing to play, so the list is the one thing to do here and gets the width.
+                    Button(
+                        onClick = onList,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
+                    ) {
+                        Icon(painterResource(if (entry != null) R.drawable.ic_check else R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (entry != null) stringResource(entry.status.label()) else stringResource(R.string.details_add_to_list),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }
@@ -338,7 +482,7 @@ private fun Synopsis(text: String, modifier: Modifier = Modifier) {
             onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
         )
         if (overflows || expanded) {
-            TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(vertical = 4.dp)) {
+            TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(start = 0.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)) {
                 Text(
                     stringResource(if (expanded) R.string.details_less else R.string.details_more),
                     style = MaterialTheme.typography.labelLarge,

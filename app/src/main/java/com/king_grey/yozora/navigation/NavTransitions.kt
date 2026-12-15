@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -45,29 +44,21 @@ internal object NavTransitions {
         fadeIn(tween(Motion.Long, delayMillis = IntroGap, easing = Motion.Decelerate)) +
             slideInVertically(tween<IntOffset>(Motion.Long, delayMillis = IntroGap, easing = Motion.Decelerate)) { it / 2 }
 
-    /** A screen opened from a tab (Appearance): eases in from the right edge while fading, slowing to rest. */
+    /** A screen opened from a tab: slides in from the right edge and slows to rest. No fade, so it reads as a page on top. */
     val DetailEnter: EnterTransition =
-        fadeIn(tween(Motion.ScreenEnter, easing = Motion.Decelerate)) +
-            slideInHorizontally(tween<IntOffset>(Motion.ScreenEnter, easing = Motion.Decelerate)) { it / 6 }
+        slideInHorizontally(tween<IntOffset>(Motion.ScreenEnter, easing = Motion.Decelerate)) { it }
 
-    /** The tab under it: it slides a little the other way and dims, so the new screen reads as on top of it. */
+    /** The page under it moves a quarter of the way the other way, so the new screen reads as on top of it. */
     val BackdropExit: ExitTransition =
-        fadeOut(tween(Motion.ScreenExit, easing = Motion.Accelerate)) +
-            slideOutHorizontally(tween<IntOffset>(Motion.ScreenExit, easing = Motion.Accelerate)) { -it / 12 }
+        slideOutHorizontally(tween<IntOffset>(Motion.ScreenExit, easing = Motion.Accelerate)) { -it / 4 }
 
-    /**
-     * Back from that screen, and the shape of the predictive back gesture: dragging it shrinks the screen and
-     * pushes it toward the edge while the page behind shows through, and letting go finishes or undoes the same motion.
-     */
+    /** Back from that screen: it slides off the right edge the way it came, and nothing else. */
     val DetailPopExit: ExitTransition =
-        fadeOut(tween(Motion.ScreenExit, easing = Motion.Accelerate)) +
-            scaleOut(tween<Float>(Motion.ScreenExit, easing = Motion.Accelerate), targetScale = 0.9f) +
-            slideOutHorizontally(tween<IntOffset>(Motion.ScreenExit, easing = Motion.Accelerate)) { it / 6 }
+        slideOutHorizontally(tween<IntOffset>(Motion.ScreenExit, easing = Motion.Accelerate)) { it }
 
     /** The page behind, sliding back from where [BackdropExit] sent it as the detail screen leaves. */
     val DetailPopEnter: EnterTransition =
-        fadeIn(tween(Motion.ScreenEnter, easing = Motion.Decelerate)) +
-            slideInHorizontally(tween<IntOffset>(Motion.ScreenEnter, easing = Motion.Decelerate)) { -it / 12 }
+        slideInHorizontally(tween<IntOffset>(Motion.ScreenEnter, easing = Motion.Decelerate)) { -it / 4 }
 
     val BarExit: ExitTransition = fadeOut(tween(Motion.FadeOut, easing = Motion.Accelerate))
 }

@@ -11,6 +11,8 @@ query Details($id: Int) {
     nextAiringEpisode { episode airingAt }
     studios(isMain: true) { nodes { name } }
     trailer { id site }
+    externalLinks { url site type isDisabled }
+    streamingEpisodes { title thumbnail url site }
     characters(sort: [ROLE, RELEVANCE], perPage: 12) {
       edges {
         role

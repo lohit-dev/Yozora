@@ -233,7 +233,7 @@ private fun HomeContent(
                 PosterShelf(feed.topRated, 110.dp, onOpenTitle, Modifier.padding(top = Space.Header))
             }
             section("end", intro, 7, Modifier.padding(top = Space.Section)) {
-                CaughtUpFooter(cover = R.drawable.moon_mountain, onBrowse = onOpenSearch)
+                CaughtUpFooter(cover = R.drawable.moon_mountain_no_bg, onBrowse = onOpenSearch)
             }
         }
         StatusBarScrim(Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = scrimAlpha.value })

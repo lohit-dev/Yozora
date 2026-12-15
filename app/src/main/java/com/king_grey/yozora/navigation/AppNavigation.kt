@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -78,9 +79,19 @@ fun AppNavigation(
         }
     }
 
-    fun openTitle(id: Long) {
-        navController.navigate(Routes.title(id))
+    // A second tap while the first screen is still sliding in would stack the same page twice: only the screen
+    // that is settled on top may navigate, and a screen that is already leaving may not go back again.
+    fun onStage(): Boolean = navController.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
+
+    fun go(route: String) {
+        if (onStage()) navController.navigate(route)
     }
+
+    fun back() {
+        if (onStage()) navController.popBackStack()
+    }
+
+    fun openTitle(id: Long) = go(Routes.title(id))
 
     Scaffold(
         containerColor = Yozora.colors.bg,
@@ -135,11 +146,11 @@ fun AppNavigation(
                 HomeScreen(
                     onOpenTitle = ::openTitle,
                     // No profile screen yet, so the picture opens Appearance (theme and navigation style).
-                    onOpenProfile = { navController.navigate(Routes.Appearance) },
+                    onOpenProfile = { go(Routes.Appearance) },
                     onOpenLibrary = { openTab(Tab.Library) },
                     onOpenSearch = { openTab(Tab.Search) },
                     onOpenAiring = { openTab(Tab.Airing) },
-                    onOpenSeeAll = { source -> navController.navigate(Routes.seeAll(source)) },
+                    onOpenSeeAll = { source -> go(Routes.seeAll(source)) },
                     modifier = tabModifier,
                 )
             }
@@ -151,7 +162,7 @@ fun AppNavigation(
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
                 SeeAllScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = ::back,
                     onOpenTitle = ::openTitle,
                 )
             }
@@ -163,9 +174,10 @@ fun AppNavigation(
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
                 DetailsScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = ::back,
                     onOpenTitle = ::openTitle,
-                    onOpenGenre = { genre -> navController.navigate(Routes.seeAll(CatalogSource.Genre(genre))) },
+                    onOpenGenre = { genre -> go(Routes.seeAll(CatalogSource.Genre(genre))) },
+                    onSignIn = signIn,
                 )
             }
             composable(
@@ -179,7 +191,7 @@ fun AppNavigation(
                     onThemeChange = onThemeChange,
                     onNavStyleChange = onNavStyleChange,
                     onFontChange = onFontChange,
-                    onBack = { navController.popBackStack() },
+                    onBack = ::back,
                 )
             }
             composable(Tab.Search.route) { PlaceholderScreen(stringResource(Tab.Search.label), tabModifier) }

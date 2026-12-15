@@ -60,7 +60,7 @@ class SeeAllViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SeeAllUiState(source))
 
     fun selectSort(value: CatalogSort) {
-        sort.value = value
+        if (sort.value != value) sort.value = value
     }
 
     /** The list is near its end, or the user tapped Try again. */

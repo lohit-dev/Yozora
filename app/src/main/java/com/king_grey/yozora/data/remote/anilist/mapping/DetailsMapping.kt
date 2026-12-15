@@ -3,8 +3,10 @@ package com.king_grey.yozora.data.remote.anilist.mapping
 import com.king_grey.yozora.data.models.CastMember
 import com.king_grey.yozora.data.models.NextEpisode
 import com.king_grey.yozora.data.models.TitleDetails
+import com.king_grey.yozora.data.models.StreamingEpisode
 import com.king_grey.yozora.data.models.TitleStatus
 import com.king_grey.yozora.data.models.Trailer
+import com.king_grey.yozora.data.models.WatchLink
 import com.king_grey.yozora.data.remote.anilist.dto.DetailsMedia
 import java.time.Instant
 import java.util.Locale
@@ -36,6 +38,13 @@ fun DetailsMedia.toDetails(): TitleDetails? {
         next = nextAiringEpisode?.takeIf { it.episode > 0 && it.airingAt > 0 }
             ?.let { NextEpisode(it.episode, Instant.ofEpochSecond(it.airingAt)) },
         trailer = trailer?.toUrl()?.let(::Trailer),
+        watch = externalLinks
+            .filter { it.type == "STREAMING" && it.isDisabled != true }
+            .mapNotNull { link -> WatchLink(link.site ?: return@mapNotNull null, link.url ?: return@mapNotNull null) }
+            .distinctBy { it.site },
+        episodeList = streamingEpisodes.mapNotNull { episode ->
+            StreamingEpisode(episode.title ?: return@mapNotNull null, episode.thumbnail, episode.url ?: return@mapNotNull null, episode.site)
+        },
         shareUrl = siteUrl,
         cast = characters?.edges.orEmpty().mapNotNull { edge ->
             val character = edge.node?.name?.userPreferred ?: return@mapNotNull null

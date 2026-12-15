@@ -26,6 +26,8 @@ class DetailsMedia(
     val nextAiringEpisode: NextAiringDto? = null,
     val studios: StudioNodes? = null,
     val trailer: TrailerDto? = null,
+    val externalLinks: List<ExternalLinkDto> = emptyList(),
+    val streamingEpisodes: List<StreamingEpisodeDto> = emptyList(),
     val characters: CharacterEdges? = null,
     val recommendations: RecommendationNodes? = null,
 )
@@ -42,6 +44,22 @@ class StudioDto(val name: String? = null)
 
 @Serializable
 class TrailerDto(val id: String? = null, val site: String? = null)
+
+@Serializable
+class ExternalLinkDto(
+    val url: String? = null,
+    val site: String? = null,
+    val type: String? = null,
+    val isDisabled: Boolean? = null,
+)
+
+@Serializable
+class StreamingEpisodeDto(
+    val title: String? = null,
+    val thumbnail: String? = null,
+    val url: String? = null,
+    val site: String? = null,
+)
 
 @Serializable
 class CharacterEdges(val edges: List<CharacterEdge> = emptyList())

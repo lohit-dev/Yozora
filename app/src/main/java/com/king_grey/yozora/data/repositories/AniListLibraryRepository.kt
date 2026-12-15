@@ -3,17 +3,29 @@ package com.king_grey.yozora.data.repositories
 import com.king_grey.yozora.data.local.SnapshotStore
 import com.king_grey.yozora.data.models.LibraryEntry
 import com.king_grey.yozora.data.remote.anilist.AniListClient
+import com.king_grey.yozora.data.remote.anilist.AniListException
+import com.king_grey.yozora.data.remote.anilist.dto.DeleteEntryResponse
+import com.king_grey.yozora.data.remote.anilist.dto.EntryIdResponse
 import com.king_grey.yozora.data.remote.anilist.dto.LibraryResponse
+import com.king_grey.yozora.data.remote.anilist.dto.SaveEntryResponse
+import com.king_grey.yozora.data.remote.anilist.mapping.toApiName
 import com.king_grey.yozora.data.remote.anilist.mapping.toEntries
+import com.king_grey.yozora.data.remote.anilist.queries.DeleteEntryMutation
+import com.king_grey.yozora.data.remote.anilist.queries.EntryIdQuery
 import com.king_grey.yozora.data.remote.anilist.queries.LibraryQuery
+import com.king_grey.yozora.data.remote.anilist.queries.SaveEntryMutation
 import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -41,22 +53,75 @@ class AniListLibraryRepository @Inject constructor(
     private var cached: Cached? = null
     private val lock = Mutex()
 
+    /** Counts the changes made in this app, so whoever shows the lists reads them again. */
+    private val changes = MutableStateFlow(0)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun entries(refresh: Boolean): Flow<List<LibraryEntry>> = accounts.account.flatMapLatest { account ->
-        if (account == null) flowOf(emptyList()) else flow {
-            val key = "library_${account.id}"
-            var shown = false
-            if (!refresh) {
-                store.read(key, Saved)?.let { emit(it.value); shown = true }
+    override fun entries(refresh: Boolean): Flow<List<LibraryEntry>> {
+        // Only the first answer skips the caches: a change made in the app is already in them.
+        var skipCaches = refresh
+        return accounts.account.combine(changes) { account, _ -> account }.flatMapLatest { account ->
+            val skip = skipCaches
+            skipCaches = false
+            if (account == null) flowOf(emptyList()) else flow {
+                val key = "library_${account.id}"
+                var shown = false
+                if (!skip) {
+                    store.read(key, Saved)?.let { emit(it.value); shown = true }
+                }
+                val fresh = try {
+                    fetch(account.id, skip)
+                } catch (e: IOException) {
+                    // The saved copy on screen beats an error; with none, the error is the answer.
+                    if (shown) return@flow else throw e
+                }
+                emit(fresh)
             }
-            val fresh = try {
-                fetch(account.id, refresh)
-            } catch (e: IOException) {
-                // The saved copy on screen beats an error; with none, the error is the answer.
-                if (shown) return@flow else throw e
-            }
-            emit(fresh)
         }
+    }
+
+    override suspend fun save(entry: LibraryEntry) {
+        val account = accounts.account.first() ?: throw AniListException("Not signed in")
+        client.query(
+            query = SaveEntryMutation,
+            variables = buildJsonObject {
+                put("mediaId", entry.id)
+                put("status", entry.status.toApiName())
+                put("progress", entry.progress)
+                put("scoreRaw", ((entry.score ?: 0.0) * 10).roundToInt())
+            },
+            serializer = SaveEntryResponse.serializer(),
+            authorized = true,
+        )
+        change(account.id) { list -> list.filterNot { it.id == entry.id } + entry }
+    }
+
+    override suspend fun remove(id: Long) {
+        val account = accounts.account.first() ?: throw AniListException("Not signed in")
+        val entryId = client.query(
+            query = EntryIdQuery,
+            variables = buildJsonObject { put("mediaId", id) },
+            serializer = EntryIdResponse.serializer(),
+            authorized = true,
+        ).media.mediaListEntry?.id
+        if (entryId != null) {
+            client.query(
+                query = DeleteEntryMutation,
+                variables = buildJsonObject { put("id", entryId) },
+                serializer = DeleteEntryResponse.serializer(),
+                authorized = true,
+            )
+        }
+        change(account.id) { list -> list.filterNot { it.id == id } }
+    }
+
+    /** Applies a change AniList has accepted to the copies kept here, then tells everyone showing the lists. */
+    private suspend fun change(userId: Long, edit: (List<LibraryEntry>) -> List<LibraryEntry>) {
+        val updated = lock.withLock {
+            edit(load(userId, refresh = false)).also { cached = Cached(userId, it, clock.instant()) }
+        }
+        store.write("library_$userId", Saved, updated)
+        changes.update { it + 1 }
     }
 
     override suspend fun current(refresh: Boolean): List<LibraryEntry> {

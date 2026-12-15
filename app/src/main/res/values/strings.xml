@@ -139,4 +139,24 @@
     <string name="details_status_upcoming">Not yet released</string>
     <string name="details_status_cancelled">Cancelled</string>
     <string name="details_status_hiatus">On hiatus</string>
+    <string name="details_add_to_list">Add to list</string>
+    <string name="details_on_list">On your list</string>
+    <string name="details_watch_on">Watch on %1$s</string>
+    <string name="details_where_to_watch">Where to watch</string>
+    <string name="details_episodes_title">Episodes</string>
+    <string name="details_all_episodes">All %1$d episodes</string>
+    <string name="details_fewer_episodes">Show fewer</string>
+    <string name="list_sheet_subtitle">Add to your list</string>
+    <string name="list_sheet_close">Close</string>
+    <string name="list_sheet_progress">Progress</string>
+    <string name="list_sheet_progress_caption">Episodes watched</string>
+    <string name="list_sheet_less">One episode fewer</string>
+    <string name="list_sheet_more">One episode more</string>
+    <string name="list_sheet_score">Score</string>
+    <string name="list_sheet_save">Save</string>
+    <string name="list_sheet_remove">Remove from list</string>
+    <string name="list_sheet_error">Could not save. Check your connection and try again.</string>
+    <string name="list_sheet_sign_in_title">Sign in to keep a list</string>
+    <string name="list_sheet_sign_in_body">Sign in with AniList to add shows and follow your progress.</string>
+    <string name="list_sheet_sign_in">Sign in with AniList</string>
 </resources>
