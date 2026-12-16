@@ -142,6 +142,8 @@
     <string name="details_add_to_list">Add to list</string>
     <string name="details_on_list">On your list</string>
     <string name="details_watch_on">Watch on %1$s</string>
+    <string name="details_trailer_section">Trailer</string>
+    <string name="details_related">Related</string>
     <string name="details_where_to_watch">Where to watch</string>
     <string name="details_episodes_title">Episodes</string>
     <string name="details_all_episodes">All %1$d episodes</string>

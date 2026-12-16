@@ -1,6 +1,7 @@
 package com.king_grey.yozora.data.remote.anilist.mapping
 
 import com.king_grey.yozora.data.models.CastMember
+import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.data.models.NextEpisode
 import com.king_grey.yozora.data.models.TitleDetails
 import com.king_grey.yozora.data.models.StreamingEpisode
@@ -8,6 +9,7 @@ import com.king_grey.yozora.data.models.TitleStatus
 import com.king_grey.yozora.data.models.Trailer
 import com.king_grey.yozora.data.models.WatchLink
 import com.king_grey.yozora.data.remote.anilist.dto.DetailsMedia
+import com.king_grey.yozora.data.remote.anilist.dto.RelationEdge
 import java.time.Instant
 import java.util.Locale
 
@@ -37,7 +39,7 @@ fun DetailsMedia.toDetails(): TitleDetails? {
         source = source?.toSentence(),
         next = nextAiringEpisode?.takeIf { it.episode > 0 && it.airingAt > 0 }
             ?.let { NextEpisode(it.episode, Instant.ofEpochSecond(it.airingAt)) },
-        trailer = trailer?.toUrl()?.let(::Trailer),
+        trailer = trailer?.let { t -> t.toUrl()?.let { url -> Trailer(url, t.thumbnail ?: t.fallbackThumbnail()) } },
         watch = externalLinks
             .filter { it.type == "STREAMING" && it.isDisabled != true }
             .mapNotNull { link -> WatchLink(link.site ?: return@mapNotNull null, link.url ?: return@mapNotNull null) }
@@ -55,9 +57,26 @@ fun DetailsMedia.toDetails(): TitleDetails? {
                 voice = edge.voiceActors.firstNotNullOfOrNull { it.name?.userPreferred },
             )
         },
+        related = relations?.edges.orEmpty().toRelated(),
         similar = recommendations?.nodes.orEmpty().toRecommended(owned = emptySet()),
     )
 }
+
+private fun com.king_grey.yozora.data.remote.anilist.dto.TrailerDto.fallbackThumbnail(): String? =
+    if (site.equals("youtube", ignoreCase = true) && id != null) "https://img.youtube.com/vi/$id/hqdefault.jpg" else null
+
+/** Anime only, the story order first (prequel, sequel, parent) and the rest after; each says how it relates: "Sequel · TV". */
+internal fun List<RelationEdge>.toRelated(): List<HomeTitle> = mapNotNull { edge ->
+    val node = edge.node?.takeIf { it.type == "ANIME" } ?: return@mapNotNull null
+    val name = node.title.display ?: return@mapNotNull null
+    val relation = edge.relationType?.toSentence()
+    val meta = listOfNotNull(relation, node.format?.toFormatLabel()).joinToString(" · ")
+    edge.relationType to HomeTitle(node.id, name, node.coverImage?.poster().orEmpty(), meta)
+}.sortedBy { (type, _) -> RelationOrder.indexOf(type).let { if (it < 0) RelationOrder.size else it } }
+    .map { it.second }
+    .distinctBy { it.id }
+
+private val RelationOrder = listOf("PREQUEL", "SEQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF", "ALTERNATIVE", "SUMMARY", "CHARACTER", "OTHER")
 
 private fun com.king_grey.yozora.data.remote.anilist.dto.TrailerDto.toUrl(): String? {
     val key = id ?: return null

@@ -10,9 +10,12 @@ query Details($id: Int) {
     coverImage { large extraLarge }
     nextAiringEpisode { episode airingAt }
     studios(isMain: true) { nodes { name } }
-    trailer { id site }
+    trailer { id site thumbnail }
     externalLinks { url site type isDisabled }
     streamingEpisodes { title thumbnail url site }
+    relations {
+      edges { relationType(version: 2) node { id type format title { romaji english } coverImage { large extraLarge } } }
+    }
     characters(sort: [ROLE, RELEVANCE], perPage: 12) {
       edges {
         role

@@ -28,6 +28,7 @@ class DetailsMedia(
     val trailer: TrailerDto? = null,
     val externalLinks: List<ExternalLinkDto> = emptyList(),
     val streamingEpisodes: List<StreamingEpisodeDto> = emptyList(),
+    val relations: RelationEdges? = null,
     val characters: CharacterEdges? = null,
     val recommendations: RecommendationNodes? = null,
 )
@@ -43,7 +44,7 @@ class StudioNodes(val nodes: List<StudioDto> = emptyList())
 class StudioDto(val name: String? = null)
 
 @Serializable
-class TrailerDto(val id: String? = null, val site: String? = null)
+class TrailerDto(val id: String? = null, val site: String? = null, val thumbnail: String? = null)
 
 @Serializable
 class ExternalLinkDto(
@@ -79,3 +80,19 @@ class VoiceActorDto(val name: PersonName? = null)
 
 @Serializable
 class PersonName(val userPreferred: String? = null)
+
+@Serializable
+class RelationEdges(val edges: List<RelationEdge> = emptyList())
+
+@Serializable
+class RelationEdge(val relationType: String? = null, val node: RelationNode? = null)
+
+/** [type] is ANIME or MANGA: only anime has a page here. */
+@Serializable
+class RelationNode(
+    val id: Long = 0,
+    val type: String? = null,
+    val format: String? = null,
+    val title: MediaTitle = MediaTitle(),
+    val coverImage: MediaCover? = null,
+)

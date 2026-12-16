@@ -24,6 +24,10 @@ class DetailsMappingTest {
           "nextAiringEpisode":{"episode":8,"airingAt":1735684200},
           "studios":{"nodes":[{"name":"MAPPA"}]},
           "trailer":{"id":"abc123","site":"youtube"},
+          "relations":{"edges":[
+            {"relationType":"SEQUEL","node":{"id":145064,"type":"ANIME","format":"TV","title":{"romaji":"Jujutsu Kaisen 2"},"coverImage":{"large":"https://img/s.jpg"}}},
+            {"relationType":"ADAPTATION","node":{"id":101517,"type":"MANGA","format":"MANGA","title":{"romaji":"Jujutsu Kaisen"}}},
+            {"relationType":"PREQUEL","node":{"id":1,"type":"ANIME","format":"MOVIE","title":{"romaji":"Jujutsu Kaisen 0"}}}]},
           "externalLinks":[
             {"url":"https://crunchyroll.com/jjk","site":"Crunchyroll","type":"STREAMING","isDisabled":false},
             {"url":"https://crunchyroll.com/jjk-2","site":"Crunchyroll","type":"STREAMING"},
@@ -74,6 +78,22 @@ class DetailsMappingTest {
     }
 
     @Test
+    fun relatedKeepsAnimeInStoryOrderWithHowTheyRelate() {
+        val related = json.decodeFromString(DetailsResponse.serializer(), reply).media.toDetails()!!.related
+
+        assertEquals(listOf("Jujutsu Kaisen 0", "Jujutsu Kaisen 2"), related.map { it.title })
+        assertEquals("Prequel · Movie", related[0].meta)
+        assertEquals("Sequel · TV", related[1].meta)
+    }
+
+    @Test
+    fun trailerPictureFallsBackToYouTubesOwn() {
+        val trailer = json.decodeFromString(DetailsResponse.serializer(), reply).media.toDetails()!!.trailer!!
+
+        assertEquals("https://img.youtube.com/vi/abc123/hqdefault.jpg", trailer.thumbnail)
+    }
+
+    @Test
     fun castKeepsNamedCharactersAndTheirVoices() {
         val cast = json.decodeFromString(DetailsResponse.serializer(), reply).media.toDetails()!!.cast
 
@@ -107,6 +127,7 @@ class DetailsMappingTest {
         assertNull(details.next)
         assertEquals(emptyList<Any>(), details.cast)
         assertEquals(emptyList<Any>(), details.watch)
+        assertEquals(emptyList<Any>(), details.related)
         assertEquals(emptyList<Any>(), details.episodeList)
     }
 

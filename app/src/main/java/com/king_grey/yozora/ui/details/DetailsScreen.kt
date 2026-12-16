@@ -5,6 +5,19 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import com.king_grey.yozora.ui.components.sharedPosterHero
+import com.king_grey.yozora.ui.components.stretchOnPull
+import com.king_grey.yozora.ui.components.RubberBandOverscroll
+import com.king_grey.yozora.data.models.Trailer
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -150,6 +163,8 @@ private fun DetailsContent(
         ui.fetch.failed -> Phase.Failed
         else -> Phase.Loading
     }
+    // The page and its artwork share one rubber band: the artwork grows with the pull instead of sliding off the top.
+    val overscroll = remember { RubberBandOverscroll() }
     Box(modifier.fillMaxSize().background(c.bg)) {
         Crossfade(
             targetState = phase,
@@ -168,7 +183,7 @@ private fun DetailsContent(
                     )
                 }
                 // `details` is null only while another phase is fading out, so the last one is kept on screen by Crossfade.
-                Phase.Ready -> details?.let { Body(it, ui.entry, actions) }
+                Phase.Ready -> details?.let { Body(it, ui.entry, actions, overscroll) }
             }
         }
         // Over everything, so Back is there while loading, on an error and while the page scrolls.
@@ -211,14 +226,15 @@ private fun GlassButton(icon: Int, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Body(details: TitleDetails, entry: LibraryEntry?, actions: Actions) {
+private fun Body(details: TitleDetails, entry: LibraryEntry?, actions: Actions, overscroll: RubberBandOverscroll) {
     var allEpisodes by rememberSaveable(details.id) { mutableStateOf(false) }
     val episodes = if (allEpisodes) details.episodeList else details.episodeList.take(CollapsedEpisodes)
     LazyColumn(
         modifier = Modifier.fillMaxSize().contentWidth(max = 720.dp),
         contentPadding = PaddingValues(bottom = Space.ScreenBottom),
+        overscrollEffect = overscroll,
     ) {
-        item(key = "hero") { Hero(details, entry, actions.onList) }
+        item(key = "hero") { Hero(details, entry, actions.onList, overscroll) }
         if (details.synopsis.isNotEmpty()) {
             item(key = "synopsis") { Synopsis(details.synopsis, Modifier.padding(horizontal = Space.Page)) }
         }
@@ -234,11 +250,19 @@ private fun Body(details: TitleDetails, entry: LibraryEntry?, actions: Actions) 
             }
         }
         item(key = "facts") { Facts(details, Modifier.padding(horizontal = Space.Page).padding(top = 18.dp)) }
-        if (details.watch.isNotEmpty() || details.trailer != null) {
+        if (details.watch.isNotEmpty()) {
             item(key = "watch") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_where_to_watch))
                     WatchLinks(details, Modifier.padding(top = Space.Header))
+                }
+            }
+        }
+        details.trailer?.let { trailer ->
+            item(key = "trailer") {
+                Column(Modifier.padding(top = 28.dp)) {
+                    SectionHeader(stringResource(R.string.details_trailer_section))
+                    TrailerCard(trailer, Modifier.padding(horizontal = Space.Page).padding(top = Space.Header))
                 }
             }
         }
@@ -272,6 +296,14 @@ private fun Body(details: TitleDetails, entry: LibraryEntry?, actions: Actions) 
                 }
             }
         }
+        if (details.related.isNotEmpty()) {
+            item(key = "related") {
+                Column(Modifier.padding(top = 28.dp)) {
+                    SectionHeader(stringResource(R.string.details_related))
+                    PosterShelf(details.related, 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))
+                }
+            }
+        }
         if (details.similar.isNotEmpty()) {
             item(key = "similar") {
                 Column(Modifier.padding(top = 28.dp)) {
@@ -285,7 +317,7 @@ private fun Body(details: TitleDetails, entry: LibraryEntry?, actions: Actions) 
 
 private const val CollapsedEpisodes = 3
 
-/** Chips for each site AniList knows the show is on, and the trailer; each hands its link to the system. */
+/** Chips for each site AniList knows the show is on; each hands its link to the system. */
 @Composable
 private fun WatchLinks(details: TitleDetails, modifier: Modifier = Modifier) {
     val uri = LocalUriHandler.current
@@ -294,8 +326,28 @@ private fun WatchLinks(details: TitleDetails, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         details.watch.forEach { link -> YozoraFilterChip(label = link.site, selected = false, onClick = { uri.openUri(link.url) }) }
-        details.trailer?.let { trailer ->
-            YozoraFilterChip(label = stringResource(R.string.details_trailer), selected = false, onClick = { uri.openUri(trailer.url) })
+    }
+}
+
+/** The trailer's picture at 16:9 with a play button on it; tapping hands the trailer to the system. */
+@Composable
+private fun TrailerCard(trailer: Trailer, modifier: Modifier = Modifier) {
+    val c = Yozora.colors
+    val uri = LocalUriHandler.current
+    val label = stringResource(R.string.details_trailer)
+    Surface(
+        onClick = { uri.openUri(trailer.url) },
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
+        shape = RoundedCornerShape(16.dp),
+        color = c.surface2,
+    ) {
+        Box(Modifier.aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
+            // The surface already clips to its 16 dp corner.
+            Poster(url = trailer.thumbnail.orEmpty(), radius = 0.dp, modifier = Modifier.fillMaxSize())
+            Box(Modifier.size(56.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                // A triangle's weight sits left of its box, so it is nudged right to look centred in the circle.
+                Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = OnArt, modifier = Modifier.size(28.dp).offset(x = 2.dp))
+            }
         }
     }
 }
@@ -334,7 +386,7 @@ private fun EpisodeRow(episode: StreamingEpisode, modifier: Modifier = Modifier)
  * and grows with a long title, which is pushed down from the top buttons rather than under them.
  */
 @Composable
-private fun Hero(details: TitleDetails, entry: LibraryEntry?, onList: () -> Unit) {
+private fun Hero(details: TitleDetails, entry: LibraryEntry?, onList: () -> Unit, overscroll: RubberBandOverscroll) {
     val c = Yozora.colors
     val context = LocalContext.current
     val uri = LocalUriHandler.current
@@ -350,9 +402,9 @@ private fun Hero(details: TitleDetails, entry: LibraryEntry?, onList: () -> Unit
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopCenter,
             // The artwork stays put: it is under the words, and moving it against the page is what overlapped the story.
-            modifier = Modifier.matchParentSize(),
+            modifier = Modifier.matchParentSize().stretchOnPull(overscroll).sharedPosterHero(details.id),
         )
-        Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color(0x730B0B0A), Color(0x000B0B0A)))))
+        Box(Modifier.fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color(0x470B0B0A), Color(0x000B0B0A)))))
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(
@@ -466,31 +518,55 @@ private fun facts(details: TitleDetails): String {
     return listOfNotNull(details.year?.toString(), details.format, minutes, details.genres.firstOrNull()).joinToString(" · ")
 }
 
-/** Four lines of the story, with More to read the rest. More only appears when there is a rest. */
+/**
+ * Four lines of the story. When there is more, the last line ends "… More" in the text itself, not on a line of its own;
+ * tapping the text opens the rest, which ends "Less". Lines stay under about 60 characters on a tablet.
+ */
 @Composable
 private fun Synopsis(text: String, modifier: Modifier = Modifier) {
     val c = Yozora.colors
+    val more = stringResource(R.string.details_more)
+    val less = stringResource(R.string.details_less)
     var expanded by rememberSaveable(text) { mutableStateOf(false) }
-    var overflows by remember(text) { mutableStateOf(false) }
-    Column(modifier.padding(top = 4.dp).animateContentSize()) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp),
-            color = c.text2,
-            maxLines = if (expanded) Int.MAX_VALUE else CollapsedLines,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
-        )
-        if (overflows || expanded) {
-            TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(start = 0.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)) {
-                Text(
-                    stringResource(if (expanded) R.string.details_less else R.string.details_more),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = c.text,
-                )
+    // Where the collapsed text is cut so that "… More" fits on its fourth line; null until the text has been measured.
+    var cut by remember(text) { mutableStateOf<Int?>(null) }
+    val cutAt = cut
+    val label = SpanStyle(color = c.text, fontWeight = FontWeight.Medium)
+    val shown = remember(text, expanded, cutAt, more, less, label) {
+        buildAnnotatedString {
+            when {
+                expanded -> {
+                    append(text)
+                    append(" ")
+                    withStyle(label) { append(less) }
+                }
+                cutAt != null -> {
+                    append(text.substring(0, cutAt).trimEnd())
+                    append("… ")
+                    withStyle(label) { append(more) }
+                }
+                else -> append(text)
             }
         }
     }
+    Text(
+        text = shown,
+        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp),
+        color = c.text2,
+        maxLines = if (expanded) Int.MAX_VALUE else CollapsedLines,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { layout ->
+            if (!expanded && layout.hasVisualOverflow) {
+                val end = layout.getLineEnd(CollapsedLines - 1, visibleEnd = true)
+                cut = (minOf(end, cutAt ?: end) - (more.length + 3)).coerceAtLeast(0)
+            }
+        },
+        modifier = modifier
+            .widthIn(max = 600.dp)
+            .padding(top = 4.dp)
+            .animateContentSize()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { expanded = !expanded },
+    )
 }
 
 private const val CollapsedLines = 4

@@ -1,10 +1,15 @@
 package com.king_grey.yozora.navigation
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -22,6 +27,10 @@ import com.king_grey.yozora.data.models.CatalogSource
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.account.rememberSignIn
+import com.king_grey.yozora.ui.components.LocalPosterTransition
+import com.king_grey.yozora.ui.components.LocalScreenVisibility
+import com.king_grey.yozora.ui.components.LocalSharedTransitionScope
+import com.king_grey.yozora.ui.components.PosterTransition
 import com.king_grey.yozora.ui.components.YozoraBottomBar
 import com.king_grey.yozora.ui.details.DetailsScreen
 import com.king_grey.yozora.ui.home.HomeScreen
@@ -39,6 +48,7 @@ import com.king_grey.yozora.ui.theme.Yozora
  * Root of the app: Onboarding, then the four tabs with the bottom bar.
  * Add detail screens (title, player) as more composable() routes; they will not show the bar.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppNavigation(
     settings: UserSettings,
@@ -56,6 +66,7 @@ fun AppNavigation(
     // Chosen once: changing the start destination later would rebuild the graph and reset the back stack.
     val startDestination = remember { if (settings.onboarded) Tab.Home.route else Routes.Onboarding }
     val signIn = rememberSignIn()
+    val posterTransition = remember { PosterTransition() }
 
     fun enterApp() {
         onOnboarded()
@@ -115,15 +126,30 @@ fun AppNavigation(
         // must not resize it, or its content jumps up as you leave.
         val tabModifier = Modifier.padding(inner)
 
+        // The root of the shared poster transition: every screen below can hand its picture to the next.
+        SharedTransitionLayout {
+        CompositionLocalProvider(
+            LocalSharedTransitionScope provides this,
+            LocalPosterTransition provides posterTransition,
+        ) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
             enterTransition = { NavTransitions.TabEnter },
             exitTransition = {
-                if (Routes.isDetail(targetState.destination.route)) NavTransitions.BackdropExit else NavTransitions.TabExit
+                when {
+                    // The page under a show's page stays put: the picture is what moves.
+                    targetState.destination.route == Routes.Title -> ExitTransition.None
+                    Routes.isDetail(targetState.destination.route) -> NavTransitions.BackdropExit
+                    else -> NavTransitions.TabExit
+                }
             },
             popEnterTransition = {
-                if (Routes.isDetail(initialState.destination.route)) NavTransitions.DetailPopEnter else NavTransitions.TabEnter
+                when {
+                    initialState.destination.route == Routes.Title -> EnterTransition.None
+                    Routes.isDetail(initialState.destination.route) -> NavTransitions.DetailPopEnter
+                    else -> NavTransitions.TabEnter
+                }
             },
             popExitTransition = { NavTransitions.TabExit },
         ) {
@@ -143,6 +169,7 @@ fun AppNavigation(
                     if (initialState.destination.route == Routes.Onboarding) NavTransitions.IntroEnter else NavTransitions.TabEnter
                 },
             ) {
+              CompositionLocalProvider(LocalScreenVisibility provides this) {
                 HomeScreen(
                     onOpenTitle = ::openTitle,
                     // No profile screen yet, so the picture opens Appearance (theme and navigation style).
@@ -153,32 +180,38 @@ fun AppNavigation(
                     onOpenSeeAll = { source -> go(Routes.seeAll(source)) },
                     modifier = tabModifier,
                 )
+              }
             }
             composable(
                 route = Routes.SeeAll,
                 arguments = listOf(navArgument(Routes.SeeAllArg) { type = NavType.StringType }),
                 enterTransition = { NavTransitions.DetailEnter },
-                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popEnterTransition = {
+                    if (initialState.destination.route == Routes.Title) EnterTransition.None else NavTransitions.DetailPopEnter
+                },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
+              CompositionLocalProvider(LocalScreenVisibility provides this) {
                 SeeAllScreen(
                     onBack = ::back,
                     onOpenTitle = ::openTitle,
                 )
+              }
             }
             composable(
                 route = Routes.Title,
                 arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
-                enterTransition = { NavTransitions.DetailEnter },
-                popEnterTransition = { NavTransitions.DetailPopEnter },
-                popExitTransition = { NavTransitions.DetailPopExit },
+                enterTransition = { NavTransitions.TitleEnter },
+                popExitTransition = { NavTransitions.TitleExit },
             ) {
+              CompositionLocalProvider(LocalScreenVisibility provides this) {
                 DetailsScreen(
                     onBack = ::back,
                     onOpenTitle = ::openTitle,
                     onOpenGenre = { genre -> go(Routes.seeAll(CatalogSource.Genre(genre))) },
                     onSignIn = signIn,
                 )
+              }
             }
             composable(
                 route = Routes.Appearance,
@@ -209,6 +242,8 @@ fun AppNavigation(
                     modifier = tabModifier,
                 )
             }
+        }
+        }
         }
     }
 }

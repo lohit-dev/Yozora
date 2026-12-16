@@ -18,6 +18,8 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Velocity
 import kotlin.math.abs
@@ -46,6 +48,9 @@ class RubberBandOverscroll : OverscrollEffect {
     private var pull by mutableStateOf(Offset.Zero)
     private var width = 0
     private var height = 0
+
+    /** How far the content is pulled down from the top right now, in px (0 or less when it is not). Read in a layer or draw block. */
+    val pullY: Float get() = pull.y
 
     override val isInProgress: Boolean get() = pull != Offset.Zero
 
@@ -121,4 +126,20 @@ object RubberBandOverscrollFactory : OverscrollFactory {
     override fun createOverscrollEffect(): OverscrollEffect = RubberBandOverscroll()
     override fun equals(other: Any?): Boolean = other === this
     override fun hashCode(): Int = System.identityHashCode(this)
+}
+
+/**
+ * For the picture at the top of a list that [effect] stretches: while the list is pulled down the picture grows from
+ * its top edge by the same distance, so it fills the gap the pull opens instead of sliding away from the status bar.
+ * It scales evenly, so the artwork keeps its proportions. Nothing recomposes: the pull is read in the layer.
+ */
+fun Modifier.stretchOnPull(effect: RubberBandOverscroll): Modifier = graphicsLayer {
+    val pull = effect.pullY
+    if (pull > 0f && size.height > 0f) {
+        val grow = 1f + pull / size.height
+        transformOrigin = TransformOrigin(0.5f, 0f)
+        scaleX = grow
+        scaleY = grow
+        translationY = -pull
+    }
 }

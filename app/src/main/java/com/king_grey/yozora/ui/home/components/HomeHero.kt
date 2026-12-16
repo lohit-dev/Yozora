@@ -159,8 +159,8 @@ fun HomeHero(
         }
         // Keeps the status bar and the header legible over bright artwork.
         Box(
-            Modifier.fillMaxWidth().height(120.dp).background(
-                Brush.verticalGradient(listOf(Color(0x730B0B0A), Color(0x000B0B0A))),
+            Modifier.fillMaxWidth().height(96.dp).background(
+                Brush.verticalGradient(listOf(Color(0x470B0B0A), Color(0x000B0B0A))),
             ),
         )
         Row(
@@ -216,10 +216,29 @@ private fun HeroArt(heroes: List<Featured>, pagerState: PagerState) {
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     // Steeper than linear, so two neighbours never both sit at half strength and let the dark page through.
                     alpha = (1.5f * (1f - distance(pagerState, index, count))).coerceIn(0f, 1f)
+                    // The words travel a whole page per swipe and the artwork a fraction of that, so it sits behind them.
+                    // Enlarged by a little more than it can shift (alpha is 0 past two thirds of a page), so no edge shows.
+                    scaleX = ArtGrow
+                    scaleY = ArtGrow
+                    translationX = signedGap(pagerState, index, count) * size.width * ArtDrift
                 },
             )
         }
     }
+}
+
+/** The artwork moves this share of a page's width per page of swipe; the text moves all of it. */
+private const val ArtDrift = 0.14f
+private const val ArtGrow = 1.14f
+
+/** Pages from the pager's position to show [index] (positive when it is to the right), the short way round the loop. */
+private fun signedGap(pagerState: PagerState, index: Int, count: Int): Float {
+    if (count < 2) return 0f
+    val position = ((pagerState.currentPage + pagerState.currentPageOffsetFraction) % count + count) % count
+    var d = index - position
+    if (d > count / 2f) d -= count
+    if (d < -count / 2f) d += count
+    return d
 }
 
 /** How many pages the pager's position is from show [index], around the loop. */

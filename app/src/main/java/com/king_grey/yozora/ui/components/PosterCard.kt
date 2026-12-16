@@ -127,6 +127,8 @@ fun PosterBadge(text: String, modifier: Modifier = Modifier) {
     }
 }
 
+private val PosterRadius = 14.dp
+
 /**
  * Poster with an optional [badge] bottom left, then a title line and a quieter [meta] line.
  * The standard grid cell for Library, Search and the seasonal lists.
@@ -142,18 +144,31 @@ fun PosterCard(
     aspectRatio: Float = 2f / 3f,
     /** Applied to the picture only, not its frame: for [parallaxX]. */
     imageModifier: Modifier = Modifier,
+    /** The show this card opens, when it is one the details screen can take the picture over from. */
+    sharedId: Long? = null,
     /** Right end of the meta line, for things like a rank change. */
     metaEnd: (@Composable () -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val c = Yozora.colors
     val press = rememberPressScale()
+    val transition = LocalPosterTransition.current
+    val token = remember { Any() }
+    val shared = if (sharedId != null) Modifier.sharedPoster(sharedId, token, PosterRadius) else Modifier
     Column(
         modifier
             .then(press.modifier)
-            .clickable(interactionSource = press.interactionSource, indication = null, role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = press.interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = {
+                    if (sharedId != null) transition.tap(sharedId, token)
+                    onClick()
+                },
+            ),
     ) {
-        Poster(url = cover, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio), imageModifier = imageModifier) {
+        Poster(url = cover, radius = PosterRadius, modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio).then(shared), imageModifier = imageModifier) {
             overlay()
             if (badge != null) {
                 PosterBadge(badge, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 8.dp))

@@ -77,7 +77,7 @@ private const val IntroMillis = 900L
 private const val IntroRows = 8
 
 /** How far a picture slides sideways inside its frame from the top of the list to the bottom. */
-private val GridParallax = 8.dp
+private val GridParallax = 16.dp
 
 /** Start loading the next page when this many items are left below the last visible one. */
 private const val PrefetchDistance = 6
@@ -259,6 +259,7 @@ private fun PosterGrid(state: SeeAllUiState, intro: Boolean, onLoadMore: () -> U
                     meta = title.meta,
                     onClick = { onOpenTitle(title.id) },
                     imageModifier = Modifier.parallaxX(GridParallax) { gridState.columnFraction(title.id) },
+                    sharedId = title.id,
                     overlay = if (state.source.ranked) {
                         { RankOverlay(rank = index + 1) }
                     } else {

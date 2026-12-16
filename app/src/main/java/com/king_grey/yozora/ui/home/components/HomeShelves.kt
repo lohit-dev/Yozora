@@ -99,7 +99,7 @@ fun SectionHeader(
 
 /** Wide cards with a thin progress line along the bottom edge. */
 /** How far a shelf picture slides inside its card from one end of the screen to the other. */
-private val ShelfParallax = 10.dp
+private val ShelfParallax = 18.dp
 
 @Composable
 fun ContinueShelf(
@@ -122,6 +122,7 @@ fun ContinueShelf(
                 modifier = Modifier.width(236.dp),
                 aspectRatio = 16f / 9f,
                 imageModifier = Modifier.parallaxX(ShelfParallax) { listState.rowFraction(entry.id) },
+                sharedId = entry.id,
                 overlay = { ProgressLine(entry.progress, Modifier.align(Alignment.BottomStart)) },
             )
         }
@@ -152,6 +153,7 @@ fun TrendingShelf(
                 onClick = { onOpen(ranked.title.id) },
                 modifier = Modifier.width(136.dp),
                 imageModifier = Modifier.parallaxX(ShelfParallax) { listState.rowFraction(ranked.title.id) },
+                sharedId = ranked.title.id,
                 metaEnd = if (ranked.change != 0) {
                     { RankChange(ranked.change) }
                 } else {
@@ -226,6 +228,7 @@ fun PosterShelf(
                 onClick = { onOpen(item.id) },
                 modifier = Modifier.width(cardWidth),
                 imageModifier = Modifier.parallaxX(ShelfParallax) { listState.rowFraction(item.id) },
+                sharedId = item.id,
             )
         }
     }

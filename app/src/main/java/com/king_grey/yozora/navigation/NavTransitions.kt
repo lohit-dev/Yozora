@@ -60,5 +60,12 @@ internal object NavTransitions {
     val DetailPopEnter: EnterTransition =
         slideInHorizontally(tween<IntOffset>(Motion.ScreenEnter, easing = Motion.Decelerate)) { -it / 4 }
 
+    /**
+     * A show's page opens by fading in while the picture flies over from the card that was tapped (the shared
+     * transition), so the page itself does not slide as well: two things travelling would fight for the eye.
+     */
+    val TitleEnter: EnterTransition = fadeIn(tween(Motion.ScreenEnter, easing = Motion.Decelerate))
+    val TitleExit: ExitTransition = fadeOut(tween(Motion.ScreenExit, easing = Motion.Accelerate))
+
     val BarExit: ExitTransition = fadeOut(tween(Motion.FadeOut, easing = Motion.Accelerate))
 }

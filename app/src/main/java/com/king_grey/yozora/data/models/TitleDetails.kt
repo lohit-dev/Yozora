@@ -17,8 +17,8 @@ data class WatchLink(val site: String, val url: String)
 /** One episode a streaming site lists for the show, with its own picture when it has one. */
 data class StreamingEpisode(val title: String, val thumbnail: String?, val url: String, val site: String?)
 
-/** A trailer on a site this app can hand to the system to play. */
-data class Trailer(val url: String)
+/** A trailer on a site this app can hand to the system to play, with its picture when the site has one. */
+data class Trailer(val url: String, val thumbnail: String? = null)
 
 /** Everything the details screen shows about one show. A field AniList does not know is null, and its row is left out. */
 data class TitleDetails(
@@ -44,5 +44,7 @@ data class TitleDetails(
     val episodeList: List<StreamingEpisode>,
     val shareUrl: String?,
     val cast: List<CastMember>,
+    /** Sequels, prequels and the like, each with how it relates in its [HomeTitle.meta]. */
+    val related: List<HomeTitle>,
     val similar: List<HomeTitle>,
 )
