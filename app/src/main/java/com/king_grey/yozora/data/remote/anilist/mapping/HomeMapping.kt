@@ -68,3 +68,13 @@ fun LibraryEntry.toContinueEntry() = ContinueEntry(
     episodeMinutes = episodeMinutes,
     progress = if (episodes != null && episodes > 0) (progress.toFloat() / episodes).coerceIn(0f, 1f) else 0f,
 )
+
+private val EpisodeNumber = Regex("""episode\s+(\d+)""", RegexOption.IGNORE_CASE)
+
+/** The picture of [episode] that a streaming site lists, else the show's banner, else null (the poster then stands in). */
+fun com.king_grey.yozora.data.remote.anilist.dto.ContinueArtMedia.stillFor(episode: Int): String? {
+    val exact = streamingEpisodes.firstOrNull { listed ->
+        listed.thumbnail != null && EpisodeNumber.find(listed.title.orEmpty())?.groupValues?.get(1)?.toIntOrNull() == episode
+    }
+    return exact?.thumbnail ?: bannerImage
+}

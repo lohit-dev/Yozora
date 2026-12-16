@@ -39,7 +39,7 @@ fun DetailsMedia.toDetails(): TitleDetails? {
         source = source?.toSentence(),
         next = nextAiringEpisode?.takeIf { it.episode > 0 && it.airingAt > 0 }
             ?.let { NextEpisode(it.episode, Instant.ofEpochSecond(it.airingAt)) },
-        trailer = trailer?.let { t -> t.toUrl()?.let { url -> Trailer(url, t.thumbnail ?: t.fallbackThumbnail()) } },
+        trailer = trailer?.let { t -> t.toUrl()?.let { url -> Trailer(url, t.thumbnail ?: t.fallbackThumbnail(), t.toEmbedUrl()) } },
         watch = externalLinks
             .filter { it.type == "STREAMING" && it.isDisabled != true }
             .mapNotNull { link -> WatchLink(link.site ?: return@mapNotNull null, link.url ?: return@mapNotNull null) }
@@ -77,6 +77,16 @@ internal fun List<RelationEdge>.toRelated(): List<HomeTitle> = mapNotNull { edge
     .distinctBy { it.id }
 
 private val RelationOrder = listOf("PREQUEL", "SEQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF", "ALTERNATIVE", "SUMMARY", "CHARACTER", "OTHER")
+
+/** The player page of the site, to show inside the app instead of handing the link away. */
+private fun com.king_grey.yozora.data.remote.anilist.dto.TrailerDto.toEmbedUrl(): String? {
+    val key = id ?: return null
+    return when (site?.lowercase(Locale.ROOT)) {
+        "youtube" -> "https://www.youtube.com/embed/$key?autoplay=1&playsinline=1&rel=0"
+        "dailymotion" -> "https://www.dailymotion.com/embed/video/$key?autoplay=1"
+        else -> null
+    }
+}
 
 private fun com.king_grey.yozora.data.remote.anilist.dto.TrailerDto.toUrl(): String? {
     val key = id ?: return null

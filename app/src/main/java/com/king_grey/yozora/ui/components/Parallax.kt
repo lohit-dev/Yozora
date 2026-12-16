@@ -21,6 +21,18 @@ fun Modifier.parallaxX(travel: Dp, fraction: () -> Float): Modifier = graphicsLa
     translationX = -fraction().coerceIn(-1f, 1f) * t
 }
 
+/**
+ * [parallaxX] for a list that scrolls up and down: the picture slides up to [travel] vertically against the scroll,
+ * so the motion has the direction of the finger's. Enlarged by exactly the travel, so no edge shows.
+ */
+fun Modifier.parallaxY(travel: Dp, fraction: () -> Float): Modifier = graphicsLayer {
+    val t = travel.toPx()
+    val grow = 1f + 2f * t / size.height
+    scaleX = grow
+    scaleY = grow
+    translationY = -fraction().coerceIn(-1f, 1f) * t
+}
+
 /** Where the item with [key] is along a horizontally scrolling row: -1 at the start edge, 0 in the middle, 1 at the end. */
 fun LazyListState.rowFraction(key: Any): Float {
     val info = layoutInfo

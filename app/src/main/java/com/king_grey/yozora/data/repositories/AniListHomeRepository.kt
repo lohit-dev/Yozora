@@ -10,14 +10,18 @@ import com.king_grey.yozora.data.models.SeasonSpotlight
 import com.king_grey.yozora.data.models.WatchStatus
 import com.king_grey.yozora.data.remote.anilist.AniListClient
 import com.king_grey.yozora.data.remote.anilist.AniListException
+import com.king_grey.yozora.data.remote.anilist.dto.ContinueArtMedia
+import com.king_grey.yozora.data.remote.anilist.dto.ContinueArtResponse
 import com.king_grey.yozora.data.remote.anilist.dto.RecommendationsResponse
 import com.king_grey.yozora.data.remote.anilist.mapping.Browse
 import com.king_grey.yozora.data.remote.anilist.mapping.toBrowse
 import com.king_grey.yozora.data.remote.anilist.mapping.toContinueEntry
 import com.king_grey.yozora.data.remote.anilist.mapping.toFeatured
 import com.king_grey.yozora.data.remote.anilist.mapping.toHomeTitle
+import com.king_grey.yozora.data.remote.anilist.mapping.stillFor
 import com.king_grey.yozora.data.remote.anilist.mapping.toRecommended
 import com.king_grey.yozora.data.remote.anilist.queries.BrowseQuery
+import com.king_grey.yozora.data.remote.anilist.queries.ContinueArtQuery
 import com.king_grey.yozora.data.remote.anilist.queries.HomeGenres
 import com.king_grey.yozora.data.remote.anilist.queries.RecommendationsQuery
 import java.io.IOException
@@ -34,6 +38,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -87,6 +93,8 @@ class AniListHomeRepository @Inject constructor(
             .filter { it.status == WatchStatus.Watching }
             .sortedByDescending { it.updatedAt }
             .take(MaxContinue)
+        // Wide pictures for the shelf; without them (or offline) the cards simply keep their posters.
+        val art = optional { continueArt(watching.map { it.id }) }.orEmpty()
         val trending = browse.trending.mapNotNull { it.toHomeTitle() }
             .mapIndexed { i, title -> RankedTitle(title, rank = i + 1) }
         // A different handful each time Home loads, from what is popular, not from what the user is watching.
@@ -109,7 +117,9 @@ class AniListHomeRepository @Inject constructor(
         val today = LocalDate.now(clock)
         return HomeFeed(
             heroes = heroes,
-            continueWatching = watching.map(LibraryEntry::toContinueEntry),
+            continueWatching = watching.map { entry ->
+                entry.toContinueEntry().let { next -> next.copy(still = art[entry.id]?.stillFor(next.episode)) }
+            },
             trending = trending,
             recommendedFor = seed?.title.takeIf { recommended.isNotEmpty() },
             recommended = recommended.ifEmpty { browse.popular.mapNotNull { it.toHomeTitle() } },
@@ -149,6 +159,16 @@ class AniListHomeRepository @Inject constructor(
             ).media.recommendations.nodes
         } ?: return emptyList()
         return nodes.toRecommended(owned).also { recommendationCache[seed.id] = it }
+    }
+
+    private suspend fun continueArt(ids: List<Long>): Map<Long, ContinueArtMedia> {
+        if (ids.isEmpty()) return emptyMap()
+        val reply = client.query(
+            query = ContinueArtQuery,
+            variables = buildJsonObject { put("ids", JsonArray(ids.map { JsonPrimitive(it) })) },
+            serializer = ContinueArtResponse.serializer(),
+        )
+        return reply.page.media.associateBy { it.id }
     }
 
     private suspend fun <T> optional(block: suspend () -> T): T? = try {

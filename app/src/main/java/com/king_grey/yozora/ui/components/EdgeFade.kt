@@ -2,6 +2,7 @@ package com.king_grey.yozora.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -73,7 +74,7 @@ fun Modifier.fadeEdges(state: LazyListState, width: Dp = 28.dp): Modifier {
  * the list (a day strip, tabs) instead of being cut off by a hard edge. At the very top nothing is faded.
  */
 @Composable
-fun Modifier.fadeTop(state: LazyListState, height: Dp = 20.dp): Modifier {
+fun Modifier.fadeTop(state: ScrollableState, height: Dp = 20.dp): Modifier {
     val amount = animateFloatAsState(
         targetValue = if (state.canScrollBackward) 1f else 0f,
         animationSpec = tween(Motion.Medium, easing = Motion.Standard),

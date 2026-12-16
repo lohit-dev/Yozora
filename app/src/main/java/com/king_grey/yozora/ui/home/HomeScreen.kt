@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -240,18 +240,20 @@ private fun HomeContent(
     }
 }
 
-/** Solid under the status bar, then a short fade, in the page colour. */
+/** The page colour fading out from the top edge: enough behind the clock to read it, and gone before it hides the content. */
 @Composable
 private fun StatusBarScrim(modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    Column(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(c.bg.copy(alpha = 0.94f)))
-        Box(
-            Modifier.fillMaxWidth().height(14.dp).background(
-                Brush.verticalGradient(listOf(c.bg.copy(alpha = 0.94f), c.bg.copy(alpha = 0f))),
+    val bar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(
+        modifier.fillMaxWidth().height(bar + 20.dp).background(
+            Brush.verticalGradient(
+                0f to c.bg.copy(alpha = 0.72f),
+                0.6f to c.bg.copy(alpha = 0.4f),
+                1f to c.bg.copy(alpha = 0f),
             ),
-        )
-    }
+        ),
+    )
 }
 
 private fun LazyListScope.section(

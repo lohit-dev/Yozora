@@ -31,6 +31,8 @@ data class LibraryUiState(
     val sort: LibrarySort = LibrarySort.RecentlyUpdated,
     val entries: List<LibraryEntry> = emptyList(),
     val counts: Map<WatchStatus, Int> = emptyMap(),
+    /** What the user typed in the library search; while it is not blank, [entries] are every list's matches. */
+    val query: String = "",
     val total: Int = 0,
     val signedIn: Boolean = false,
     val loaded: Boolean = false,
@@ -47,19 +49,21 @@ class LibraryViewModel @Inject constructor(
 
     private val status = MutableStateFlow(WatchStatus.Watching)
     private val sort = MutableStateFlow(LibrarySort.RecentlyUpdated)
+    private val query = MutableStateFlow("")
 
     private val pulls = RefreshRequests()
 
     /** The user's titles: loading, loaded, or failed with nothing to show. */
     private val entries: Flow<Fetch<List<LibraryEntry>>> = pulls.fetch { refresh -> repository.entries(refresh) }
 
-    val state: StateFlow<LibraryUiState> = combine(entries, accounts.account, status, sort) { fetch, account, status, sort ->
+    val state: StateFlow<LibraryUiState> = combine(entries, accounts.account, status, sort, query) { fetch, account, status, sort, query ->
         val all = fetch.value
         when {
             all != null -> LibraryUiState(
                 status = status,
                 sort = sort,
-                entries = all.filter { it.status == status }.sortedBy(sort),
+                entries = (if (query.isBlank()) all.filter { it.status == status } else all.filter { it.title.contains(query.trim(), ignoreCase = true) }).sortedBy(sort),
+                query = query,
                 counts = all.groupingBy { it.status }.eachCount(),
                 total = all.size,
                 signedIn = account != null,
@@ -80,6 +84,10 @@ class LibraryViewModel @Inject constructor(
 
     fun selectStatus(value: WatchStatus) {
         status.value = value
+    }
+
+    fun search(value: String) {
+        query.value = value
     }
 
     fun selectSort(value: LibrarySort) {

@@ -2,6 +2,7 @@ package com.king_grey.yozora.ui.library
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,7 @@ import com.king_grey.yozora.ui.components.YozoraPullToRefresh
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.library.components.AddAnimeFab
 import com.king_grey.yozora.ui.library.components.LibrarySkeleton
+import com.king_grey.yozora.ui.library.components.LibrarySearchBar
 import com.king_grey.yozora.ui.library.components.LibraryTopBar
 import com.king_grey.yozora.ui.library.components.StatusChips
 import com.king_grey.yozora.ui.theme.Motion
@@ -84,6 +86,7 @@ fun LibraryScreen(
         state = state,
         onSelectStatus = viewModel::selectStatus,
         onSelectSort = viewModel::selectSort,
+        onSearch = viewModel::search,
         onOpenTitle = onOpenTitle,
         onAddAnime = onAddAnime,
         onSignIn = onSignIn,
@@ -98,6 +101,7 @@ internal fun LibraryContent(
     state: LibraryUiState,
     onSelectStatus: (WatchStatus) -> Unit,
     onSelectSort: (LibrarySort) -> Unit,
+    onSearch: (String) -> Unit,
     onOpenTitle: (Long) -> Unit,
     onAddAnime: () -> Unit,
     onSignIn: () -> Unit,
@@ -126,10 +130,22 @@ internal fun LibraryContent(
     // The title bar leaves as the list scrolls up and comes back on the first scroll down; the tabs stay put.
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
+    // Search looks through the user's own lists, right here: the bar takes the title bar's place, and closing it clears the filter.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val closeSearch = {
+        searching = false
+        onSearch("")
+    }
+    BackHandler(enabled = searching, onBack = closeSearch)
+
     Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.contentWidth(max = 900.dp).fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
             Enter(delayMs = 0, enabled = intro, modifier = Modifier) {
-                LibraryTopBar(sort = state.sort, onSortChange = onSelectSort, onSearch = onAddAnime, scrollBehavior = scrollBehavior)
+                if (searching) {
+                    LibrarySearchBar(query = state.query, onQueryChange = onSearch, onClose = closeSearch)
+                } else {
+                    LibraryTopBar(sort = state.sort, onSortChange = onSelectSort, onSearch = { searching = true }, scrollBehavior = scrollBehavior)
+                }
             }
             Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = Space.Page, end = Space.Page, top = 14.dp)) {
                 PagerTabs(
@@ -218,8 +234,11 @@ private fun ListsPage(
             return@LazyVerticalGrid
         }
 
-        fullWidth("chips") {
-            StatusChips(state.status, state.counts, onSelectStatus, Modifier.padding(bottom = 18.dp))
+        // A search reaches every list, so the list chips would be a second, conflicting filter.
+        if (state.query.isBlank()) {
+            fullWidth("chips") {
+                StatusChips(state.status, state.counts, onSelectStatus, Modifier.padding(bottom = 18.dp))
+            }
         }
 
         if (state.failed) {
@@ -286,5 +305,5 @@ private fun LibraryEntry.meta(): String {
 @Preview(showBackground = true, backgroundColor = 0xFF0B0B0A, widthDp = 390, heightDp = 844)
 @Composable
 private fun LibraryEmptyPreview() {
-    YozoraTheme { LibraryContent(LibraryUiState(loaded = true), {}, {}, {}, {}, {}, {}) }
+    YozoraTheme { LibraryContent(LibraryUiState(loaded = true), {}, {}, {}, {}, {}, {}, {}) }
 }

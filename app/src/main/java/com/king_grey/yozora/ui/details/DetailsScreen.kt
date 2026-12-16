@@ -89,7 +89,8 @@ import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.fadeEdges
 import com.king_grey.yozora.ui.details.components.DetailsSkeleton
-import com.king_grey.yozora.ui.details.components.ListSheet
+import com.king_grey.yozora.ui.details.components.ListDialog
+import com.king_grey.yozora.ui.details.components.TrailerPlayer
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import com.king_grey.yozora.ui.home.components.SectionHeader
 import com.king_grey.yozora.ui.library.label
@@ -116,16 +117,24 @@ fun DetailsScreen(
 ) {
     val ui by viewModel.state.collectAsState()
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    var trailerOpen by rememberSaveable { mutableStateOf(false) }
+    val uri = LocalUriHandler.current
     val details = ui.fetch.value
     val actions = Actions(
         onOpenTitle = onOpenTitle,
         onOpenGenre = onOpenGenre,
         // Signed out there is no list to add to: the button takes the user to AniList's sign-in instead.
         onList = { if (ui.signedIn) sheetOpen = true else onSignIn() },
+        // Played here when the site gives an embed page for it, else handed to the system.
+        onTrailer = {
+            val trailer = details?.trailer
+            if (trailer?.embed != null) trailerOpen = true else if (trailer != null) uri.openUri(trailer.url)
+        },
     )
     DetailsContent(ui, onBack, actions, viewModel::retry, modifier)
+    details?.trailer?.embed?.let { embed -> if (trailerOpen) TrailerPlayer(embed, onClose = { trailerOpen = false }) }
     if (sheetOpen && details != null && ui.signedIn) {
-        ListSheet(
+        ListDialog(
             details = details,
             entry = ui.entry,
             saving = ui.saving,
@@ -144,6 +153,7 @@ private class Actions(
     val onOpenTitle: (Long) -> Unit,
     val onOpenGenre: (String) -> Unit,
     val onList: () -> Unit,
+    val onTrailer: () -> Unit,
 )
 
 private enum class Phase { Loading, Failed, Ready }
@@ -192,7 +202,7 @@ private fun DetailsContent(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             GlassButton(R.drawable.ic_back, stringResource(R.string.back), onBack)
-            if (details?.shareUrl != null) ShareButton(details)
+            if (details != null) ShareButton(details)
         }
     }
 }
@@ -201,10 +211,12 @@ private fun DetailsContent(
 private fun ShareButton(details: TitleDetails) {
     val context = LocalContext.current
     val chooser = stringResource(R.string.details_share)
+    // A link into this app first; AniList's page after it, for anyone who does not have Yozora.
+    val text = stringResource(R.string.details_share_text, details.title, details.id)
     GlassButton(R.drawable.ic_share, chooser) {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "${details.title}\n${details.shareUrl}")
+            putExtra(Intent.EXTRA_TEXT, listOfNotNull(text, details.shareUrl).joinToString("\n"))
         }
         context.startActivity(Intent.createChooser(send, chooser))
     }
@@ -234,7 +246,7 @@ private fun Body(details: TitleDetails, entry: LibraryEntry?, actions: Actions, 
         contentPadding = PaddingValues(bottom = Space.ScreenBottom),
         overscrollEffect = overscroll,
     ) {
-        item(key = "hero") { Hero(details, entry, actions.onList, overscroll) }
+        item(key = "hero") { Hero(details, entry, actions.onList, actions.onTrailer, overscroll) }
         if (details.synopsis.isNotEmpty()) {
             item(key = "synopsis") { Synopsis(details.synopsis, Modifier.padding(horizontal = Space.Page)) }
         }
@@ -262,7 +274,7 @@ private fun Body(details: TitleDetails, entry: LibraryEntry?, actions: Actions, 
             item(key = "trailer") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_trailer_section))
-                    TrailerCard(trailer, Modifier.padding(horizontal = Space.Page).padding(top = Space.Header))
+                    TrailerCard(trailer, actions.onTrailer, Modifier.padding(horizontal = Space.Page).padding(top = Space.Header))
                 }
             }
         }
@@ -329,14 +341,13 @@ private fun WatchLinks(details: TitleDetails, modifier: Modifier = Modifier) {
     }
 }
 
-/** The trailer's picture at 16:9 with a play button on it; tapping hands the trailer to the system. */
+/** The trailer's picture at 16:9 with a play button on it; tapping plays it in the app. */
 @Composable
-private fun TrailerCard(trailer: Trailer, modifier: Modifier = Modifier) {
+private fun TrailerCard(trailer: Trailer, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    val uri = LocalUriHandler.current
     val label = stringResource(R.string.details_trailer)
     Surface(
-        onClick = { uri.openUri(trailer.url) },
+        onClick = onClick,
         modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
         shape = RoundedCornerShape(16.dp),
         color = c.surface2,
@@ -386,7 +397,7 @@ private fun EpisodeRow(episode: StreamingEpisode, modifier: Modifier = Modifier)
  * and grows with a long title, which is pushed down from the top buttons rather than under them.
  */
 @Composable
-private fun Hero(details: TitleDetails, entry: LibraryEntry?, onList: () -> Unit, overscroll: RubberBandOverscroll) {
+private fun Hero(details: TitleDetails, entry: LibraryEntry?, onList: () -> Unit, onTrailer: () -> Unit, overscroll: RubberBandOverscroll) {
     val c = Yozora.colors
     val context = LocalContext.current
     val uri = LocalUriHandler.current
@@ -396,26 +407,29 @@ private fun Hero(details: TitleDetails, entry: LibraryEntry?, onList: () -> Unit
     val primary = details.watch.firstOrNull()?.let { it.site to it.url }
         ?: details.trailer?.let { null to it.url }
     Box(Modifier.fillMaxWidth().heightIn(min = height)) {
-        AsyncImage(
-            model = art,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.TopCenter,
-            // The artwork stays put: it is under the words, and moving it against the page is what overlapped the story.
-            modifier = Modifier.matchParentSize().stretchOnPull(overscroll).sharedPosterHero(details.id),
-        )
-        Box(Modifier.fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color(0x470B0B0A), Color(0x000B0B0A)))))
-        Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(
-                    0.1f to c.bg.copy(alpha = 0f),
-                    0.4f to c.bg.copy(alpha = 0.35f),
-                    0.62f to c.bg.copy(alpha = 0.78f),
-                    0.82f to c.bg.copy(alpha = 0.96f),
-                    1f to c.bg,
+        // Artwork and its shades are one layer, so a pull stretches them together and no seam of shade shows.
+        Box(Modifier.matchParentSize().stretchOnPull(overscroll)) {
+            AsyncImage(
+                model = art,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                // The artwork stays put: it is under the words, and moving it against the page is what overlapped the story.
+                modifier = Modifier.fillMaxSize().sharedPosterHero(details.id),
+            )
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color(0x470B0B0A), Color(0x000B0B0A)))))
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0.1f to c.bg.copy(alpha = 0f),
+                        0.4f to c.bg.copy(alpha = 0.35f),
+                        0.62f to c.bg.copy(alpha = 0.78f),
+                        0.82f to c.bg.copy(alpha = 0.96f),
+                        1f to c.bg,
+                    ),
                 ),
-            ),
-        )
+            )
+        }
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 // Clear of the back and share buttons (8 + 44 + 12) whatever the title's length.
@@ -449,7 +463,7 @@ private fun Hero(details: TitleDetails, entry: LibraryEntry?, onList: () -> Unit
                 if (primary != null) {
                     val (site, url) = primary
                     Button(
-                        onClick = { uri.openUri(url) },
+                        onClick = { if (site == null) onTrailer() else uri.openUri(url) },
                         modifier = Modifier.weight(1f).height(48.dp),
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),

@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
@@ -70,11 +72,11 @@ fun EpisodeRow(
             .fillMaxWidth()
             // The poster's 12 dp corner plus the 10 dp around it, so the shape stays concentric with the poster.
             // A whole row is a big target: it presses in like a card and has no ripple.
-            .clip(RoundedCornerShape(22.dp))
-            .pressable(onClick),
+            .clip(RoundedCornerShape(22.dp)),
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
+            // Only the row is the tap target of the episode; the bell beside it is not inside it.
+            modifier = Modifier.fillMaxWidth().pressable(onClick).padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
@@ -107,35 +109,37 @@ fun EpisodeRow(
                     Countdown(episode, now, nextUp)
                 }
             }
-            // Material 3 toggle button: the bell turns into a check with a small pop when the reminder is set.
-            FilledIconToggleButton(
-                checked = reminded,
-                onCheckedChange = { on ->
-                    haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                    onToggleReminder()
+            // Room for the bell, which sits over the row rather than in it (see below).
+            Spacer(Modifier.width(48.dp))
+        }
+        // A sibling of the row, drawn after it, so the row's own tap can never take the bell's touch. Material 3 toggle button: the bell turns into a check with a small pop when the reminder is set.
+        FilledIconToggleButton(
+            checked = reminded,
+            onCheckedChange = { on ->
+                haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                onToggleReminder()
+            },
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(48.dp),
+            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                containerColor = c.surface2,
+                contentColor = c.text,
+                checkedContainerColor = c.btn,
+                checkedContentColor = c.onBtn,
+            ),
+        ) {
+            AnimatedContent(
+                targetState = reminded,
+                transitionSpec = {
+                    (fadeIn(tween(Motion.Short)) + scaleIn(tween(Motion.Medium, easing = Motion.Decelerate), initialScale = 0.6f)) togetherWith
+                        fadeOut(tween(Motion.Short))
                 },
-                modifier = Modifier.size(48.dp),
-                colors = IconButtonDefaults.filledIconToggleButtonColors(
-                    containerColor = c.surface2,
-                    contentColor = c.text,
-                    checkedContainerColor = c.btn,
-                    checkedContentColor = c.onBtn,
-                ),
-            ) {
-                AnimatedContent(
-                    targetState = reminded,
-                    transitionSpec = {
-                        (fadeIn(tween(Motion.Short)) + scaleIn(tween(Motion.Medium, easing = Motion.Decelerate), initialScale = 0.6f)) togetherWith
-                            fadeOut(tween(Motion.Short))
-                    },
-                    label = "bell",
-                ) { on ->
-                    Icon(
-                        painterResource(if (on) R.drawable.ic_check else R.drawable.ic_bell),
-                        contentDescription = stringResource(if (on) R.string.schedule_reminder_on else R.string.schedule_remind_me),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                label = "bell",
+            ) { on ->
+                Icon(
+                    painterResource(if (on) R.drawable.ic_check else R.drawable.ic_bell),
+                    contentDescription = stringResource(if (on) R.string.schedule_reminder_on else R.string.schedule_remind_me),
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
     }

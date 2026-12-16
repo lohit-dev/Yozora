@@ -61,7 +61,8 @@ import com.king_grey.yozora.ui.home.components.RankOverlay
 import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.columnFraction
-import com.king_grey.yozora.ui.components.parallaxX
+import com.king_grey.yozora.ui.components.fadeTop
+import com.king_grey.yozora.ui.components.parallaxY
 import com.king_grey.yozora.ui.home.label
 import com.king_grey.yozora.ui.seeall.components.SeeAllSkeleton
 import com.king_grey.yozora.ui.theme.Motion
@@ -77,7 +78,7 @@ private const val IntroMillis = 900L
 private const val IntroRows = 8
 
 /** How far a picture slides sideways inside its frame from the top of the list to the bottom. */
-private val GridParallax = 16.dp
+private val GridParallax = 14.dp
 
 /** Start loading the next page when this many items are left below the last visible one. */
 private const val PrefetchDistance = 6
@@ -133,7 +134,7 @@ private fun SeeAllContent(
             SeeAllHeader(title = title(state.source, order), caption = caption(state, order), onBack = onBack)
         }
         Box(Modifier.contentWidth()) {
-            SortChips(sorts = state.source.sorts, selected = order, onSelect = onSelectSort, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
+            SortChips(sorts = state.source.sorts, selected = order, onSelect = onSelectSort, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
         }
         Crossfade(
             targetState = phase,
@@ -246,7 +247,8 @@ private fun PosterGrid(state: SeeAllUiState, intro: Boolean, onLoadMore: () -> U
     LazyVerticalGrid(
         state = gridState,
         columns = MinColumns(minCellWidth = 150.dp),
-        modifier = Modifier.fillMaxSize(),
+        // Posters dissolve under the chips as they scroll up, instead of being cut off by a hard line.
+        modifier = Modifier.fillMaxSize().fadeTop(gridState),
         contentPadding = PaddingValues(start = Space.Page, end = Space.Page, top = 14.dp, bottom = Space.ScreenBottom),
         horizontalArrangement = Arrangement.spacedBy(Space.Gap),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -258,7 +260,7 @@ private fun PosterGrid(state: SeeAllUiState, intro: Boolean, onLoadMore: () -> U
                     title = title.title,
                     meta = title.meta,
                     onClick = { onOpenTitle(title.id) },
-                    imageModifier = Modifier.parallaxX(GridParallax) { gridState.columnFraction(title.id) },
+                    imageModifier = Modifier.parallaxY(GridParallax) { gridState.columnFraction(title.id) },
                     sharedId = title.id,
                     overlay = if (state.source.ranked) {
                         { RankOverlay(rank = index + 1) }

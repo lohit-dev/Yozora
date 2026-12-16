@@ -9,7 +9,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import android.content.Intent
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.util.Consumer
+import androidx.navigation.navDeepLink
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -103,6 +109,14 @@ fun AppNavigation(
     }
 
     fun openTitle(id: Long) = go(Routes.title(id))
+
+    // singleTask: a link tapped while the app is open arrives here as a new intent, not through the graph's first start.
+    val activity = LocalContext.current as? ComponentActivity
+    DisposableEffect(navController, activity) {
+        val listener = Consumer<Intent> { intent -> navController.handleDeepLink(intent) }
+        activity?.addOnNewIntentListener(listener)
+        onDispose { activity?.removeOnNewIntentListener(listener) }
+    }
 
     Scaffold(
         containerColor = Yozora.colors.bg,
@@ -201,6 +215,8 @@ fun AppNavigation(
             composable(
                 route = Routes.Title,
                 arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
+                // What Share sends: yozora://title/<id>.
+                deepLinks = listOf(navDeepLink { uriPattern = "yozora://title/{${Routes.TitleArg}}" }),
                 enterTransition = { NavTransitions.TitleEnter },
                 popExitTransition = { NavTransitions.TitleExit },
             ) {

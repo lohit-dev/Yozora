@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -205,7 +206,8 @@ fun HomeHero(
 private fun HeroArt(heroes: List<Featured>, pagerState: PagerState) {
     val context = LocalContext.current
     val count = heroes.size
-    Box(Modifier.fillMaxSize()) {
+    // Clipped: the artwork is enlarged for its parallax and must not spill below the hero into the shelves.
+    Box(Modifier.fillMaxSize().clipToBounds()) {
         heroes.forEachIndexed { index, entry ->
             val art = remember(entry.cover) { ImageRequest.Builder(context).data(entry.cover.ifEmpty { null }).crossfade(Motion.Medium).build() }
             AsyncImage(

@@ -39,6 +39,15 @@
 
                 <data android:scheme="yozora" android:host="auth" />
             </intent-filter>
+            <!-- A show shared from the app: yozora://title/113415 opens its page. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="yozora" android:host="title" />
+            </intent-filter>
         </activity>
     </application>
 
