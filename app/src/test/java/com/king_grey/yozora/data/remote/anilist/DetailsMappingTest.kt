@@ -34,6 +34,7 @@ class DetailsMappingTest {
             {"url":"https://netflix.com/jjk","site":"Netflix","type":"STREAMING","isDisabled":true},
             {"url":"https://jjk.fandom.com","site":"Fandom","type":"INFO"}],
           "streamingEpisodes":[
+            {"title":"Episode 12 - Late","url":"https://crunchyroll.com/e12"},
             {"title":"Episode 1 - Ryomen Sukuna","thumbnail":"https://img/e1.jpg","url":"https://crunchyroll.com/e1","site":"Crunchyroll"},
             {"title":null,"url":"https://crunchyroll.com/e2"},
             {"title":"No link"}],
@@ -70,10 +71,10 @@ class DetailsMappingTest {
     }
 
     @Test
-    fun episodeListKeepsEpisodesThatCanBeTitledAndOpened() {
+    fun episodeListKeepsEpisodesThatCanBeTitledAndOpenedInOrder() {
         val episodes = json.decodeFromString(DetailsResponse.serializer(), reply).media.toDetails()!!.episodeList
 
-        assertEquals(listOf("Episode 1 - Ryomen Sukuna"), episodes.map { it.title })
+        assertEquals(listOf("Episode 1 - Ryomen Sukuna", "Episode 12 - Late"), episodes.map { it.title })
         assertEquals("https://img/e1.jpg", episodes[0].thumbnail)
     }
 

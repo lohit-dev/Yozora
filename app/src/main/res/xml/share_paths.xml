@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- The share card is drawn into cache/share/ and handed to the other app from there. -->
+    <cache-path name="share" path="share/" />
+</paths>

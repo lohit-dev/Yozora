@@ -122,10 +122,14 @@
     <string name="sort_az">A to Z</string>
     <string name="details_error_title">Could not load this show</string>
     <string name="details_error_body">Check your connection and try again.</string>
+    <string name="trailer_failed">This trailer will not play here.</string>
+    <string name="trailer_open_outside">Open outside the app</string>
     <string name="library_search_hint">Search your library</string>
     <string name="library_search_close">Close search</string>
     <string name="library_search_clear">Clear</string>
-    <string name="details_share_text">%1$s\nOpen in Yozora: yozora://title/%2$d</string>
+    <string name="details_share_text">%1$s, on Yozora\nyozora://title/%2$d</string>
+    <string name="share_card_brand">夜空 Yozora</string>
+    <string name="share_card_cta">Watch on Yozora</string>
     <string name="details_share">Share</string>
     <string name="details_trailer">Watch trailer</string>
     <string name="details_more">More</string>

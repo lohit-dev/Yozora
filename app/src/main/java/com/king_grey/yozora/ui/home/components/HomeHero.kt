@@ -1,5 +1,8 @@
 package com.king_grey.yozora.ui.home.components
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -257,7 +260,10 @@ private fun HeroText(entry: Featured, pagerState: PagerState, page: Int, onOpen:
     // 0 when this page is the one in view, 1 or -1 a full page away; read inside the layer block so a swipe never recomposes.
     fun offset() = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
 
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        // The artwork and the title open the show too, not only the buttons: the whole page is a target (Fitts).
+        Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onOpen(entry.id) },
+    ) {
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)

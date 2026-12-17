@@ -1,5 +1,9 @@
 package com.king_grey.yozora.ui.details
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.core.content.FileProvider
+import android.content.ClipData
 import android.content.Intent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -89,7 +93,7 @@ import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.fadeEdges
 import com.king_grey.yozora.ui.details.components.DetailsSkeleton
-import com.king_grey.yozora.ui.details.components.ListDialog
+import com.king_grey.yozora.ui.details.components.ListSheet
 import com.king_grey.yozora.ui.details.components.TrailerPlayer
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import com.king_grey.yozora.ui.home.components.SectionHeader
@@ -132,9 +136,12 @@ fun DetailsScreen(
         },
     )
     DetailsContent(ui, onBack, actions, viewModel::retry, modifier)
-    details?.trailer?.embed?.let { embed -> if (trailerOpen) TrailerPlayer(embed, onClose = { trailerOpen = false }) }
+    details?.trailer?.let { trailer ->
+        val embed = trailer.embed
+        if (trailerOpen && embed != null) TrailerPlayer(trailer, embed, onClose = { trailerOpen = false })
+    }
     if (sheetOpen && details != null && ui.signedIn) {
-        ListDialog(
+        ListSheet(
             details = details,
             entry = ui.entry,
             saving = ui.saving,
@@ -207,18 +214,31 @@ private fun DetailsContent(
     }
 }
 
+/** Shares a card for the show (its picture, rating and story) with a link that opens it in this app, and nothing else. */
 @Composable
 private fun ShareButton(details: TitleDetails) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val chooser = stringResource(R.string.details_share)
-    // A link into this app first; AniList's page after it, for anyone who does not have Yozora.
     val text = stringResource(R.string.details_share_text, details.title, details.id)
     GlassButton(R.drawable.ic_share, chooser) {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, listOfNotNull(text, details.shareUrl).joinToString("\n"))
+        scope.launch {
+            val card = shareCardFile(context, details)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                putExtra(Intent.EXTRA_TEXT, text)
+                if (card != null) {
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", card)
+                    type = "image/png"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = ClipData.newRawUri(details.title, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } else {
+                    // The card could not be made: the link still goes.
+                    type = "text/plain"
+                }
+            }
+            context.startActivity(Intent.createChooser(send, chooser))
         }
-        context.startActivity(Intent.createChooser(send, chooser))
     }
 }
 

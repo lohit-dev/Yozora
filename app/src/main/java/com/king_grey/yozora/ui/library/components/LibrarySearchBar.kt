@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,7 +66,11 @@ fun LibrarySearchBar(
         expanded = false,
         onExpandedChange = {},
         modifier = modifier.fillMaxWidth().padding(horizontal = Space.Page, vertical = 8.dp),
+        // The app's own corner (16 dp, like its other cards and menus) and no shadow, not Material's full pill.
+        shape = RoundedCornerShape(16.dp),
         colors = SearchBarDefaults.colors(containerColor = c.surface2),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
         // The screen already clears the status bar.
         windowInsets = WindowInsets(0, 0, 0, 0),
         content = {},

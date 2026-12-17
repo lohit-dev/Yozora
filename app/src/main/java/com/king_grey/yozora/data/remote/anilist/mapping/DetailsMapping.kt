@@ -44,9 +44,10 @@ fun DetailsMedia.toDetails(): TitleDetails? {
             .filter { it.type == "STREAMING" && it.isDisabled != true }
             .mapNotNull { link -> WatchLink(link.site ?: return@mapNotNull null, link.url ?: return@mapNotNull null) }
             .distinctBy { it.site },
+        // Episode 1 first, whatever order the sites listed them in; one that carries no number keeps its place at the end.
         episodeList = streamingEpisodes.mapNotNull { episode ->
             StreamingEpisode(episode.title ?: return@mapNotNull null, episode.thumbnail, episode.url ?: return@mapNotNull null, episode.site)
-        },
+        }.sortedBy { episodeNumber(it.title) ?: Int.MAX_VALUE },
         shareUrl = siteUrl,
         cast = characters?.edges.orEmpty().mapNotNull { edge ->
             val character = edge.node?.name?.userPreferred ?: return@mapNotNull null
@@ -61,6 +62,10 @@ fun DetailsMedia.toDetails(): TitleDetails? {
         similar = recommendations?.nodes.orEmpty().toRecommended(owned = emptySet()),
     )
 }
+
+private val EpisodeWord = Regex("""episode\s+(\d+)""", RegexOption.IGNORE_CASE)
+
+private fun episodeNumber(title: String): Int? = EpisodeWord.find(title)?.groupValues?.get(1)?.toIntOrNull()
 
 private fun com.king_grey.yozora.data.remote.anilist.dto.TrailerDto.fallbackThumbnail(): String? =
     if (site.equals("youtube", ignoreCase = true) && id != null) "https://img.youtube.com/vi/$id/hqdefault.jpg" else null
