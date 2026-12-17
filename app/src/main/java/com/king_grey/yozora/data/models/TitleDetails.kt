@@ -9,7 +9,17 @@ enum class TitleStatus { Releasing, Finished, NotYetReleased, Cancelled, Hiatus 
 data class NextEpisode(val number: Int, val airsAt: Instant)
 
 /** A character with the person who voices them in Japanese. [role] is "Main" or "Supporting"; [voice] may be missing. */
-data class CastMember(val name: String, val image: String?, val role: String?, val voice: String?)
+data class CastMember(
+    val name: String,
+    val image: String?,
+    val role: String?,
+    val voice: String?,
+    /** The voice actor's picture, shown on the full cast page. */
+    val voiceImage: String? = null,
+)
+
+/** One page of a show's whole cast. */
+data class CastPage(val items: List<CastMember>, val hasNext: Boolean)
 
 /** A place to watch the show: [site] is its name ("Crunchyroll"), [url] opens it. */
 data class WatchLink(val site: String, val url: String)

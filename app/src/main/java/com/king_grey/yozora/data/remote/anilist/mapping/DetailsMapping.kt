@@ -8,6 +8,7 @@ import com.king_grey.yozora.data.models.StreamingEpisode
 import com.king_grey.yozora.data.models.TitleStatus
 import com.king_grey.yozora.data.models.Trailer
 import com.king_grey.yozora.data.models.WatchLink
+import com.king_grey.yozora.data.remote.anilist.dto.CharacterEdge
 import com.king_grey.yozora.data.remote.anilist.dto.DetailsMedia
 import com.king_grey.yozora.data.remote.anilist.dto.RelationEdge
 import java.time.Instant
@@ -49,17 +50,22 @@ fun DetailsMedia.toDetails(): TitleDetails? {
             StreamingEpisode(episode.title ?: return@mapNotNull null, episode.thumbnail, episode.url ?: return@mapNotNull null, episode.site)
         }.sortedBy { episodeNumber(it.title) ?: Int.MAX_VALUE },
         shareUrl = siteUrl,
-        cast = characters?.edges.orEmpty().mapNotNull { edge ->
-            val character = edge.node?.name?.userPreferred ?: return@mapNotNull null
-            CastMember(
-                name = character,
-                image = edge.node.image?.large,
-                role = edge.role?.toSentence(),
-                voice = edge.voiceActors.firstNotNullOfOrNull { it.name?.userPreferred },
-            )
-        },
+        cast = characters?.edges.orEmpty().mapNotNull { it.toCastMember() },
         related = relations?.edges.orEmpty().toRelated(),
         similar = recommendations?.nodes.orEmpty().toRecommended(owned = emptySet()),
+    )
+}
+
+/** A character and the first voice actor listed for them; null when AniList gave the character no name. */
+internal fun CharacterEdge.toCastMember(): CastMember? {
+    val character = node?.name?.userPreferred ?: return null
+    val actor = voiceActors.firstOrNull { it.name?.userPreferred != null }
+    return CastMember(
+        name = character,
+        image = node.image?.large,
+        role = role?.toSentence(),
+        voice = actor?.name?.userPreferred,
+        voiceImage = actor?.image?.large,
     )
 }
 
@@ -87,7 +93,7 @@ private val RelationOrder = listOf("PREQUEL", "SEQUEL", "PARENT", "SIDE_STORY", 
 private fun com.king_grey.yozora.data.remote.anilist.dto.TrailerDto.toEmbedUrl(): String? {
     val key = id ?: return null
     return when (site?.lowercase(Locale.ROOT)) {
-        "youtube" -> "https://www.youtube.com/embed/$key?autoplay=1&playsinline=1&rel=0"
+        "youtube" -> "https://www.youtube.com/embed/$key?autoplay=1&playsinline=1&rel=0&fs=0"
         "dailymotion" -> "https://www.dailymotion.com/embed/video/$key?autoplay=1"
         else -> null
     }

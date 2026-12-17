@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -42,7 +41,9 @@ import com.king_grey.yozora.ui.details.DetailsScreen
 import com.king_grey.yozora.ui.home.HomeScreen
 import com.king_grey.yozora.ui.library.LibraryScreen
 import com.king_grey.yozora.ui.onboarding.OnboardingScreen
-import com.king_grey.yozora.ui.placeholder.PlaceholderScreen
+import com.king_grey.yozora.ui.cast.CastScreen
+import com.king_grey.yozora.ui.search.SearchScreen
+import com.king_grey.yozora.ui.settings.SettingsScreen
 import com.king_grey.yozora.ui.schedule.ScheduleScreen
 import com.king_grey.yozora.ui.seeall.SeeAllScreen
 import com.king_grey.yozora.ui.settings.AppearanceScreen
@@ -186,8 +187,7 @@ fun AppNavigation(
               CompositionLocalProvider(LocalScreenVisibility provides this) {
                 HomeScreen(
                     onOpenTitle = ::openTitle,
-                    // No profile screen yet, so the picture opens Appearance (theme and navigation style).
-                    onOpenProfile = { go(Routes.Appearance) },
+                    onOpenProfile = { go(Routes.Settings) },
                     onOpenLibrary = { openTab(Tab.Library) },
                     onOpenSearch = { openTab(Tab.Search) },
                     onOpenAiring = { openTab(Tab.Airing) },
@@ -225,6 +225,7 @@ fun AppNavigation(
                     onBack = ::back,
                     onOpenTitle = ::openTitle,
                     onOpenGenre = { genre -> go(Routes.seeAll(CatalogSource.Genre(genre))) },
+                    onOpenCast = { id -> go(Routes.cast(id)) },
                     onSignIn = signIn,
                 )
               }
@@ -243,7 +244,36 @@ fun AppNavigation(
                     onBack = ::back,
                 )
             }
-            composable(Tab.Search.route) { PlaceholderScreen(stringResource(Tab.Search.label), tabModifier) }
+            composable(
+                route = Routes.Cast,
+                arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                CastScreen(onBack = ::back)
+            }
+            composable(
+                route = Routes.Settings,
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                SettingsScreen(
+                    onBack = ::back,
+                    onOpenAppearance = { go(Routes.Appearance) },
+                    onSignIn = signIn,
+                )
+            }
+            composable(Tab.Search.route) {
+              CompositionLocalProvider(LocalScreenVisibility provides this) {
+                SearchScreen(
+                    onOpenTitle = ::openTitle,
+                    onOpenGenre = { genre -> go(Routes.seeAll(CatalogSource.Genre(genre))) },
+                    modifier = tabModifier,
+                )
+              }
+            }
             composable(Tab.Library.route) {
                 LibraryScreen(
                     onOpenTitle = ::openTitle,

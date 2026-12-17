@@ -55,7 +55,7 @@ suspend fun shareCardFile(context: Context, details: TitleDetails): File? = with
     }
 }
 
-private suspend fun loadBitmap(context: Context, url: String): Bitmap? {
+internal suspend fun loadBitmap(context: Context, url: String): Bitmap? {
     if (url.isEmpty()) return null
     // Software bitmap: a hardware one cannot be drawn into a canvas on a bitmap.
     val request = ImageRequest.Builder(context).data(url).allowHardware(false).build()

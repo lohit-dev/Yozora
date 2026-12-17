@@ -1,10 +1,14 @@
 package com.king_grey.yozora.data.repositories
 
+import com.king_grey.yozora.data.models.CastPage
 import com.king_grey.yozora.data.models.TitleDetails
 import com.king_grey.yozora.data.remote.anilist.AniListClient
 import com.king_grey.yozora.data.remote.anilist.AniListException
+import com.king_grey.yozora.data.remote.anilist.dto.CastResponse
 import com.king_grey.yozora.data.remote.anilist.dto.DetailsResponse
+import com.king_grey.yozora.data.remote.anilist.mapping.toCastMember
 import com.king_grey.yozora.data.remote.anilist.mapping.toDetails
+import com.king_grey.yozora.data.remote.anilist.queries.CastQuery
 import com.king_grey.yozora.data.remote.anilist.queries.DetailsQuery
 import java.time.Clock
 import java.time.Duration
@@ -36,6 +40,19 @@ class AniListDetailsRepository @Inject constructor(
         val details = reply.media.toDetails() ?: throw AniListException("AniList has no title for show $id")
         synchronized(cache) { cache[id] = Cached(now, details) }
         return details
+    }
+
+    override suspend fun cast(id: Long, page: Int): CastPage {
+        val reply = client.query(
+            CastQuery,
+            buildJsonObject {
+                put("id", id)
+                put("page", page)
+            },
+            CastResponse.serializer(),
+        )
+        val characters = reply.media?.characters ?: return CastPage(emptyList(), hasNext = false)
+        return CastPage(characters.edges.mapNotNull { it.toCastMember() }, characters.pageInfo.hasNextPage)
     }
 
     private companion object {

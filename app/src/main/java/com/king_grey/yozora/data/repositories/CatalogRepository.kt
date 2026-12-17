@@ -8,4 +8,7 @@ import com.king_grey.yozora.data.models.CatalogSource
 interface CatalogRepository {
     /** [sort] overrides the order the [source] has by default (only offered for lists the user may reorder). */
     suspend fun page(source: CatalogSource, sort: CatalogSort?, page: Int): CatalogPage
+
+    /** Shows matching [text], best match first. Pages start at 1. */
+    suspend fun search(text: String, page: Int): CatalogPage
 }

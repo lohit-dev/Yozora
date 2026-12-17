@@ -7,7 +7,7 @@
     <string name="tab_airing">Airing</string>
 
     <string name="home_for_you">For you</string>
-    <string name="home_profile">Profile and appearance</string>
+    <string name="home_profile">Profile and settings</string>
     <string name="home_featured">Featured</string>
     <string name="home_hero_page">Featured, %1$d of %2$d</string>
     <string name="home_details">Details</string>
@@ -169,4 +169,29 @@
     <string name="list_sheet_sign_in_title">Sign in to keep a list</string>
     <string name="list_sheet_sign_in_body">Sign in with AniList to add shows and follow your progress.</string>
     <string name="list_sheet_sign_in">Sign in with AniList</string>
+    <string name="trailer_close">Close trailer</string>
+    <string name="cast_title">Cast</string>
+    <string name="cast_error_title">Could not load the cast</string>
+    <string name="cast_empty_title">No cast listed</string>
+    <string name="cast_empty_body">AniList has no characters for this show yet.</string>
+    <string name="search_hint">Search anime</string>
+    <string name="search_browse">BROWSE BY GENRE</string>
+    <string name="search_error_title">Search did not work</string>
+    <string name="search_empty_title">No matches</string>
+    <string name="search_empty_body">Nothing found for \u201c%1$s\u201d. Try another spelling or title.</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_account">ACCOUNT</string>
+    <string name="settings_signed_out">Not signed in</string>
+    <string name="settings_signed_out_note">Sign in with AniList to keep your lists</string>
+    <string name="settings_signed_in_note">Signed in with AniList</string>
+    <string name="settings_sign_in">Sign in</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_looks">LOOK AND FEEL</string>
+    <string name="settings_appearance_note">Theme, font and navigation bar</string>
+    <string name="settings_details">DETAILS PAGE</string>
+    <string name="settings_poster_colors">Poster colours</string>
+    <string name="settings_poster_colors_note">Tint a show\u2019s page with the colours of its poster (dark themes)</string>
+    <string name="settings_about">ABOUT</string>
+    <string name="settings_version">Yozora %1$s</string>
+    <string name="settings_data_note">Anime data from AniList</string>
 </resources>

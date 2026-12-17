@@ -195,7 +195,7 @@ fun HomeHero(
             PageDots(
                 pagerState = pagerState,
                 count = count,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = Space.Page, bottom = 14.dp),
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = Space.Page, bottom = 18.dp),
             )
         }
     }
@@ -268,8 +268,8 @@ private fun HeroText(entry: Featured, pagerState: PagerState, page: Int, onOpen:
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                // 36 dp below the buttons is where the page dots sit.
-                .padding(start = Space.Page, end = Space.Page, bottom = 36.dp)
+                // 48 dp below the buttons leaves room for the page dots (18 dp up, 6 dp tall) with a 24 dp gap above them.
+                .padding(start = Space.Page, end = Space.Page, bottom = 48.dp)
                 .graphicsLayer { alpha = (1f - abs(offset()) * 1.6f).coerceIn(0f, 1f) },
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

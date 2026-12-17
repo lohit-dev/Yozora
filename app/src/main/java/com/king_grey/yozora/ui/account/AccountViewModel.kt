@@ -29,6 +29,10 @@ class AccountViewModel @Inject constructor(
     /** Emits once each time a sign-in did not complete, so the screen can say so. */
     val signInFailed: Flow<Unit> = failures.receiveAsFlow()
 
+    fun signOut() {
+        viewModelScope.launch { repository.signOut() }
+    }
+
     /** [fragment] is everything after the # in yozora://auth#access_token=... */
     fun onRedirect(fragment: String?) {
         val token = AniListAuth.tokenFrom(fragment)

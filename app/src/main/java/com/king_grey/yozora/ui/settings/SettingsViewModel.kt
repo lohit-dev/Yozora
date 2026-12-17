@@ -32,6 +32,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setFont(font) }
     }
 
+    fun setPosterColors(on: Boolean) {
+        viewModelScope.launch { repository.setPosterColors(on) }
+    }
+
     fun setOnboarded() {
         viewModelScope.launch { repository.setOnboarded() }
     }

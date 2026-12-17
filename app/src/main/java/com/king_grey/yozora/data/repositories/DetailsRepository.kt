@@ -1,5 +1,6 @@
 package com.king_grey.yozora.data.repositories
 
+import com.king_grey.yozora.data.models.CastPage
 import com.king_grey.yozora.data.models.TitleDetails
 
 /**
@@ -8,4 +9,7 @@ import com.king_grey.yozora.data.models.TitleDetails
  */
 interface DetailsRepository {
     suspend fun details(id: Long, refresh: Boolean = false): TitleDetails
+
+    /** One page (from 1) of the show's whole cast, for the Cast screen. */
+    suspend fun cast(id: Long, page: Int): CastPage
 }

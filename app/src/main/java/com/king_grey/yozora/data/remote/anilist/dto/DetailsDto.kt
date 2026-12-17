@@ -76,7 +76,7 @@ class CharacterEdge(
 class CharacterNode(val name: PersonName? = null, val image: MediaCover? = null)
 
 @Serializable
-class VoiceActorDto(val name: PersonName? = null)
+class VoiceActorDto(val name: PersonName? = null, val image: MediaCover? = null)
 
 @Serializable
 class PersonName(val userPreferred: String? = null)

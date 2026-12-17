@@ -8,6 +8,7 @@ import com.king_grey.yozora.data.remote.anilist.AniListClient
 import com.king_grey.yozora.data.remote.anilist.dto.CatalogResponse
 import com.king_grey.yozora.data.remote.anilist.mapping.toHomeTitle
 import com.king_grey.yozora.data.remote.anilist.queries.CatalogQuery
+import com.king_grey.yozora.data.remote.anilist.queries.SearchQuery
 import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
@@ -41,6 +42,19 @@ class AniListCatalogRepository @Inject constructor(
             }
         }
         val reply = client.query(CatalogQuery, variables, CatalogResponse.serializer()).page
+        return CatalogPage(
+            items = reply.media.mapNotNull { it.toHomeTitle() },
+            hasNext = reply.pageInfo.hasNextPage,
+            total = reply.pageInfo.total,
+        )
+    }
+
+    override suspend fun search(text: String, page: Int): CatalogPage {
+        val variables = buildJsonObject {
+            put("page", page)
+            put("search", text)
+        }
+        val reply = client.query(SearchQuery, variables, CatalogResponse.serializer()).page
         return CatalogPage(
             items = reply.media.mapNotNull { it.toHomeTitle() },
             hasNext = reply.pageInfo.hasNextPage,

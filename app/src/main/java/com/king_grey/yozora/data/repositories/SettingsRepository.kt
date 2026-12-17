@@ -38,6 +38,7 @@ class SettingsRepository @Inject constructor(
                 theme = prefs[Keys.Theme].toEnumOr(AppTheme.Black),
                 navStyle = prefs[Keys.NavStyle].toEnumOr(NavStyle.Flat),
                 font = prefs[Keys.Font].toEnumOr(AppFont.Geist),
+                posterColors = prefs[Keys.PosterColors] ?: true,
                 onboarded = prefs[Keys.Onboarded] ?: false,
             )
         }
@@ -54,6 +55,10 @@ class SettingsRepository @Inject constructor(
         store.edit { it[Keys.Font] = font.name }
     }
 
+    suspend fun setPosterColors(on: Boolean) {
+        store.edit { it[Keys.PosterColors] = on }
+    }
+
     suspend fun setOnboarded() {
         store.edit { it[Keys.Onboarded] = true }
     }
@@ -63,5 +68,6 @@ class SettingsRepository @Inject constructor(
         val NavStyle = stringPreferencesKey("nav_style")
         val Font = stringPreferencesKey("font")
         val Onboarded = booleanPreferencesKey("onboarded")
+        val PosterColors = booleanPreferencesKey("poster_colors")
     }
 }

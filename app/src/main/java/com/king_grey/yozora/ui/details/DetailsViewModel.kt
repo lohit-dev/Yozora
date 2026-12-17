@@ -11,6 +11,7 @@ import com.king_grey.yozora.data.models.WatchStatus
 import com.king_grey.yozora.data.repositories.AccountRepository
 import com.king_grey.yozora.data.repositories.DetailsRepository
 import com.king_grey.yozora.data.repositories.LibraryRepository
+import com.king_grey.yozora.data.repositories.SettingsRepository
 import com.king_grey.yozora.navigation.Routes
 import com.king_grey.yozora.utils.Fetch
 import com.king_grey.yozora.utils.RefreshRequests
@@ -39,6 +40,8 @@ data class DetailsUiState(
     val signedIn: Boolean = false,
     val saving: Boolean = false,
     val saveFailed: Boolean = false,
+    /** The user's setting: tint this page with the poster's colours. */
+    val posterColors: Boolean = true,
 )
 
 /** One show's page: the show itself, where it stands on the user's list, and changing that. The id comes from the route. */
@@ -49,9 +52,10 @@ class DetailsViewModel @Inject constructor(
     accounts: AccountRepository,
     private val library: LibraryRepository,
     private val clock: Clock,
+    settings: SettingsRepository,
 ) : ViewModel() {
 
-    private val id: Long = savedState.get<Long>(Routes.TitleArg) ?: 0L
+    val id: Long = savedState.get<Long>(Routes.TitleArg) ?: 0L
     private val pulls = RefreshRequests()
     private val saving = MutableStateFlow(false)
     private val saveFailed = MutableStateFlow(false)
@@ -63,8 +67,8 @@ class DetailsViewModel @Inject constructor(
         .map { list -> list.firstOrNull { it.id == id } }
         .catch { error -> if (error is IOException) emit(null) else throw error }
 
-    val state: StateFlow<DetailsUiState> = combine(show, onList, accounts.account, saving, saveFailed) { fetch, entry, account, saving, failed ->
-        DetailsUiState(fetch, entry, signedIn = account != null, saving = saving, saveFailed = failed)
+    val state: StateFlow<DetailsUiState> = combine(show, onList, accounts.account, saving, saveFailed, settings.settings.map { it.posterColors }) { fetch, entry, account, saving, failed, posterColors ->
+        DetailsUiState(fetch, entry, signedIn = account != null, saving = saving, saveFailed = failed, posterColors = posterColors)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailsUiState())
 
     /** Asks AniList again, for the retry button. */
