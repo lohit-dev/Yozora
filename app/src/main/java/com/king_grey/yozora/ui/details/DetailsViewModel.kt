@@ -67,8 +67,22 @@ class DetailsViewModel @Inject constructor(
         .map { list -> list.firstOrNull { it.id == id } }
         .catch { error -> if (error is IOException) emit(null) else throw error }
 
-    val state: StateFlow<DetailsUiState> = combine(show, onList, accounts.account, saving, saveFailed, settings.settings.map { it.posterColors }) { fetch, entry, account, saving, failed, posterColors ->
-        DetailsUiState(fetch, entry, signedIn = account != null, saving = saving, saveFailed = failed, posterColors = posterColors)
+    val state: StateFlow<DetailsUiState> = combine(
+        combine(show, onList, accounts.account) { fetch, entry, account ->
+            Triple(fetch, entry, account)
+        },
+        combine(saving, saveFailed, settings.settings.map { it.posterColors }) { saving, failed, posterColors ->
+            Triple(saving, failed, posterColors)
+        },
+    ) { (fetch, entry, account), (saving, failed, posterColors) ->
+        DetailsUiState(
+            fetch = fetch,
+            entry = entry,
+            signedIn = account != null,
+            saving = saving,
+            saveFailed = failed,
+            posterColors = posterColors,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailsUiState())
 
     /** Asks AniList again, for the retry button. */
