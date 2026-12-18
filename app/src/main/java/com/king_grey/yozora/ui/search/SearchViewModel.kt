@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -45,12 +46,20 @@ data class SearchUiState(
     val recent: List<String> = emptyList(),
     val trending: List<HomeTitle> = emptyList(),
     val genreCovers: Map<String, String> = emptyMap(),
+    /** This season's most popular shows. */
+    val airing: List<HomeTitle> = emptyList(),
+    val popular: List<HomeTitle> = emptyList(),
 )
 
 /** The genres with a tile on the idle screen. */
 val SearchGenres = listOf("Action", "Romance", "Mystery", "Sci-Fi", "Fantasy", "Comedy")
 
-private class Browse(val trending: List<HomeTitle> = emptyList(), val covers: Map<String, String> = emptyMap())
+private data class Browse(
+    val trending: List<HomeTitle> = emptyList(),
+    val covers: Map<String, String> = emptyMap(),
+    val airing: List<HomeTitle> = emptyList(),
+    val popular: List<HomeTitle> = emptyList(),
+)
 
 /**
  * Searches AniList as the user types, without a request for every letter: a search starts once typing has paused for
@@ -75,18 +84,30 @@ class SearchViewModel @Inject constructor(
         .flatMapLatest { text -> if (text.isEmpty()) flowOf(SearchUiState()) else pages(text) }
 
     val state: StateFlow<SearchUiState> = combine(typed, settled, settings.recentSearches, browse) { typed, settled, recent, browse ->
-        settled.copy(query = typed, recent = recent, trending = browse.trending, genreCovers = browse.covers)
+        settled.copy(
+            query = typed,
+            recent = recent,
+            trending = browse.trending,
+            genreCovers = browse.covers,
+            airing = browse.airing,
+            popular = browse.popular,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
     init {
         // The idle screen's extras are a bonus: when they cannot be fetched it is just the field and the recent searches.
+        // This view model lives as long as the tab's entry does, so these run once however often the tab is opened.
         viewModelScope.launch {
-            val trending = try {
-                catalog.page(CatalogSource.Trending, null, 1).items.take(TrendingRows)
-            } catch (_: IOException) {
-                emptyList()
-            }
-            browse.value = Browse(trending, browse.value.covers)
+            val trending = shelf(CatalogSource.Trending).take(TrendingRows)
+            browse.update { it.copy(trending = trending) }
+        }
+        viewModelScope.launch {
+            val airing = shelf(CatalogSource.CurrentSeason)
+            browse.update { it.copy(airing = airing) }
+        }
+        viewModelScope.launch {
+            val popular = shelf(CatalogSource.Popular)
+            browse.update { it.copy(popular = popular) }
         }
         viewModelScope.launch {
             val covers = try {
@@ -94,8 +115,14 @@ class SearchViewModel @Inject constructor(
             } catch (_: IOException) {
                 emptyMap()
             }
-            browse.value = Browse(browse.value.trending, covers)
+            browse.update { it.copy(covers = covers) }
         }
+    }
+
+    private suspend fun shelf(source: CatalogSource): List<HomeTitle> = try {
+        catalog.page(source, null, 1).items
+    } catch (_: IOException) {
+        emptyList()
     }
 
     /** The user asked for these results (keyboard Search) or opened one: it is kept in the recent searches. */

@@ -92,10 +92,13 @@ fun AppNavigation(
 
     fun openTab(tab: Tab) {
         navController.navigate(tab.route) {
+            // The tabs keep their state: leaving one saves its screen (and its loaded data), coming back restores it,
+            // so switching tabs back and forth does not fetch everything again.
             popUpTo(Tab.Home.route) {
-                inclusive = true
+                saveState = true
             }
             launchSingleTop = true
+            restoreState = true
         }
     }
 
@@ -299,6 +302,7 @@ fun AppNavigation(
                 SearchScreen(
                     onOpenTitle = ::openTitle,
                     onOpenGenre = { genre -> go(Routes.seeAll(CatalogSource.Genre(genre))) },
+                    onSeeAll = { source -> go(Routes.seeAll(source)) },
                     modifier = tabModifier,
                 )
               }

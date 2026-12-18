@@ -59,6 +59,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -106,6 +107,7 @@ import androidx.compose.ui.graphics.luminance
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import com.king_grey.yozora.ui.home.components.SectionHeader
 import com.king_grey.yozora.ui.library.label
+import com.king_grey.yozora.ui.theme.LocalYozoraColors
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
@@ -201,8 +203,13 @@ private fun DetailsContent(
     val tint = rememberPosterTint(details?.cover, enabled = ui.posterColors && c.bg.luminance() < 0.3f)
     val page by animateColorAsState(tint?.page ?: c.bg, tween(Motion.Medium), label = "detailsPage")
     val button by animateColorAsState(tint?.button ?: c.btn, tween(Motion.Medium), label = "detailsButton")
+    val surface by animateColorAsState(tint?.surface ?: c.surface, tween(Motion.Medium), label = "detailsSurface")
+    val surface2 by animateColorAsState(tint?.surface2 ?: c.surface2, tween(Motion.Medium), label = "detailsSurface2")
+    // Every card, chip and button below reads the theme's colours, so the tint replaces them for this screen only.
+    val tinted = c.copy(bg = page, surface = surface, surface2 = surface2, btn = button)
     // Everything but the trailer steps back while it plays.
     val dim = animateFloatAsState(if (trailerPlaying) 0.25f else 1f, tween(Motion.Medium, easing = Motion.Standard), label = "detailsDim")
+    CompositionLocalProvider(LocalYozoraColors provides tinted) {
     Box(modifier.fillMaxSize().background(page)) {
         Crossfade(
             targetState = phase,
@@ -232,6 +239,7 @@ private fun DetailsContent(
             GlassButton(R.drawable.ic_back, stringResource(R.string.back), onBack)
             if (details != null) ShareButton(details)
         }
+    }
     }
 }
 
@@ -622,7 +630,7 @@ private fun facts(details: TitleDetails): String {
  * tapping the text opens the rest, which ends "Less". Lines stay under about 60 characters on a tablet.
  */
 @Composable
-private fun Synopsis(text: String, modifier: Modifier = Modifier) {
+internal fun Synopsis(text: String, modifier: Modifier = Modifier) {
     val c = Yozora.colors
     val more = stringResource(R.string.details_more)
     val less = stringResource(R.string.details_less)

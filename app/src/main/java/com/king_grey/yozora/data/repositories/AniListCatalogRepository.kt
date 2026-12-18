@@ -56,12 +56,18 @@ class AniListCatalogRepository @Inject constructor(
     override suspend fun genreCovers(genres: List<String>): Map<String, String> {
         // One request, one aliased lookup per genre: g0, g1, ...
         val query = genres.withIndex().joinToString(prefix = "query {\n", postfix = "\n}", separator = "\n") { (i, genre) ->
-            "g$i: Page(perPage: 1) { media(type: ANIME, isAdult: false, genre: \"$genre\", sort: POPULARITY_DESC) { coverImage { large extraLarge } } }"
+            "g$i: Page(perPage: 6) { media(type: ANIME, isAdult: false, genre: \"$genre\", sort: POPULARITY_DESC) { coverImage { large extraLarge } } }"
         }
         val reply = client.query(query, JsonObject(emptyMap()), MapSerializer(String.serializer(), CoverPage.serializer()))
+        // Popular shows have many genres, so the same poster tops several; each genre takes its best one not used yet.
+        val used = HashSet<String>()
         return buildMap {
             genres.forEachIndexed { i, genre ->
-                reply["g$i"]?.media?.firstOrNull()?.coverImage?.poster()?.let { put(genre, it) }
+                val covers = reply["g$i"]?.media.orEmpty().mapNotNull { it.coverImage?.poster() }
+                (covers.firstOrNull { it !in used } ?: covers.firstOrNull())?.let {
+                    used += it
+                    put(genre, it)
+                }
             }
         }
     }

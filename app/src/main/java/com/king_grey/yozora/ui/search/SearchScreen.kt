@@ -67,7 +67,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.king_grey.yozora.R
+import com.king_grey.yozora.data.models.CatalogSource
 import com.king_grey.yozora.data.models.HomeTitle
+import com.king_grey.yozora.ui.home.components.PosterShelf
+import androidx.compose.ui.layout.layout
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.MinColumns
 import com.king_grey.yozora.ui.components.Poster
@@ -96,6 +99,7 @@ private enum class Phase { Idle, Loading, Failed, Empty, Results }
 fun SearchScreen(
     onOpenTitle: (Long) -> Unit,
     onOpenGenre: (String) -> Unit,
+    onSeeAll: (CatalogSource) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -153,7 +157,7 @@ fun SearchScreen(
             label = "searchPhase",
         ) { shown ->
             when (shown) {
-                Phase.Idle -> Idle(state, viewModel, onOpenTitle, onOpenGenre)
+                Phase.Idle -> Idle(state, viewModel, onOpenTitle, onOpenGenre, onSeeAll)
                 Phase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(28.dp), color = c.text2, strokeWidth = 2.dp)
                 }
@@ -245,11 +249,17 @@ private fun SectionRow(title: String, action: String? = null, onAction: () -> Un
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Idle(state: SearchUiState, viewModel: SearchViewModel, onOpenTitle: (Long) -> Unit, onOpenGenre: (String) -> Unit) {
-    val c = Yozora.colors
+private fun Idle(
+    state: SearchUiState,
+    viewModel: SearchViewModel,
+    onOpenTitle: (Long) -> Unit,
+    onOpenGenre: (String) -> Unit,
+    onSeeAll: (CatalogSource) -> Unit,
+) {
+    val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.contentWidth(max = 900.dp).fillMaxSize().verticalScroll(rememberScrollState())
+            Modifier.contentWidth(max = 900.dp).fillMaxSize().fadeTop(scroll).verticalScroll(scroll)
                 .padding(horizontal = Space.Page).padding(top = 8.dp, bottom = Space.ScreenBottom),
         ) {
             if (state.recent.isNotEmpty()) {
@@ -261,7 +271,7 @@ private fun Idle(state: SearchUiState, viewModel: SearchViewModel, onOpenTitle: 
             if (state.trending.isNotEmpty()) {
                 SectionRow(stringResource(R.string.search_trending), modifier = Modifier.padding(top = 28.dp))
                 Column(Modifier.padding(top = 6.dp)) {
-                    state.trending.forEachIndexed { index, title -> TrendingRow(index + 1, title) { onOpenTitle(title.id) } }
+                    state.trending.forEach { title -> TrendingRow(title) { onOpenTitle(title.id) } }
                 }
             }
             SectionRow(stringResource(R.string.search_genres), modifier = Modifier.padding(top = 24.dp))
@@ -274,20 +284,27 @@ private fun Idle(state: SearchUiState, viewModel: SearchViewModel, onOpenTitle: 
                     }
                 }
             }
+            if (state.airing.isNotEmpty()) {
+                SectionRow(stringResource(R.string.search_airing), stringResource(R.string.home_see_all), { onSeeAll(CatalogSource.CurrentSeason) }, Modifier.padding(top = 28.dp))
+                ShelfBleed { PosterShelf(state.airing, 108.dp, onOpenTitle, Modifier.padding(top = 12.dp)) }
+            }
+            if (state.popular.isNotEmpty()) {
+                SectionRow(stringResource(R.string.search_popular), stringResource(R.string.home_see_all), { onSeeAll(CatalogSource.Popular) }, Modifier.padding(top = 28.dp))
+                ShelfBleed { PosterShelf(state.popular, 108.dp, onOpenTitle, Modifier.padding(top = 12.dp)) }
+            }
         }
     }
 }
 
-/** Rank, poster, name and what kind of show it is; the whole row opens the show. */
+/** Poster, name and what kind of show it is; the whole row opens the show. */
 @Composable
-private fun TrendingRow(rank: Int, title: HomeTitle, onClick: () -> Unit) {
+private fun TrendingRow(title: HomeTitle, onClick: () -> Unit) {
     val c = Yozora.colors
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(rank.toString(), style = YozoraText.Mono.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium), color = c.text2, modifier = Modifier.width(22.dp))
         Poster(url = title.cover, radius = 12.dp, modifier = Modifier.width(64.dp).height(92.dp))
         Column(Modifier.weight(1f)) {
             Text(title.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -314,6 +331,16 @@ private fun GenreTile(genre: String, cover: String?, onClick: () -> Unit, modifi
             )
         }
     }
+}
+
+/** A shelf runs to the screen edges: it takes back the page's side padding, and PosterShelf adds its own. */
+@Composable
+private fun ShelfBleed(content: @Composable () -> Unit) {
+    Box(Modifier.layout { measurable, constraints ->
+        val bleed = Space.Page.roundToPx()
+        val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + bleed * 2, minWidth = constraints.maxWidth + bleed * 2))
+        layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
+    }) { content() }
 }
 
 @Composable

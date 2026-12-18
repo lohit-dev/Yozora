@@ -12,7 +12,7 @@
     <string name="home_hero_page">Featured, %1$d of %2$d</string>
     <string name="home_details">Details</string>
     <string name="home_minutes">%1$d min</string>
-    <string name="home_view">View</string>
+    <string name="home_view">Watch now</string>
     <string name="home_next_episode_minutes">E%1$d · %2$d min</string>
     <string name="home_next_episode">E%1$d next</string>
     <string name="home_continue_watching">Continue watching</string>
@@ -218,4 +218,6 @@
     <string name="search_trending">Trending searches</string>
     <string name="search_genres">Browse by genre</string>
     <string name="search_results">results</string>
+    <string name="search_airing">Airing this season</string>
+    <string name="search_popular">Popular</string>
 </resources>

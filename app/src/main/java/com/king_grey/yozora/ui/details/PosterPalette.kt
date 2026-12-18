@@ -13,7 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** The page and the main button of a details screen, taken from the show's poster. */
-data class PosterTint(val page: Color, val button: Color)
+data class PosterTint(val page: Color, val button: Color, val surface: Color, val surface2: Color)
 
 private const val Sample = 24
 private const val Hues = 12
@@ -58,6 +58,9 @@ internal fun posterTint(pixels: IntArray): PosterTint? {
         // Kept close to the app's own near-black: a whisper of the poster's hue, not a wash.
         page = Color.hsv(hue, 0.28f, 0.095f),
         button = Color.hsv(hue, 0.12f, 0.96f),
+        // Cards and chips sit one and two steps above the page, in the same hue, so nothing stays the theme's neutral grey.
+        surface = Color.hsv(hue, 0.24f, 0.14f),
+        surface2 = Color.hsv(hue, 0.22f, 0.2f),
     )
 }
 

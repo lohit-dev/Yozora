@@ -51,6 +51,7 @@ import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.details.GlassButton
 import com.king_grey.yozora.ui.details.OnArt
+import com.king_grey.yozora.ui.details.Synopsis
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
@@ -152,12 +153,7 @@ private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, on
             item(key = "about") {
                 Column(Modifier.padding(horizontal = Space.Page).padding(top = 28.dp)) {
                     PersonSection(stringResource(R.string.character_about))
-                    Text(
-                        character.about,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp),
-                        color = c.text2,
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
+                    Synopsis(character.about, Modifier.padding(top = 6.dp))
                 }
             }
         }
