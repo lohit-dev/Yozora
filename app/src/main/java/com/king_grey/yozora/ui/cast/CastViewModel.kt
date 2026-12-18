@@ -3,7 +3,7 @@ package com.king_grey.yozora.ui.cast
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.king_grey.yozora.data.models.CastMember
+import com.king_grey.yozora.data.models.CastEntry
 import com.king_grey.yozora.data.repositories.DetailsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
@@ -17,7 +17,10 @@ import kotlinx.coroutines.launch
 
 /** What the Cast screen draws: [loading] is the first page, [loadingMore] a later one; [moreFailed] keeps the list. */
 data class CastUiState(
-    val items: List<CastMember> = emptyList(),
+    val title: String = "",
+    /** How many characters the show has, as AniList counts them. */
+    val total: Int = 0,
+    val items: List<CastEntry> = emptyList(),
     val hasNext: Boolean = false,
     val loading: Boolean = true,
     val loadingMore: Boolean = false,
@@ -58,9 +61,11 @@ class CastViewModel @Inject constructor(
                 nextPage++
                 _state.update { now ->
                     // The same character can come on two pages when the order shifts between requests.
-                    val seen = now.items.mapTo(HashSet()) { it.name to it.voice }
+                    val seen = now.items.mapTo(HashSet()) { it.character.id }
                     now.copy(
-                        items = now.items + page.items.filter { (it.name to it.voice) !in seen },
+                        title = page.title,
+                        total = page.total,
+                        items = now.items + page.items.filter { it.character.id !in seen },
                         hasNext = page.hasNext,
                         loading = false,
                         loadingMore = false,

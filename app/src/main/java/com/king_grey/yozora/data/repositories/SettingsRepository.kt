@@ -59,6 +59,25 @@ class SettingsRepository @Inject constructor(
         store.edit { it[Keys.PosterColors] = on }
     }
 
+    /** What the user searched for last, newest first. */
+    val recentSearches: Flow<List<String>> = store.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { prefs -> prefs[Keys.Recent].orEmpty().split('\n').filter { it.isNotBlank() } }
+
+    /** Remembers [text] at the top of the recent searches (the same words again move it up, not twice). */
+    suspend fun addRecentSearch(text: String) {
+        val clean = text.trim().replace('\n', ' ')
+        if (clean.isEmpty()) return
+        store.edit { prefs ->
+            val current = prefs[Keys.Recent].orEmpty().split('\n').filter { it.isNotBlank() }
+            prefs[Keys.Recent] = (listOf(clean) + current.filterNot { it.equals(clean, ignoreCase = true) }).take(MaxRecent).joinToString("\n")
+        }
+    }
+
+    suspend fun clearRecentSearches() {
+        store.edit { it.remove(Keys.Recent) }
+    }
+
     suspend fun setOnboarded() {
         store.edit { it[Keys.Onboarded] = true }
     }
@@ -69,5 +88,10 @@ class SettingsRepository @Inject constructor(
         val Font = stringPreferencesKey("font")
         val Onboarded = booleanPreferencesKey("onboarded")
         val PosterColors = booleanPreferencesKey("poster_colors")
+        val Recent = stringPreferencesKey("recent_searches")
+    }
+
+    private companion object {
+        const val MaxRecent = 8
     }
 }

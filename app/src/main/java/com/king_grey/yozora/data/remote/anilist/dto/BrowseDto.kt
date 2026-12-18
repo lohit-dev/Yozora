@@ -20,6 +20,8 @@ class BrowseMedia(
     val genres: List<String> = emptyList(),
     val title: MediaTitle = MediaTitle(),
     val coverImage: MediaCover? = null,
+    /** Only asked for where the list can hold manga too. */
+    val type: String? = null,
 )
 
 @Serializable
@@ -40,3 +42,10 @@ class RecommendationNode(
 /** The reply of CatalogQuery: a single `Page`. */
 @Serializable
 class CatalogResponse(@SerialName("Page") val page: MediaPage)
+
+/** One page of covers, for the genre tiles. */
+@Serializable
+class CoverPage(val media: List<CoverMedia> = emptyList())
+
+@Serializable
+class CoverMedia(val coverImage: MediaCover? = null)

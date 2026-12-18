@@ -3,7 +3,9 @@ package com.king_grey.yozora.ui.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.king_grey.yozora.data.models.HomeTitle
+import com.king_grey.yozora.data.models.CatalogSource
 import com.king_grey.yozora.data.repositories.CatalogRepository
+import com.king_grey.yozora.data.repositories.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * What the Search tab draws. [query] is exactly what is in the field (it must not lag behind typing); the rest is about
@@ -36,7 +39,18 @@ data class SearchUiState(
     val loadingMore: Boolean = false,
     val failed: Boolean = false,
     val moreFailed: Boolean = false,
+    /** How many shows match; 0 until the first page is in. */
+    val total: Int = 0,
+    /** What is offered while nothing is typed. */
+    val recent: List<String> = emptyList(),
+    val trending: List<HomeTitle> = emptyList(),
+    val genreCovers: Map<String, String> = emptyMap(),
 )
+
+/** The genres with a tile on the idle screen. */
+val SearchGenres = listOf("Action", "Romance", "Mystery", "Sci-Fi", "Fantasy", "Comedy")
+
+private class Browse(val trending: List<HomeTitle> = emptyList(), val covers: Map<String, String> = emptyMap())
 
 /**
  * Searches AniList as the user types, without a request for every letter: a search starts once typing has paused for
@@ -46,9 +60,11 @@ data class SearchUiState(
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val catalog: CatalogRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val typed = MutableStateFlow("")
+    private val browse = MutableStateFlow(Browse())
     private val asks = Channel<Unit>(Channel.CONFLATED)
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -58,8 +74,39 @@ class SearchViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { text -> if (text.isEmpty()) flowOf(SearchUiState()) else pages(text) }
 
-    val state: StateFlow<SearchUiState> = combine(typed, settled) { typed, settled -> settled.copy(query = typed) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
+    val state: StateFlow<SearchUiState> = combine(typed, settled, settings.recentSearches, browse) { typed, settled, recent, browse ->
+        settled.copy(query = typed, recent = recent, trending = browse.trending, genreCovers = browse.covers)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
+
+    init {
+        // The idle screen's extras are a bonus: when they cannot be fetched it is just the field and the recent searches.
+        viewModelScope.launch {
+            val trending = try {
+                catalog.page(CatalogSource.Trending, null, 1).items.take(TrendingRows)
+            } catch (_: IOException) {
+                emptyList()
+            }
+            browse.value = Browse(trending, browse.value.covers)
+        }
+        viewModelScope.launch {
+            val covers = try {
+                catalog.genreCovers(SearchGenres)
+            } catch (_: IOException) {
+                emptyMap()
+            }
+            browse.value = Browse(browse.value.trending, covers)
+        }
+    }
+
+    /** The user asked for these results (keyboard Search) or opened one: it is kept in the recent searches. */
+    fun commit() {
+        val text = typed.value
+        viewModelScope.launch { settings.addRecentSearch(text) }
+    }
+
+    fun clearRecent() {
+        viewModelScope.launch { settings.clearRecentSearches() }
+    }
 
     fun onQueryChange(text: String) {
         typed.value = text
@@ -82,7 +129,7 @@ class SearchViewModel @Inject constructor(
                 next++
                 val seen = items.mapTo(HashSet()) { it.id }
                 items = items + page.items.filter { it.id !in seen }
-                state.copy(items = items, hasNext = page.hasNext, loading = false, loadingMore = false, failed = false, moreFailed = false)
+                state.copy(items = items, total = page.total, hasNext = page.hasNext, loading = false, loadingMore = false, failed = false, moreFailed = false)
             } catch (_: IOException) {
                 if (items.isEmpty()) state.copy(loading = false, failed = true) else state.copy(loadingMore = false, moreFailed = true)
             }
@@ -99,5 +146,6 @@ class SearchViewModel @Inject constructor(
     private companion object {
         /** Long enough that typing a word is one search, short enough that results feel like they follow the keys. */
         const val DebounceMillis = 350L
+        const val TrendingRows = 3
     }
 }

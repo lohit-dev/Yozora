@@ -73,13 +73,13 @@ class CharacterEdge(
 )
 
 @Serializable
-class CharacterNode(val name: PersonName? = null, val image: MediaCover? = null)
+class CharacterNode(val id: Long = 0, val name: PersonName? = null, val image: MediaCover? = null)
 
 @Serializable
-class VoiceActorDto(val name: PersonName? = null, val image: MediaCover? = null)
+class VoiceActorDto(val id: Long = 0, val name: PersonName? = null, val image: MediaCover? = null)
 
 @Serializable
-class PersonName(val userPreferred: String? = null)
+class PersonName(val userPreferred: String? = null, val full: String? = null, val native: String? = null)
 
 @Serializable
 class RelationEdges(val edges: List<RelationEdge> = emptyList())

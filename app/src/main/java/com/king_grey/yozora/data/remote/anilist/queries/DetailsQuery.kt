@@ -19,7 +19,7 @@ query Details($id: Int) {
     characters(sort: [ROLE, RELEVANCE], perPage: 12) {
       edges {
         role
-        node { name { userPreferred } image { large } }
+        node { id name { userPreferred } image { large } }
         voiceActors(language: JAPANESE) { name { userPreferred } }
       }
     }

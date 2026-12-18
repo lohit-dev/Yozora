@@ -1,14 +1,22 @@
 package com.king_grey.yozora.data.repositories
 
+import com.king_grey.yozora.data.models.ActorDetails
 import com.king_grey.yozora.data.models.CastPage
+import com.king_grey.yozora.data.models.CharacterDetails
 import com.king_grey.yozora.data.models.TitleDetails
 import com.king_grey.yozora.data.remote.anilist.AniListClient
 import com.king_grey.yozora.data.remote.anilist.AniListException
 import com.king_grey.yozora.data.remote.anilist.dto.CastResponse
+import com.king_grey.yozora.data.remote.anilist.dto.CharacterResponse
+import com.king_grey.yozora.data.remote.anilist.dto.StaffResponse
 import com.king_grey.yozora.data.remote.anilist.dto.DetailsResponse
-import com.king_grey.yozora.data.remote.anilist.mapping.toCastMember
+import com.king_grey.yozora.data.remote.anilist.mapping.toActor
+import com.king_grey.yozora.data.remote.anilist.mapping.toCastPage
+import com.king_grey.yozora.data.remote.anilist.mapping.toCharacter
 import com.king_grey.yozora.data.remote.anilist.mapping.toDetails
 import com.king_grey.yozora.data.remote.anilist.queries.CastQuery
+import com.king_grey.yozora.data.remote.anilist.queries.CharacterQuery
+import com.king_grey.yozora.data.remote.anilist.queries.StaffQuery
 import com.king_grey.yozora.data.remote.anilist.queries.DetailsQuery
 import java.time.Clock
 import java.time.Duration
@@ -51,8 +59,19 @@ class AniListDetailsRepository @Inject constructor(
             },
             CastResponse.serializer(),
         )
-        val characters = reply.media?.characters ?: return CastPage(emptyList(), hasNext = false)
-        return CastPage(characters.edges.mapNotNull { it.toCastMember() }, characters.pageInfo.hasNextPage)
+        return reply.toCastPage()
+    }
+
+    override suspend fun character(id: Long): CharacterDetails {
+        val reply = client.query(CharacterQuery, buildJsonObject { put("id", id) }, CharacterResponse.serializer())
+        return reply.character?.let { it.toCharacter() }
+            ?: throw AniListException("AniList has no character $id")
+    }
+
+    override suspend fun actor(id: Long): ActorDetails {
+        val reply = client.query(StaffQuery, buildJsonObject { put("id", id) }, StaffResponse.serializer())
+        return reply.staff?.let { it.toActor() }
+            ?: throw AniListException("AniList has no person $id")
     }
 
     private companion object {

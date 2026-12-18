@@ -11,4 +11,7 @@ interface CatalogRepository {
 
     /** Shows matching [text], best match first. Pages start at 1. */
     suspend fun search(text: String, page: Int): CatalogPage
+
+    /** The picture of the most popular show in each of [genres], for the genre tiles; a genre with none is left out. */
+    suspend fun genreCovers(genres: List<String>): Map<String, String>
 }

@@ -115,7 +115,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** White on artwork whatever the theme, like the Home hero. */
-private val OnArt = Color(0xFFF4F4F1)
+internal val OnArt = Color(0xFFF4F4F1)
 
 /** One show: artwork and title up top, then the story, the facts, where to watch, the cast and what else to watch. */
 @Composable
@@ -124,6 +124,7 @@ fun DetailsScreen(
     onOpenTitle: (Long) -> Unit,
     onOpenGenre: (String) -> Unit,
     onOpenCast: (Long) -> Unit,
+    onOpenCharacter: (Long) -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailsViewModel = hiltViewModel(),
@@ -145,6 +146,7 @@ fun DetailsScreen(
             if (trailer?.embed != null) trailerPlaying = true else if (trailer != null) uri.openUri(trailer.url)
         },
         onCast = { onOpenCast(viewModel.id) },
+        onCharacter = onOpenCharacter,
         onStopTrailer = { trailerPlaying = false },
     )
     BackHandler(enabled = trailerPlaying) { trailerPlaying = false }
@@ -171,6 +173,7 @@ private class Actions(
     val onList: () -> Unit,
     val onTrailer: () -> Unit,
     val onCast: () -> Unit,
+    val onCharacter: (Long) -> Unit,
     val onStopTrailer: () -> Unit,
 )
 
@@ -262,7 +265,7 @@ private fun ShareButton(details: TitleDetails) {
 
 /** A dark translucent circle, the design's glass button: readable over any artwork. */
 @Composable
-private fun GlassButton(icon: Int, label: String, onClick: () -> Unit) {
+internal fun GlassButton(icon: Int, label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.size(44.dp).semantics { contentDescription = label },
@@ -366,7 +369,7 @@ private fun Body(
             item(key = "cast") {
                 Column(Modifier.dimmed(dim).padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_cast), actionLabel = stringResource(R.string.home_see_all), onAction = actions.onCast)
-                    Cast(details.cast, Modifier.padding(top = 14.dp))
+                    Cast(details.cast, actions.onCharacter, Modifier.padding(top = 14.dp))
                 }
             }
         }
@@ -426,8 +429,8 @@ private fun TrailerCard(trailer: Trailer, playing: Boolean, onPlay: () -> Unit, 
         color = c.surface2,
     ) {
         Box(Modifier.aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
-            // The surface already clips to its 16 dp corner.
-            Poster(url = trailer.thumbnail.orEmpty(), radius = 0.dp, modifier = Modifier.fillMaxSize())
+            // The picture rounds itself: relying on the surface's clip left square corners while the image faded in.
+            Poster(url = trailer.thumbnail.orEmpty(), radius = 16.dp, modifier = Modifier.fillMaxSize())
             Box(Modifier.size(56.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
                 // A triangle's weight sits left of its box, so it is nudged right to look centred in the circle.
                 Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = OnArt, modifier = Modifier.size(28.dp).offset(x = 2.dp))
@@ -715,7 +718,7 @@ private fun statusName(status: TitleStatus): String = stringResource(
 
 /** Round pictures of the characters, with the voice behind each, as in the design. */
 @Composable
-private fun Cast(cast: List<CastMember>, modifier: Modifier = Modifier) {
+private fun Cast(cast: List<CastMember>, onOpen: (Long) -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
     val listState = rememberLazyListState()
     LazyRow(
@@ -725,7 +728,10 @@ private fun Cast(cast: List<CastMember>, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(cast, key = { it.name }, contentType = { "cast" }) { member ->
-            Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.width(84.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = member.characterId != 0L) { onOpen(member.characterId) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 if (member.image != null) {
                     Poster(url = member.image, radius = 36.dp, modifier = Modifier.size(72.dp))
                 } else {

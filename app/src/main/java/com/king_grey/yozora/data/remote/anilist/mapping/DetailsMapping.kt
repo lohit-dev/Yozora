@@ -65,7 +65,7 @@ internal fun CharacterEdge.toCastMember(): CastMember? {
         image = node.image?.large,
         role = role?.toSentence(),
         voice = actor?.name?.userPreferred,
-        voiceImage = actor?.image?.large,
+        characterId = node.id,
     )
 }
 

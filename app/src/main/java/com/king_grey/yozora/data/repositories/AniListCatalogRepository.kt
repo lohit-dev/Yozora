@@ -6,6 +6,10 @@ import com.king_grey.yozora.data.models.CatalogSource
 import com.king_grey.yozora.data.models.Season
 import com.king_grey.yozora.data.remote.anilist.AniListClient
 import com.king_grey.yozora.data.remote.anilist.dto.CatalogResponse
+import com.king_grey.yozora.data.remote.anilist.dto.CoverPage
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonObject
 import com.king_grey.yozora.data.remote.anilist.mapping.toHomeTitle
 import com.king_grey.yozora.data.remote.anilist.queries.CatalogQuery
 import com.king_grey.yozora.data.remote.anilist.queries.SearchQuery
@@ -47,6 +51,19 @@ class AniListCatalogRepository @Inject constructor(
             hasNext = reply.pageInfo.hasNextPage,
             total = reply.pageInfo.total,
         )
+    }
+
+    override suspend fun genreCovers(genres: List<String>): Map<String, String> {
+        // One request, one aliased lookup per genre: g0, g1, ...
+        val query = genres.withIndex().joinToString(prefix = "query {\n", postfix = "\n}", separator = "\n") { (i, genre) ->
+            "g$i: Page(perPage: 1) { media(type: ANIME, isAdult: false, genre: \"$genre\", sort: POPULARITY_DESC) { coverImage { large extraLarge } } }"
+        }
+        val reply = client.query(query, JsonObject(emptyMap()), MapSerializer(String.serializer(), CoverPage.serializer()))
+        return buildMap {
+            genres.forEachIndexed { i, genre ->
+                reply["g$i"]?.media?.firstOrNull()?.coverImage?.poster()?.let { put(genre, it) }
+            }
+        }
     }
 
     override suspend fun search(text: String, page: Int): CatalogPage {

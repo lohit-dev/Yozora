@@ -41,7 +41,9 @@ import com.king_grey.yozora.ui.details.DetailsScreen
 import com.king_grey.yozora.ui.home.HomeScreen
 import com.king_grey.yozora.ui.library.LibraryScreen
 import com.king_grey.yozora.ui.onboarding.OnboardingScreen
+import com.king_grey.yozora.ui.cast.ActorScreen
 import com.king_grey.yozora.ui.cast.CastScreen
+import com.king_grey.yozora.ui.cast.CharacterScreen
 import com.king_grey.yozora.ui.search.SearchScreen
 import com.king_grey.yozora.ui.settings.SettingsScreen
 import com.king_grey.yozora.ui.schedule.ScheduleScreen
@@ -226,6 +228,7 @@ fun AppNavigation(
                     onOpenTitle = ::openTitle,
                     onOpenGenre = { genre -> go(Routes.seeAll(CatalogSource.Genre(genre))) },
                     onOpenCast = { id -> go(Routes.cast(id)) },
+                    onOpenCharacter = { id -> go(Routes.character(id)) },
                     onSignIn = signIn,
                 )
               }
@@ -251,7 +254,33 @@ fun AppNavigation(
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
-                CastScreen(onBack = ::back)
+                CastScreen(
+                    onBack = ::back,
+                    onOpenCharacter = { id -> go(Routes.character(id)) },
+                    onOpenActor = { id -> go(Routes.actor(id)) },
+                )
+            }
+            composable(
+                route = Routes.Character,
+                arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                CharacterScreen(
+                    onBack = ::back,
+                    onOpenActor = { id -> go(Routes.actor(id)) },
+                    onOpenTitle = ::openTitle,
+                )
+            }
+            composable(
+                route = Routes.Actor,
+                arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                ActorScreen(onBack = ::back, onOpenTitle = ::openTitle)
             }
             composable(
                 route = Routes.Settings,

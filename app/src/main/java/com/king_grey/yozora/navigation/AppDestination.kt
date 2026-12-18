@@ -29,11 +29,21 @@ object Routes {
 
     fun cast(id: Long): String = "cast/$id"
 
+    /** A character's page. The argument is AniList's character id; build the path with [character]. */
+    const val Character = "character/{id}"
+
+    fun character(id: Long): String = "character/$id"
+
+    /** A voice actor's page. The argument is AniList's staff id; build the path with [actor]. */
+    const val Actor = "actor/{id}"
+
+    fun actor(id: Long): String = "actor/$id"
+
     /** Account, appearance and the app's behaviour. */
     const val Settings = "settings"
 
     /** True for the screens that open over a tab with the detail motion instead of a tab switch. */
-    fun isDetail(route: String?): Boolean = route == Appearance || route == SeeAll || route == Title || route == Cast || route == Settings
+    fun isDetail(route: String?): Boolean = route == Appearance || route == SeeAll || route == Title || route == Cast || route == Character || route == Actor || route == Settings
 }
 
 /** The four tabs in the bottom bar. Detail screens (title, player) are not tabs and hide the bar. */

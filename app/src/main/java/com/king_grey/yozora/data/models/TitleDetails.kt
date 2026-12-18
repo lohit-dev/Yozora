@@ -14,12 +14,9 @@ data class CastMember(
     val image: String?,
     val role: String?,
     val voice: String?,
-    /** The voice actor's picture, shown on the full cast page. */
-    val voiceImage: String? = null,
+    /** Opens the character's page; 0 when AniList did not say. */
+    val characterId: Long = 0,
 )
-
-/** One page of a show's whole cast. */
-data class CastPage(val items: List<CastMember>, val hasNext: Boolean)
 
 /** A place to watch the show: [site] is its name ("Crunchyroll"), [url] opens it. */
 data class WatchLink(val site: String, val url: String)

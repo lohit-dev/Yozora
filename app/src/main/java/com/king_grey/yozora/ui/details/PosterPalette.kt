@@ -55,8 +55,9 @@ internal fun posterTint(pixels: IntArray): PosterTint? {
     if (votes[winner] < pixels.size * 0.03) return null
     val hue = (hueSum[winner] / votes[winner]).toFloat()
     return PosterTint(
-        page = Color.hsv(hue, 0.5f, 0.13f),
-        button = Color.hsv(hue, 0.2f, 0.96f),
+        // Kept close to the app's own near-black: a whisper of the poster's hue, not a wash.
+        page = Color.hsv(hue, 0.28f, 0.095f),
+        button = Color.hsv(hue, 0.12f, 0.96f),
     )
 }
 
