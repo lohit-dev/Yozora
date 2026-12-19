@@ -4,40 +4,38 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberRangeSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +43,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,8 +58,9 @@ import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
-import java.text.NumberFormat
 import kotlinx.coroutines.delay
+import java.text.NumberFormat
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The design's name for a season: AniList's Fall is Autumn there. */
 private fun Season.label(): String = if (this == Season.Fall) "Autumn" else name
@@ -68,7 +69,7 @@ private fun Season.label(): String = if (this == Season.Fall) "Autumn" else name
  * The Filters sheet. The choices are a draft until the main button applies them; its label counts what the draft finds
  * (asked after a short pause, so dragging the slider is one request, not one per year).
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FiltersSheet(
     current: SearchFilters,
@@ -77,12 +78,12 @@ fun FiltersSheet(
     onDismiss: () -> Unit,
 ) {
     val c = Yozora.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     var moreGenres by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(current) }
     var found by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(draft) {
-        delay(300)
+        delay(300.milliseconds)
         found = count(draft)
     }
     val first = SearchFilters.FirstYear
@@ -150,7 +151,7 @@ fun FiltersSheet(
                             formats.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         },
-                        colors = ToggleButtonDefaults.toggleButtonColors(
+                        colors = ToggleButtonDefaults.colors(
                             containerColor = Color.Transparent,
                             contentColor = c.text2,
                             checkedContainerColor = c.bg,
@@ -167,15 +168,19 @@ fun FiltersSheet(
                 Text(stringResource(R.string.filters_year), style = MaterialTheme.typography.bodySmall, color = c.text2)
                 Text("${years.first} \u2013 ${years.last}", style = YozoraText.Mono.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = c.text)
             }
+            val rangeState = rememberRangeSliderState(
+                years.first.toFloat(),
+                years.last.toFloat(),
+                last - first - 1,
+                first.toFloat()..last.toFloat(),
+            )
             RangeSlider(
-                value = years.first.toFloat()..years.last.toFloat(),
+                state = rangeState,
                 onValueChange = { range ->
                     val low = range.start.toInt()
                     val high = range.endInclusive.toInt()
                     draft = draft.copy(years = if (low == first && high == last) null else low..high)
                 },
-                valueRange = first.toFloat()..last.toFloat(),
-                steps = last - first - 1,
                 colors = SliderDefaults.colors(
                     thumbColor = c.btn,
                     activeTrackColor = c.btn,
