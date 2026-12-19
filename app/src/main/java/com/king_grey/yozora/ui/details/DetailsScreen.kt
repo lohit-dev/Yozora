@@ -31,6 +31,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -108,6 +111,7 @@ import androidx.compose.ui.graphics.luminance
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import com.king_grey.yozora.ui.home.components.SectionHeader
 import com.king_grey.yozora.ui.library.label
+import com.king_grey.yozora.ui.titles.TitleList
 import com.king_grey.yozora.ui.theme.LocalYozoraColors
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
@@ -128,6 +132,7 @@ fun DetailsScreen(
     onOpenGenre: (String) -> Unit,
     onOpenCast: (Long) -> Unit,
     onOpenCharacter: (Long) -> Unit,
+    onSeeAllTitles: (TitleList, Long) -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailsViewModel = hiltViewModel(),
@@ -150,6 +155,7 @@ fun DetailsScreen(
         },
         onCast = { onOpenCast(viewModel.id) },
         onCharacter = onOpenCharacter,
+        onSeeAll = { kind -> onSeeAllTitles(kind, viewModel.id) },
         onStopTrailer = { trailerPlaying = false },
     )
     BackHandler(enabled = trailerPlaying) { trailerPlaying = false }
@@ -177,6 +183,7 @@ private class Actions(
     val onTrailer: () -> Unit,
     val onCast: () -> Unit,
     val onCharacter: (Long) -> Unit,
+    val onSeeAll: (TitleList) -> Unit,
     val onStopTrailer: () -> Unit,
 )
 
@@ -239,6 +246,11 @@ private fun DetailsContent(
         ) {
             GlassButton(R.drawable.ic_back, stringResource(R.string.back), onBack)
             if (details != null) ShareButton(details)
+        }
+        // Text scrolling off the bottom would be cut mid-line by the screen's edge; it fades into the page instead.
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(Color.Transparent, page))))
+            Box(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(page))
         }
     }
     }
@@ -385,16 +397,16 @@ private fun Body(
         if (details.related.isNotEmpty()) {
             item(key = "related") {
                 Column(Modifier.dimmed(dim).padding(top = 28.dp)) {
-                    SectionHeader(stringResource(R.string.details_related))
-                    PosterShelf(details.related, 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))
+                    SectionHeader(stringResource(R.string.details_related), actionLabel = stringResource(R.string.home_see_all).takeIf { details.related.size > ShelfSize }, onAction = { actions.onSeeAll(TitleList.Related) })
+                    PosterShelf(details.related.take(ShelfSize), 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))
                 }
             }
         }
         if (details.similar.isNotEmpty()) {
             item(key = "similar") {
                 Column(Modifier.dimmed(dim).padding(top = 28.dp)) {
-                    SectionHeader(stringResource(R.string.details_similar))
-                    PosterShelf(details.similar, 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))
+                    SectionHeader(stringResource(R.string.details_similar), actionLabel = stringResource(R.string.home_see_all).takeIf { details.similar.size > ShelfSize }, onAction = { actions.onSeeAll(TitleList.Similar) })
+                    PosterShelf(details.similar.take(ShelfSize), 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))
                 }
             }
         }
@@ -402,6 +414,9 @@ private fun Body(
 }
 
 private const val CollapsedEpisodes = 3
+
+/** How many a shelf shows before "See all". */
+private const val ShelfSize = 10
 
 /** Chips for each site AniList knows the show is on; each hands its link to the system. */
 @Composable
@@ -524,6 +539,8 @@ private fun Hero(
                 ),
             )
         }
+        // The picture's last pixel row can show as a faint line along the seam where the next block starts: a solid strip covers it.
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).offset(y = 1.dp).background(page))
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 // Clear of the back and share buttons (8 + 44 + 12) whatever the title's length.

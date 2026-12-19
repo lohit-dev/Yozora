@@ -43,9 +43,14 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
 
 val LocalScreenVisibility = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
+/** Whether a tapped poster flies to the details artwork. Off by choice; the rest of the machinery stays for turning it back on. */
+private const val PosterFlight = false
+
 /** The poster on a card: it flies to the details screen's artwork when this is the card that was tapped. */
 @Composable
 fun Modifier.sharedPoster(id: Long, token: Any, radius: Dp): Modifier {
+    // Switched off: screens open with the ordinary slide, and the poster does not fly between them.
+    if (!PosterFlight) return this
     val transition = LocalPosterTransition.current
     return if (transition.token === token) sharedPosterKey(id, radius) else this
 }
@@ -53,6 +58,7 @@ fun Modifier.sharedPoster(id: Long, token: Any, radius: Dp): Modifier {
 /** The details screen's artwork: it takes the picture over from the card of this show that was tapped. */
 @Composable
 fun Modifier.sharedPosterHero(id: Long): Modifier {
+    if (!PosterFlight) return this
     val transition = LocalPosterTransition.current
     return if (transition.id == id) sharedPosterKey(id, Dp.Hairline) else this
 }

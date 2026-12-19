@@ -48,6 +48,8 @@ import com.king_grey.yozora.ui.search.SearchScreen
 import com.king_grey.yozora.ui.settings.SettingsScreen
 import com.king_grey.yozora.ui.schedule.ScheduleScreen
 import com.king_grey.yozora.ui.search.GenresScreen
+import com.king_grey.yozora.ui.titles.TitleList
+import com.king_grey.yozora.ui.titles.TitleListScreen
 import com.king_grey.yozora.ui.seeall.SeeAllScreen
 import com.king_grey.yozora.ui.settings.AppearanceScreen
 import com.king_grey.yozora.ui.theme.AppFont
@@ -203,6 +205,15 @@ fun AppNavigation(
               }
             }
             composable(
+                route = Routes.Titles,
+                arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                TitleListScreen(onBack = ::back, onOpenTitle = ::openTitle)
+            }
+            composable(
                 route = Routes.Genres,
                 enterTransition = { NavTransitions.DetailEnter },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
@@ -246,6 +257,7 @@ fun AppNavigation(
                     onOpenGenre = { genre -> go(Routes.seeAll(CatalogSource.Genre(genre))) },
                     onOpenCast = { id -> go(Routes.cast(id)) },
                     onOpenCharacter = { id -> go(Routes.character(id)) },
+                    onSeeAllTitles = { kind, id -> go(Routes.titles(kind.key, id)) },
                     onSignIn = signIn,
                 )
               }
@@ -288,6 +300,7 @@ fun AppNavigation(
                     onBack = ::back,
                     onOpenActor = { id -> go(Routes.actor(id)) },
                     onOpenTitle = ::openTitle,
+                    onSeeAllTitles = { id -> go(Routes.titles(TitleList.Appears.key, id)) },
                 )
             }
             composable(

@@ -24,6 +24,12 @@ object Routes {
 
     fun title(id: Long): String = "title/$id"
 
+    /** A shelf of a show or character, whole: [TitlesKindArg] is related, similar or appears; the id is the show's or character's. */
+    const val Titles = "titles/{kind}/{id}"
+    const val TitlesKindArg = "kind"
+
+    fun titles(kind: String, id: Long): String = "titles/$kind/$id"
+
     /** Every genre as a tile, opened from Search's "All genres". */
     const val Genres = "genres"
 
@@ -46,7 +52,7 @@ object Routes {
     const val Settings = "settings"
 
     /** True for the screens that open over a tab with the detail motion instead of a tab switch. */
-    fun isDetail(route: String?): Boolean = route == Appearance || route == SeeAll || route == Genres || route == Title || route == Cast || route == Character || route == Actor || route == Settings
+    fun isDetail(route: String?): Boolean = route == Appearance || route == SeeAll || route == Genres || route == Titles || route == Title || route == Cast || route == Character || route == Actor || route == Settings
 }
 
 /** The four tabs in the bottom bar. Detail screens (title, player) are not tabs and hide the bar. */

@@ -1,6 +1,21 @@
 package com.king_grey.yozora.ui.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.king_grey.yozora.data.models.SearchFormat
+import com.king_grey.yozora.data.models.SearchStatus
+import com.king_grey.yozora.data.models.StudioHit
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -33,7 +48,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,7 +63,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -112,7 +125,7 @@ private const val PrefetchDistance = 6
 /** White on artwork whatever the theme, like the Home hero. */
 private val OnArt = Color(0xFFF4F4F1)
 
-private enum class Phase { Idle, Loading, Failed, Empty, Results }
+private enum class Phase { Idle, Loading, Failed, Empty, Results, StudioHint, Studios }
 
 /**
  * Search tab, as designed: the title and a field, then recent searches, trending and genre tiles while nothing is typed;
@@ -131,6 +144,8 @@ fun SearchScreen(
     val c = Yozora.colors
     val focus = LocalFocusManager.current
     val phase = when {
+        state.studioMode && state.query.isBlank() -> Phase.StudioHint
+        state.studioMode && !state.failed && !state.loading -> Phase.Studios
         state.idle -> Phase.Idle
         state.failed -> Phase.Failed
         state.loading -> Phase.Loading
@@ -145,8 +160,9 @@ fun SearchScreen(
         focus.clearFocus()
         viewModel.onQueryChange("")
         viewModel.setFilters(SearchFilters())
+        viewModel.setStudioMode(false)
     }
-    BackHandler(enabled = typing, onBack = leave)
+    BackHandler(enabled = typing || state.studioMode, onBack = leave)
     if (showFilters) {
         FiltersSheet(
             current = state.filters,
@@ -161,23 +177,39 @@ fun SearchScreen(
     Column(modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
         Box(Modifier.contentWidth(max = 900.dp)) {
             Column(Modifier.padding(horizontal = Space.Page)) {
-                if (typing) {
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SurfaceIconButton(R.drawable.ic_back, stringResource(R.string.back), leave, size = 44.dp, iconSize = 24.dp)
-                        SearchField(state.query, viewModel::onQueryChange, onSearch = { focus.clearFocus(); viewModel.commit() }, height = 48.dp, modifier = Modifier.weight(1f))
-                        FilterButton(state.filters.count, 48.dp) { showFilters = true }
-                    }
-                } else {
+                // One field for both looks. If typing swapped it for another instance (a different spot in the tree), the
+                // new one would start with the cursor at the front and the next letter would land before the first.
+                AnimatedVisibility(visible = !typing, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                     Text(
                         stringResource(R.string.tab_search),
                         style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp),
                         color = c.text,
                         modifier = Modifier.padding(top = 16.dp).semantics { heading() },
                     )
-                    Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SearchField(state.query, viewModel::onQueryChange, onSearch = { focus.clearFocus(); viewModel.commit() }, height = 52.dp, modifier = Modifier.weight(1f))
-                        FilterButton(0, 52.dp) { showFilters = true }
+                }
+                val fieldHeight by animateDpAsState(if (typing) 48.dp else 52.dp, tween(Motion.Medium, easing = Motion.Standard), label = "fieldHeight")
+                Row(
+                    Modifier.padding(top = if (typing) 8.dp else 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AnimatedVisibility(visible = typing, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                        SurfaceIconButton(R.drawable.ic_back, stringResource(R.string.back), leave, size = 44.dp, iconSize = 24.dp)
                     }
+                    SearchField(
+                        query = state.query,
+                        latest = viewModel::currentQuery,
+                        onQueryChange = viewModel::onQueryChange,
+                        onSearch = { focus.clearFocus(); viewModel.commit() },
+                        hint = stringResource(if (state.studioMode) R.string.search_hint_studios else R.string.search_hint),
+                        height = fieldHeight,
+                        modifier = Modifier.weight(1f),
+                    )
+                    FilterButton(state.filters.count, fieldHeight) { showFilters = true }
+                }
+                // The design's scope chips, under the field while nothing is being searched for.
+                AnimatedVisibility(visible = !typing || state.studioMode, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    ScopeChips(state, viewModel)
                 }
             }
         }
@@ -189,6 +221,13 @@ fun SearchScreen(
         ) { shown ->
             when (shown) {
                 Phase.Idle -> Idle(state, viewModel, onOpenTitle, onOpenGenre, onSeeAll, onAllGenres)
+                Phase.StudioHint -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(title = stringResource(R.string.search_studios_title), body = stringResource(R.string.search_studios_body))
+                }
+                Phase.Studios -> StudioList(state.studios, state.query.trim()) { studio ->
+                    viewModel.commit()
+                    onSeeAll(CatalogSource.Studio(studio.id, studio.name))
+                }
                 Phase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(28.dp), color = c.text2, strokeWidth = 2.dp)
                 }
@@ -215,9 +254,22 @@ fun SearchScreen(
     }
 }
 
-/** The design's field: 16 dp corner on the surface colour with a hairline, a search icon, and a clear button once typing. */
+/**
+ * The design's field: 16 dp corner on the surface colour with a hairline, a search icon, and a clear button once typing.
+ * It keeps its own text and cursor and tells the view model about changes; the view model's copy comes back a moment
+ * later, and taking that back would put the cursor at the front. It only takes the view model's text when that was
+ * changed from outside (the back arrow emptying it), which [latest] tells apart from a copy that is merely late.
+ */
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSearch: () -> Unit, height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+private fun SearchField(
+    query: String,
+    latest: () -> String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    hint: String,
+    height: Dp,
+    modifier: Modifier = Modifier,
+) {
     val c = Yozora.colors
     val focus = remember { FocusRequester() }
     // Once per visit to the tab, not on every return from a show's page.
@@ -228,6 +280,11 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSearch
             focus.requestFocus()
         }
     }
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(query)) }
+    LaunchedEffect(query) {
+        val now = latest()
+        if (now != field.text) field = TextFieldValue(now, TextRange(now.length))
+    }
     Surface(
         modifier = modifier.fillMaxWidth().height(height),
         shape = RoundedCornerShape(16.dp),
@@ -237,12 +294,16 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSearch
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = c.text2, modifier = Modifier.size(22.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) {
-                    Text(stringResource(R.string.search_hint), style = MaterialTheme.typography.bodyLarge, color = c.text2, maxLines = 1)
+                if (field.text.isEmpty()) {
+                    Text(hint, style = MaterialTheme.typography.bodyLarge, color = c.text2, maxLines = 1)
                 }
                 BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
+                    value = field,
+                    onValueChange = { next ->
+                        val changed = next.text != field.text
+                        field = next
+                        if (changed) onQueryChange(next.text)
+                    },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.text),
@@ -251,13 +312,73 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSearch
                     keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 )
             }
-            AnimatedVisibility(visible = query.isNotEmpty(), enter = scaleIn(spring(stiffness = Spring.StiffnessMedium), initialScale = 0.5f) + fadeIn(), exit = scaleOut(targetScale = 0.5f) + fadeOut()) {
-                Surface(onClick = { onQueryChange("") }, modifier = Modifier.size(28.dp), shape = CircleShape, color = Color.Transparent) {
+            AnimatedVisibility(visible = field.text.isNotEmpty(), enter = scaleIn(spring(stiffness = Spring.StiffnessMedium), initialScale = 0.5f) + fadeIn(), exit = scaleOut(targetScale = 0.5f) + fadeOut()) {
+                Surface(
+                    onClick = {
+                        field = TextFieldValue("")
+                        onQueryChange("")
+                    },
+                    modifier = Modifier.size(28.dp),
+                    shape = CircleShape,
+                    color = Color.Transparent,
+                ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.library_search_clear), tint = c.text2, modifier = Modifier.size(20.dp))
                     }
                 }
             }
+        }
+    }
+}
+
+/** The design's All / Airing / Movies / Upcoming / Studios row. The first four are quick filters; Studios searches studios instead. */
+@Composable
+private fun ScopeChips(state: SearchUiState, viewModel: SearchViewModel) {
+    val filters = state.filters
+    val studios = state.studioMode
+    val all = !studios && filters.status == null && filters.format != SearchFormat.Movie
+    val chips = listOf(
+        Triple(R.string.scope_all, all) { viewModel.setStudioMode(false); viewModel.setFilters(filters.copy(status = null, format = if (filters.format == SearchFormat.Movie) null else filters.format)) },
+        Triple(R.string.scope_airing, !studios && filters.status == SearchStatus.Airing) {
+            viewModel.setStudioMode(false)
+            viewModel.setFilters(filters.copy(status = if (filters.status == SearchStatus.Airing) null else SearchStatus.Airing))
+        },
+        Triple(R.string.scope_movies, !studios && filters.format == SearchFormat.Movie) {
+            viewModel.setStudioMode(false)
+            viewModel.setFilters(filters.copy(format = if (filters.format == SearchFormat.Movie) null else SearchFormat.Movie))
+        },
+        Triple(R.string.scope_upcoming, !studios && filters.status == SearchStatus.Upcoming) {
+            viewModel.setStudioMode(false)
+            viewModel.setFilters(filters.copy(status = if (filters.status == SearchStatus.Upcoming) null else SearchStatus.Upcoming))
+        },
+        Triple(R.string.scope_studios, studios) { viewModel.setStudioMode(!studios) },
+    )
+    Row(Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        chips.forEach { (label, on, tap) -> YozoraFilterChip(stringResource(label), on, tap) }
+    }
+}
+
+/** Studios that match the field, one flat row each as in the Cast design; a row opens that studio's shows. */
+@Composable
+private fun StudioList(studios: List<StudioHit>, query: String, onOpen: (StudioHit) -> Unit) {
+    val c = Yozora.colors
+    if (studios.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            EmptyState(title = stringResource(R.string.search_empty_title), body = stringResource(R.string.search_empty_body, query))
+        }
+        return
+    }
+    LazyColumn(Modifier.contentWidth(max = 900.dp).fillMaxSize(), contentPadding = PaddingValues(horizontal = Space.Page, vertical = 8.dp)) {
+        items(studios, key = { it.id }) { studio ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpen(studio) }.padding(vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(studio.name, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.weight(1f))
+                Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
+            }
+            HorizontalDivider(color = c.text.copy(alpha = 0.08f))
         }
     }
 }

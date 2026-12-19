@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,7 +25,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -42,7 +47,7 @@ private const val Referrer = "https://yozora.app"
 
 /**
  * The trailer, played right where its picture was: the site's own player page in a web view, 16:9, in the page's own
- * window. (In a dialog's window the page's controls draw but the video stays black, which is why this is not a dialog.)
+ * window. (In a dialog's window, or under a rounded clip, the page's controls draw but the video stays black.)
  * YouTube gives no stream the app could hand to its own player, so this is the one place a web view is used. If the
  * site refuses to play it, the frame says so; "Open outside the app" is always under it. [onStop] runs when the user
  * closes it and when it leaves the screen, so the page behind never stays dimmed for a trailer that is gone.
@@ -55,7 +60,7 @@ fun TrailerPlayer(trailer: Trailer, embed: String, onStop: () -> Unit, modifier:
     var failed by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose(onStop) }
     Column(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(Color.Black)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
             AndroidView(
                 factory = { context ->
                     WebView(context).apply {
@@ -77,6 +82,23 @@ fun TrailerPlayer(trailer: Trailer, embed: String, onStop: () -> Unit, modifier:
                 // The page keeps playing until the view is destroyed, so it is, the moment the player closes.
                 onRelease = { view -> view.destroy() },
                 modifier = Modifier.fillMaxSize(),
+            )
+            // Rounded corners are painted over the square video in the page's colour. Clipping the web view itself to a
+            // rounded shape puts it in an offscreen layer, and the video, which the GPU draws apart from the page, goes black.
+            val page = c.bg
+            Box(
+                Modifier.matchParentSize().drawBehind {
+                    val radius = 16.dp.toPx()
+                    val whole = Rect(Offset.Zero, size)
+                    drawPath(
+                        Path().apply {
+                            fillType = PathFillType.EvenOdd
+                            addRect(whole)
+                            addRoundRect(RoundRect(whole, CornerRadius(radius)))
+                        },
+                        page,
+                    )
+                },
             )
             SurfaceIconButton(
                 icon = R.drawable.ic_close,

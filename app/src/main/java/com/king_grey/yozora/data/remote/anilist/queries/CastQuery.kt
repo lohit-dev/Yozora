@@ -31,7 +31,7 @@ query Character($id: Int) {
     bloodType
     favourites
     dateOfBirth { month day }
-    media(type: ANIME, sort: POPULARITY_DESC, perPage: 12) {
+    media(type: ANIME, sort: POPULARITY_DESC, perPage: 30) {
       edges {
         characterRole
         node { id format averageScore duration genres title { romaji english } coverImage { large extraLarge } }

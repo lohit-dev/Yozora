@@ -51,6 +51,14 @@ sealed interface CatalogSource {
         override val sorts = GridSorts
     }
 
+    /** Everything a studio made, most popular first. */
+    data class Studio(val id: Long, val name: String) : CatalogSource {
+        override val key = "studio:$id:$name"
+        override val defaultSort = CatalogSort.Popular
+        override val ranked = false
+        override val sorts = GridSorts
+    }
+
     companion object {
         /** What a ranked list can be ordered by: the three the app already has shelves for. */
         val RankedSorts = listOf(CatalogSort.Trending, CatalogSort.Popular, CatalogSort.TopRated)
@@ -65,10 +73,14 @@ sealed interface CatalogSource {
             key == TopRated.key -> TopRated
             key == CurrentSeason.key -> CurrentSeason
             key.startsWith("genre:") -> Genre(key.removePrefix("genre:"))
+            key.startsWith("studio:") -> key.removePrefix("studio:").split(':', limit = 2).let { (id, name) -> Studio(id.toLongOrNull() ?: 0L, name) }
             else -> Trending
         }
     }
 }
+
+/** A studio found by name. */
+data class StudioHit(val id: Long, val name: String)
 
 /** One page of a See all list. [total] is how many titles the whole list has. */
 data class CatalogPage(val items: List<HomeTitle>, val hasNext: Boolean, val total: Int)

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -52,6 +53,7 @@ import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.details.GlassButton
 import com.king_grey.yozora.ui.details.OnArt
 import com.king_grey.yozora.ui.details.Synopsis
+import com.king_grey.yozora.ui.home.components.SectionHeader
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
@@ -65,6 +67,7 @@ fun CharacterScreen(
     onBack: () -> Unit,
     onOpenActor: (Long) -> Unit,
     onOpenTitle: (Long) -> Unit,
+    onSeeAllTitles: (Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CharacterViewModel = hiltViewModel(),
 ) {
@@ -95,7 +98,7 @@ fun CharacterScreen(
                         onAction = viewModel::retry,
                     )
                 }
-                else -> data?.let { Content(it, onOpenActor, onOpenTitle) }
+                else -> data?.let { Content(it, onOpenActor, onOpenTitle, onSeeAllTitles) }
             }
         }
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.Page, vertical = 8.dp)) {
@@ -105,7 +108,7 @@ fun CharacterScreen(
 }
 
 @Composable
-private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, onOpenTitle: (Long) -> Unit) {
+private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, onOpenTitle: (Long) -> Unit, onSeeAllTitles: (Long) -> Unit) {
     val c = Yozora.colors
     val context = LocalContext.current
     val art = remember(character.image) { ImageRequest.Builder(context).data(character.image).crossfade(Motion.Medium).build() }
@@ -127,6 +130,8 @@ private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, on
                         ),
                     ),
                 )
+                // The picture's last pixel row can show as a faint line along the seam where the next block starts: a solid strip covers it.
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).offset(y = 1.dp).background(c.bg))
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = Space.Page).padding(bottom = 4.dp)) {
                     character.role?.let { role ->
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -171,8 +176,12 @@ private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, on
         if (character.appearsIn.isNotEmpty()) {
             item(key = "appears") {
                 Column(Modifier.padding(top = 28.dp)) {
-                    PersonSection(stringResource(R.string.character_appears_in), Modifier.padding(horizontal = Space.Page))
-                    PosterShelf(character.appearsIn, 110.dp, onOpenTitle, Modifier.padding(top = 12.dp))
+                    SectionHeader(
+                        stringResource(R.string.character_appears_in),
+                        actionLabel = stringResource(R.string.home_see_all).takeIf { character.appearsIn.size > 10 },
+                        onAction = { onSeeAllTitles(character.id) },
+                    )
+                    PosterShelf(character.appearsIn.take(10), 110.dp, onOpenTitle, Modifier.padding(top = 12.dp))
                 }
             }
         }

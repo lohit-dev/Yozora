@@ -88,6 +88,10 @@
     <string name="schedule_today">Today</string>
     <string name="schedule_tomorrow">Tomorrow</string>
     <string name="schedule_yesterday">Yesterday</string>
+    <plurals name="title_list_count">
+        <item quantity="one">%d title</item>
+        <item quantity="other">%d titles</item>
+    </plurals>
     <plurals name="schedule_episode_count">
         <item quantity="one">%d episode</item>
         <item quantity="other">%d episodes</item>
@@ -129,7 +133,6 @@
     <string name="library_search_clear">Clear</string>
     <string name="details_share_text">%1$s, on Yozora\nyozora://title/%2$d</string>
     <string name="share_card_brand">夜空 Yozora</string>
-    <string name="share_card_cta">Watch on Yozora</string>
     <string name="details_share">Share</string>
     <string name="details_trailer">Watch trailer</string>
     <string name="details_more">More</string>
@@ -174,7 +177,7 @@
     <string name="cast_error_title">Could not load the cast</string>
     <string name="cast_empty_title">No cast listed</string>
     <string name="cast_empty_body">AniList has no characters for this show yet.</string>
-    <string name="search_hint">Search anime</string>
+    <string name="search_hint">Anime and studios</string>
     <string name="search_error_title">Search did not work</string>
     <string name="search_empty_title">No matches</string>
     <string name="search_empty_body">Nothing found for \u201c%1$s\u201d. Try another spelling or title.</string>
@@ -218,6 +221,16 @@
     <string name="search_trending">Trending searches</string>
     <string name="search_genres">Browse by genre</string>
     <string name="search_results">results</string>
+    <string name="filters_more">More</string>
+    <string name="filters_less">Less</string>
+    <string name="scope_all">All</string>
+    <string name="scope_airing">Airing</string>
+    <string name="scope_movies">Movies</string>
+    <string name="scope_upcoming">Upcoming</string>
+    <string name="scope_studios">Studios</string>
+    <string name="search_hint_studios">Search studios</string>
+    <string name="search_studios_title">Find a studio</string>
+    <string name="search_studios_body">Type a studio\'s name, like MAPPA or Bones, to see what it made.</string>
     <string name="filters_title">Filters</string>
     <string name="filters_reset">Reset all</string>
     <string name="filters_genre">Genre</string>

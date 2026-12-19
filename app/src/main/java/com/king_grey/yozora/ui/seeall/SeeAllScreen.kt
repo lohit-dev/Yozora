@@ -174,6 +174,7 @@ private fun title(source: CatalogSource, order: CatalogSort): String = when {
         stringResource(R.string.home_season_name, stringResource(Season.of(today).label()), today.year)
     }
     source is CatalogSource.Genre -> source.name
+    source is CatalogSource.Studio -> source.name
     else -> ""
 }
 

@@ -23,7 +23,7 @@ query Details($id: Int) {
         voiceActors(language: JAPANESE) { name { userPreferred } }
       }
     }
-    recommendations(sort: RATING_DESC, perPage: 14) {
+    recommendations(sort: RATING_DESC, perPage: 30) {
       nodes {
         rating
         mediaRecommendation { id format averageScore duration genres title { romaji english } coverImage { large extraLarge } }

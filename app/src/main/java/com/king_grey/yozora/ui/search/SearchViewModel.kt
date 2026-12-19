@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.data.models.CatalogSource
 import com.king_grey.yozora.data.models.SearchFilters
+import com.king_grey.yozora.data.models.StudioHit
 import com.king_grey.yozora.data.repositories.CatalogRepository
 import com.king_grey.yozora.data.repositories.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,6 +52,9 @@ data class SearchUiState(
     val airing: List<HomeTitle> = emptyList(),
     val popular: List<HomeTitle> = emptyList(),
     val filters: SearchFilters = SearchFilters(),
+    /** The Studios chip is on: the field looks for studios, and [studios] is what it found. */
+    val studioMode: Boolean = false,
+    val studios: List<StudioHit> = emptyList(),
 )
 
 /** The genres with a tile on the idle screen. */
@@ -76,6 +80,7 @@ class SearchViewModel @Inject constructor(
 
     private val typed = MutableStateFlow("")
     private val filters = MutableStateFlow(SearchFilters())
+    private val studioMode = MutableStateFlow(false)
     private val browse = MutableStateFlow(Browse())
     private val asks = Channel<Unit>(Channel.CONFLATED)
 
@@ -83,9 +88,16 @@ class SearchViewModel @Inject constructor(
     private val settled: Flow<SearchUiState> = combine(
         typed.debounce { text -> if (text.isBlank()) 0L else DebounceMillis }.map { it.trim() }.distinctUntilChanged(),
         filters,
-    ) { text, filters -> text to filters }
+        studioMode,
+    ) { text, filters, studios -> Triple(text, filters, studios) }
         .distinctUntilChanged()
-        .flatMapLatest { (text, filters) -> if (text.isEmpty() && !filters.active) flowOf(SearchUiState()) else pages(text, filters) }
+        .flatMapLatest { (text, filters, studios) ->
+            when {
+                studios -> studioResults(text)
+                text.isEmpty() && !filters.active -> flowOf(SearchUiState())
+                else -> pages(text, filters)
+            }
+        }
 
     val state: StateFlow<SearchUiState> = combine(typed, settled, settings.recentSearches, browse, filters) { typed, settled, recent, browse, filters ->
         settled.copy(
@@ -144,8 +156,30 @@ class SearchViewModel @Inject constructor(
         typed.value = text
     }
 
+    /** What is in the field right now. Unlike [state] it never lags, so the field can check itself against it. */
+    fun currentQuery(): String = typed.value
+
     fun setFilters(next: SearchFilters) {
         filters.value = next
+    }
+
+    fun setStudioMode(on: Boolean) {
+        studioMode.value = on
+    }
+
+    private fun studioResults(text: String): Flow<SearchUiState> = flow {
+        if (text.isEmpty()) {
+            emit(SearchUiState(idle = false, studioMode = true))
+            return@flow
+        }
+        emit(SearchUiState(idle = false, studioMode = true, loading = true))
+        emit(
+            try {
+                SearchUiState(idle = false, studioMode = true, studios = catalog.searchStudios(text))
+            } catch (_: IOException) {
+                SearchUiState(idle = false, studioMode = true, failed = true)
+            },
+        )
     }
 
     /** How many shows [candidate] filters would find for what is typed now, for the sheet's button; null when it cannot be told. */

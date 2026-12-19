@@ -1,6 +1,18 @@
 package com.king_grey.yozora.ui.search
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -18,9 +30,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,7 +68,7 @@ private fun Season.label(): String = if (this == Season.Fall) "Autumn" else name
  * The Filters sheet. The choices are a draft until the main button applies them; its label counts what the draft finds
  * (asked after a short pause, so dragging the slider is one request, not one per year).
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun FiltersSheet(
     current: SearchFilters,
@@ -65,6 +78,7 @@ fun FiltersSheet(
 ) {
     val c = Yozora.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var moreGenres by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(current) }
     var found by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(draft) {
@@ -75,7 +89,14 @@ fun FiltersSheet(
     val last = SearchFilters.LastYear
     val years = draft.years ?: (first..last)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface, contentColor = c.text) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = c.surface,
+        contentColor = c.text,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 38.dp, height = 4.dp).clip(CircleShape).background(c.text.copy(alpha = 0.18f))) },
+    ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = Space.Page).padding(bottom = 16.dp),
         ) {
@@ -87,11 +108,18 @@ fun FiltersSheet(
             }
 
             Label(R.string.filters_genre)
-            FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SearchFilters.AllGenres.forEach { genre ->
+            FlowRow(
+                Modifier.padding(top = 10.dp).animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // The design shows seven; the rest are one tap away, and any chosen one is always shown.
+                val shown = if (moreGenres) SearchFilters.AllGenres else SearchFilters.AllGenres.filter { it in SearchFilters.TopGenres || it in draft.genres }
+                shown.forEach { genre ->
                     val on = genre in draft.genres
                     YozoraFilterChip(genre, on, { draft = draft.copy(genres = if (on) draft.genres - genre else draft.genres + genre) })
                 }
+                YozoraFilterChip(stringResource(if (moreGenres) R.string.filters_less else R.string.filters_more), false, { moreGenres = !moreGenres })
             }
 
             Label(R.string.filters_season)
@@ -103,25 +131,35 @@ fun FiltersSheet(
             }
 
             Label(R.string.filters_format)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                SearchFormat.entries.forEachIndexed { index, format ->
+            // The design's segmented control (a tray of surface2 with the chosen one lifted to the page colour), built from
+            // Material 3 Expressive connected toggle buttons: the pressed one morphs its corners as it is chosen.
+            Row(
+                Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(c.surface2).padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            ) {
+                val formats = SearchFormat.entries
+                formats.forEachIndexed { index, format ->
                     val on = draft.format == format
-                    SegmentedButton(
-                        selected = on,
+                    ToggleButton(
+                        checked = on,
                         // A second tap on the chosen one clears it: there is no separate "any" segment.
-                        onClick = { draft = draft.copy(format = if (on) null else format) },
-                        shape = SegmentedButtonDefaults.itemShape(index, SearchFormat.entries.size),
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = c.btn,
-                            activeContentColor = c.onBtn,
-                            inactiveContainerColor = c.surface2,
-                            inactiveContentColor = c.text,
-                            activeBorderColor = c.btn,
-                            inactiveBorderColor = c.surface2,
+                        onCheckedChange = { draft = draft.copy(format = if (on) null else format) },
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        shapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            formats.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        },
+                        colors = ToggleButtonDefaults.toggleButtonColors(
+                            containerColor = Color.Transparent,
+                            contentColor = c.text2,
+                            checkedContainerColor = c.bg,
+                            checkedContentColor = c.text,
                         ),
-                        icon = {},
-                        label = { Text(format.label, style = MaterialTheme.typography.labelLarge) },
-                    )
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Text(format.label, style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
 
@@ -142,12 +180,12 @@ fun FiltersSheet(
                     thumbColor = c.btn,
                     activeTrackColor = c.btn,
                     inactiveTrackColor = c.text.copy(alpha = 0.12f),
-                    activeTickColor = androidx.compose.ui.graphics.Color.Transparent,
-                    inactiveTickColor = androidx.compose.ui.graphics.Color.Transparent,
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent,
                 ),
             )
 
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(
                     stringResource(R.string.filters_clear),
                     onClick = { onApply(SearchFilters(sort = draft.sort)) },

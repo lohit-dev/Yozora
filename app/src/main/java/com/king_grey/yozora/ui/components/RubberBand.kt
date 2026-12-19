@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Velocity
 import kotlin.math.abs
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /** How far a list can be dragged past its end, as a share of its own size. Past this the content stops following the finger. */
 private const val MaxPullShare = 0.22f
@@ -72,14 +74,26 @@ class RubberBandOverscroll : OverscrollEffect {
         return unwound + consumed
     }
 
-    override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) {
-        val left = performFling(velocity)
-        if (left == Velocity.Zero && pull == Offset.Zero) return
+    override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) = coroutineScope {
+        if (pull != Offset.Zero) {
+            // Let go while stretched: spring back now. The fling (a snapping row or pager settling on an item can take
+            // a second to finish) runs beside it instead of holding the bounce back until it is done.
+            val back = launch { springBack(Offset.Zero) }
+            performFling(velocity)
+            back.join()
+        } else {
+            val left = performFling(velocity)
+            if (left != Velocity.Zero) springBack(Offset(left.x * FlingKick, left.y * FlingKick))
+        }
+    }
+
+    /** Spring the stretch to nothing, starting with [kick] px/s of the fling's speed. */
+    private suspend fun springBack(kick: Offset) {
         animate(
             typeConverter = Offset.VectorConverter,
             initialValue = pull,
             targetValue = Offset.Zero,
-            initialVelocity = Offset(left.x * FlingKick, left.y * FlingKick),
+            initialVelocity = kick,
             // Stiff enough that the stretch shows the moment a fling arrives at the end, not a beat later.
             animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f, visibilityThreshold = Offset(0.5f, 0.5f)),
         ) { value, _ ->
