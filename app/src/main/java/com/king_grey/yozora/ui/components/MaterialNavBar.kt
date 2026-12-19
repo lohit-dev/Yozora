@@ -2,7 +2,12 @@ package com.king_grey.yozora.ui.components
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -39,7 +44,15 @@ internal fun MaterialNavBar(
             NavigationBarItem(
                 selected = tab.route == currentRoute,
                 onClick = { onSelect(tab) },
-                icon = { Icon(painterResource(tab.icon), contentDescription = null, modifier = Modifier.size(24.dp)) },
+                icon = {
+                    // The chosen tab's icon pops: it overshoots a little and settles, so the tap is felt where the finger was.
+                    val pop by animateFloatAsState(
+                        if (tab.route == currentRoute) 1f else 0.92f,
+                        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                        label = "tabPop",
+                    )
+                    Icon(painterResource(tab.icon), contentDescription = null, modifier = Modifier.size(24.dp).graphicsLayer { scaleX = pop; scaleY = pop })
+                },
                 label = { Text(stringResource(tab.label)) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = c.text,

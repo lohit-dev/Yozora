@@ -47,6 +47,7 @@ import com.king_grey.yozora.ui.cast.CharacterScreen
 import com.king_grey.yozora.ui.search.SearchScreen
 import com.king_grey.yozora.ui.settings.SettingsScreen
 import com.king_grey.yozora.ui.schedule.ScheduleScreen
+import com.king_grey.yozora.ui.search.GenresScreen
 import com.king_grey.yozora.ui.seeall.SeeAllScreen
 import com.king_grey.yozora.ui.settings.AppearanceScreen
 import com.king_grey.yozora.ui.theme.AppFont
@@ -202,6 +203,19 @@ fun AppNavigation(
               }
             }
             composable(
+                route = Routes.Genres,
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+              CompositionLocalProvider(LocalScreenVisibility provides this) {
+                GenresScreen(
+                    onBack = ::back,
+                    onOpenGenre = { genre -> go(Routes.seeAll(CatalogSource.Genre(genre))) },
+                )
+              }
+            }
+            composable(
                 route = Routes.SeeAll,
                 arguments = listOf(navArgument(Routes.SeeAllArg) { type = NavType.StringType }),
                 enterTransition = { NavTransitions.DetailEnter },
@@ -303,6 +317,7 @@ fun AppNavigation(
                     onOpenTitle = ::openTitle,
                     onOpenGenre = { genre -> go(Routes.seeAll(CatalogSource.Genre(genre))) },
                     onSeeAll = { source -> go(Routes.seeAll(source)) },
+                    onAllGenres = { go(Routes.Genres) },
                     modifier = tabModifier,
                 )
               }

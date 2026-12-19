@@ -37,6 +37,8 @@ fun PillButton(
     filled: Boolean = false,
     @DrawableRes leadingIcon: Int? = null,
     height: Dp = 52.dp,
+    /** Replaces the plain [label] text, for a label that animates. */
+    labelContent: (@Composable () -> Unit)? = null,
 ) {
     val c = Yozora.colors
     val container = if (filled) c.btn else c.surface2
@@ -59,6 +61,6 @@ fun PillButton(
             Icon(painterResource(leadingIcon), contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(label, style = MaterialTheme.typography.labelLarge, color = content)
+        if (labelContent != null) labelContent() else Text(label, style = MaterialTheme.typography.labelLarge, color = content)
     }
 }

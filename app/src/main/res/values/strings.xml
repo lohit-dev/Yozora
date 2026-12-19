@@ -218,6 +218,21 @@
     <string name="search_trending">Trending searches</string>
     <string name="search_genres">Browse by genre</string>
     <string name="search_results">results</string>
+    <string name="filters_title">Filters</string>
+    <string name="filters_reset">Reset all</string>
+    <string name="filters_genre">Genre</string>
+    <string name="filters_season">Season</string>
+    <string name="filters_format">Format</string>
+    <string name="filters_year">Year</string>
+    <string name="filters_clear">Clear</string>
+    <string name="filters_show">Show %1$s results</string>
+    <string name="filters_show_none">Show results</string>
+    <string name="filters_open">Filters</string>
+    <string name="filters_remove">Remove %1$s</string>
+    <string name="search_sort_match">Best match</string>
+    <string name="search_all_genres">All genres</string>
+    <string name="search_empty_filters">No shows match these filters. Try turning one off.</string>
+    <string name="genres_title">Genres</string>
     <string name="search_airing">Airing this season</string>
     <string name="search_popular">Popular</string>
 </resources>

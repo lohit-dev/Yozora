@@ -47,6 +47,20 @@ fun BrowseMedia.toHomeTitle(): HomeTitle? {
     return HomeTitle(id, name, coverImage?.poster().orEmpty(), listOfNotNull(kind, score).joinToString(" · "))
 }
 
+/** A search result: "TV · 8.7", the kind of release first, as the design's grid has it. */
+fun BrowseMedia.toResultTitle(): HomeTitle? {
+    val name = title.display ?: return null
+    val kind = when (format) {
+        "TV" -> "TV"
+        "MOVIE" -> "Movie"
+        "TV_SHORT" -> "Short"
+        null -> null
+        else -> format
+    }
+    val score = averageScore?.let { String.format(Locale.ROOT, "%.1f", it / 10.0) }
+    return HomeTitle(id, name, coverImage?.poster().orEmpty(), listOfNotNull(kind, score).joinToString(" · "))
+}
+
 /** A featured pick for the hero carousel. */
 fun BrowseMedia.toFeatured(): Featured? {
     val name = title.display ?: return null

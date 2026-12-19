@@ -95,6 +95,7 @@ import com.king_grey.yozora.data.models.StreamingEpisode
 import com.king_grey.yozora.data.models.TitleDetails
 import com.king_grey.yozora.data.models.TitleStatus
 import com.king_grey.yozora.ui.components.EmptyState
+import com.king_grey.yozora.ui.components.MorphIcon
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.components.YozoraFilterChip
@@ -584,7 +585,7 @@ private fun Hero(
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = button, contentColor = c.onBtn),
                     ) {
-                        Icon(painterResource(if (entry != null) R.drawable.ic_check else R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(20.dp))
+                        MorphIcon(if (entry != null) R.drawable.ic_check else R.drawable.ic_plus, null, size = 20.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (entry != null) stringResource(entry.status.label()) else stringResource(R.string.details_add_to_list),

@@ -3,6 +3,7 @@ package com.king_grey.yozora.data.repositories
 import com.king_grey.yozora.data.models.CatalogPage
 import com.king_grey.yozora.data.models.CatalogSort
 import com.king_grey.yozora.data.models.CatalogSource
+import com.king_grey.yozora.data.models.SearchFilters
 import com.king_grey.yozora.data.models.Season
 import com.king_grey.yozora.data.remote.anilist.AniListClient
 import com.king_grey.yozora.data.remote.anilist.dto.CatalogResponse
@@ -11,6 +12,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonObject
 import com.king_grey.yozora.data.remote.anilist.mapping.toHomeTitle
+import com.king_grey.yozora.data.remote.anilist.mapping.toResultTitle
 import com.king_grey.yozora.data.remote.anilist.queries.CatalogQuery
 import com.king_grey.yozora.data.remote.anilist.queries.SearchQuery
 import java.time.Clock
@@ -72,14 +74,25 @@ class AniListCatalogRepository @Inject constructor(
         }
     }
 
-    override suspend fun search(text: String, page: Int): CatalogPage {
+    override suspend fun search(text: String, filters: SearchFilters, page: Int): CatalogPage {
         val variables = buildJsonObject {
             put("page", page)
-            put("search", text)
+            if (text.isNotBlank()) put("search", text)
+            if (filters.genres.isNotEmpty()) putJsonArray("genres") { filters.genres.forEach { add(it) } }
+            filters.season?.let { put("season", it.apiName) }
+            filters.format?.let { format -> putJsonArray("formats") { format.api.forEach { add(it) } } }
+            filters.years?.let { years ->
+                // AniList dates are YYYYMMDD numbers; the bounds are exclusive, so step one day outside the years.
+                put("from", years.first * 10_000 - 1)
+                put("to", years.last * 10_000 + 1232)
+            }
+            val order = filters.sort ?: if (text.isBlank()) CatalogSort.Popular else null
+            putJsonArray("sort") { add(order?.apiName ?: "SEARCH_MATCH") }
+            if (order == CatalogSort.TopRated) put("minPopularity", MinPopularityForTopRated)
         }
         val reply = client.query(SearchQuery, variables, CatalogResponse.serializer()).page
         return CatalogPage(
-            items = reply.media.mapNotNull { it.toHomeTitle() },
+            items = reply.media.mapNotNull { it.toResultTitle() },
             hasNext = reply.pageInfo.hasNextPage,
             total = reply.pageInfo.total,
         )

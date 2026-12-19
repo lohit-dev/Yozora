@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.data.models.CatalogSource
+import com.king_grey.yozora.data.models.SearchFilters
 import com.king_grey.yozora.data.repositories.CatalogRepository
 import com.king_grey.yozora.data.repositories.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -49,6 +50,7 @@ data class SearchUiState(
     /** This season's most popular shows. */
     val airing: List<HomeTitle> = emptyList(),
     val popular: List<HomeTitle> = emptyList(),
+    val filters: SearchFilters = SearchFilters(),
 )
 
 /** The genres with a tile on the idle screen. */
@@ -73,19 +75,22 @@ class SearchViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val typed = MutableStateFlow("")
+    private val filters = MutableStateFlow(SearchFilters())
     private val browse = MutableStateFlow(Browse())
     private val asks = Channel<Unit>(Channel.CONFLATED)
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-    private val settled: Flow<SearchUiState> = typed
-        .debounce { text -> if (text.isBlank()) 0L else DebounceMillis }
-        .map { it.trim() }
+    private val settled: Flow<SearchUiState> = combine(
+        typed.debounce { text -> if (text.isBlank()) 0L else DebounceMillis }.map { it.trim() }.distinctUntilChanged(),
+        filters,
+    ) { text, filters -> text to filters }
         .distinctUntilChanged()
-        .flatMapLatest { text -> if (text.isEmpty()) flowOf(SearchUiState()) else pages(text) }
+        .flatMapLatest { (text, filters) -> if (text.isEmpty() && !filters.active) flowOf(SearchUiState()) else pages(text, filters) }
 
-    val state: StateFlow<SearchUiState> = combine(typed, settled, settings.recentSearches, browse) { typed, settled, recent, browse ->
+    val state: StateFlow<SearchUiState> = combine(typed, settled, settings.recentSearches, browse, filters) { typed, settled, recent, browse, filters ->
         settled.copy(
             query = typed,
+            filters = filters,
             recent = recent,
             trending = browse.trending,
             genreCovers = browse.covers,
@@ -139,12 +144,23 @@ class SearchViewModel @Inject constructor(
         typed.value = text
     }
 
+    fun setFilters(next: SearchFilters) {
+        filters.value = next
+    }
+
+    /** How many shows [candidate] filters would find for what is typed now, for the sheet's button; null when it cannot be told. */
+    suspend fun count(candidate: SearchFilters): Int? = try {
+        catalog.search(typed.value.trim(), candidate, 1).total
+    } catch (_: IOException) {
+        null
+    }
+
     /** The list is near its end, or the user tapped Try again. */
     fun loadMore() {
         asks.trySend(Unit)
     }
 
-    private fun pages(text: String): Flow<SearchUiState> = flow {
+    private fun pages(text: String, filters: SearchFilters): Flow<SearchUiState> = flow {
         asks.tryReceive() // an ask left over from the previous search means nothing for this one
         var items = emptyList<HomeTitle>()
         var next = 1
@@ -152,7 +168,7 @@ class SearchViewModel @Inject constructor(
         emit(state)
         while (true) {
             state = try {
-                val page = catalog.search(text, next)
+                val page = catalog.search(text, filters, next)
                 next++
                 val seen = items.mapTo(HashSet()) { it.id }
                 items = items + page.items.filter { it.id !in seen }

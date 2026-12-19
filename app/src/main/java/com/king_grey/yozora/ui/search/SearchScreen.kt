@@ -1,7 +1,30 @@
 package com.king_grey.yozora.ui.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import com.king_grey.yozora.data.models.CatalogSort
+import com.king_grey.yozora.data.models.SearchFilters
+import com.king_grey.yozora.data.models.Season
+import com.king_grey.yozora.ui.components.SurfaceIconButton
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -100,6 +123,7 @@ fun SearchScreen(
     onOpenTitle: (Long) -> Unit,
     onOpenGenre: (String) -> Unit,
     onSeeAll: (CatalogSource) -> Unit,
+    onAllGenres: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -114,30 +138,34 @@ fun SearchScreen(
         else -> Phase.Results
     }
     // Back out of results to the start of search, like the arrow in the design.
-    val typing = state.query.isNotEmpty()
-    BackHandler(enabled = typing) {
+    // Typing, or any filter on, is a search: the title gives way to the back arrow, as in the design.
+    val typing = state.query.isNotEmpty() || state.filters.active
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    val leave = {
         focus.clearFocus()
         viewModel.onQueryChange("")
+        viewModel.setFilters(SearchFilters())
+    }
+    BackHandler(enabled = typing, onBack = leave)
+    if (showFilters) {
+        FiltersSheet(
+            current = state.filters,
+            count = viewModel::count,
+            onApply = { next ->
+                viewModel.setFilters(next)
+                showFilters = false
+            },
+            onDismiss = { showFilters = false },
+        )
     }
     Column(modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
         Box(Modifier.contentWidth(max = 900.dp)) {
             Column(Modifier.padding(horizontal = Space.Page)) {
                 if (typing) {
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            onClick = {
-                                focus.clearFocus()
-                                viewModel.onQueryChange("")
-                            },
-                            modifier = Modifier.size(44.dp),
-                            shape = CircleShape,
-                            color = c.surface2,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = c.text, modifier = Modifier.size(24.dp))
-                            }
-                        }
+                        SurfaceIconButton(R.drawable.ic_back, stringResource(R.string.back), leave, size = 44.dp, iconSize = 24.dp)
                         SearchField(state.query, viewModel::onQueryChange, onSearch = { focus.clearFocus(); viewModel.commit() }, height = 48.dp, modifier = Modifier.weight(1f))
+                        FilterButton(state.filters.count, 48.dp) { showFilters = true }
                     }
                 } else {
                     Text(
@@ -146,7 +174,10 @@ fun SearchScreen(
                         color = c.text,
                         modifier = Modifier.padding(top = 16.dp).semantics { heading() },
                     )
-                    SearchField(state.query, viewModel::onQueryChange, onSearch = { focus.clearFocus(); viewModel.commit() }, height = 52.dp, modifier = Modifier.padding(top = 16.dp))
+                    Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SearchField(state.query, viewModel::onQueryChange, onSearch = { focus.clearFocus(); viewModel.commit() }, height = 52.dp, modifier = Modifier.weight(1f))
+                        FilterButton(0, 52.dp) { showFilters = true }
+                    }
                 }
             }
         }
@@ -157,7 +188,7 @@ fun SearchScreen(
             label = "searchPhase",
         ) { shown ->
             when (shown) {
-                Phase.Idle -> Idle(state, viewModel, onOpenTitle, onOpenGenre, onSeeAll)
+                Phase.Idle -> Idle(state, viewModel, onOpenTitle, onOpenGenre, onSeeAll, onAllGenres)
                 Phase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(28.dp), color = c.text2, strokeWidth = 2.dp)
                 }
@@ -172,10 +203,10 @@ fun SearchScreen(
                 Phase.Empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(
                         title = stringResource(R.string.search_empty_title),
-                        body = stringResource(R.string.search_empty_body, state.query.trim()),
+                        body = if (state.query.isBlank()) stringResource(R.string.search_empty_filters) else stringResource(R.string.search_empty_body, state.query.trim()),
                     )
                 }
-                Phase.Results -> Results(state, viewModel::loadMore) { id ->
+                Phase.Results -> Results(state, viewModel::loadMore, viewModel::setFilters) { id ->
                     viewModel.commit()
                     onOpenTitle(id)
                 }
@@ -220,7 +251,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSearch
                     keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 )
             }
-            if (query.isNotEmpty()) {
+            AnimatedVisibility(visible = query.isNotEmpty(), enter = scaleIn(spring(stiffness = Spring.StiffnessMedium), initialScale = 0.5f) + fadeIn(), exit = scaleOut(targetScale = 0.5f) + fadeOut()) {
                 Surface(onClick = { onQueryChange("") }, modifier = Modifier.size(28.dp), shape = CircleShape, color = Color.Transparent) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.library_search_clear), tint = c.text2, modifier = Modifier.size(20.dp))
@@ -255,6 +286,7 @@ private fun Idle(
     onOpenTitle: (Long) -> Unit,
     onOpenGenre: (String) -> Unit,
     onSeeAll: (CatalogSource) -> Unit,
+    onAllGenres: () -> Unit,
 ) {
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -274,7 +306,7 @@ private fun Idle(
                     state.trending.forEach { title -> TrendingRow(title) { onOpenTitle(title.id) } }
                 }
             }
-            SectionRow(stringResource(R.string.search_genres), modifier = Modifier.padding(top = 24.dp))
+            SectionRow(stringResource(R.string.search_genres), stringResource(R.string.search_all_genres), onAllGenres, Modifier.padding(top = 24.dp))
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SearchGenres.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -315,7 +347,7 @@ private fun TrendingRow(title: HomeTitle, onClick: () -> Unit) {
 
 /** 2:1 tile: the genre's most popular poster under a 45% black wash, the name bottom left. */
 @Composable
-private fun GenreTile(genre: String, cover: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun GenreTile(genre: String, cover: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
     Surface(onClick = onClick, modifier = modifier.aspectRatio(2f), shape = RoundedCornerShape(14.dp), color = c.surface2) {
         Box {
@@ -344,7 +376,7 @@ private fun ShelfBleed(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Results(state: SearchUiState, onLoadMore: () -> Unit, onOpenTitle: (Long) -> Unit) {
+private fun Results(state: SearchUiState, onLoadMore: () -> Unit, onFilters: (SearchFilters) -> Unit, onOpenTitle: (Long) -> Unit) {
     val c = Yozora.colors
     val gridState = rememberLazyGridState()
     PrefetchWhenNearEnd(gridState, state, onLoadMore)
@@ -357,10 +389,18 @@ private fun Results(state: SearchUiState, onLoadMore: () -> Unit, onOpenTitle: (
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (state.filters.active) {
+                item(key = "applied", span = { GridItemSpan(maxLineSpan) }, contentType = "applied") {
+                    AppliedFilters(state.filters, onFilters)
+                }
+            }
             item(key = "count", span = { GridItemSpan(maxLineSpan) }, contentType = "count") {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(NumberFormat.getIntegerInstance().format(state.total), style = YozoraText.Mono.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = c.text)
-                    Text(stringResource(R.string.search_results), style = MaterialTheme.typography.bodySmall, color = c.text2)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(NumberFormat.getIntegerInstance().format(state.total), style = YozoraText.Mono.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = c.text)
+                        Text(stringResource(R.string.search_results), style = MaterialTheme.typography.bodySmall, color = c.text2)
+                    }
+                    SortMenu(state.filters.sort, bestMatch = state.query.isNotBlank()) { onFilters(state.filters.copy(sort = it)) }
                 }
             }
             itemsIndexed(state.items, key = { _, title -> title.id }, contentType = { _, _ -> "poster" }) { _, title ->
@@ -381,6 +421,101 @@ private fun Results(state: SearchUiState, onLoadMore: () -> Unit, onOpenTitle: (
                         state.loadingMore -> CircularProgressIndicator(Modifier.size(24.dp), color = c.text2, strokeWidth = 2.dp)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The design's Filters button, with a badge counting what is on. */
+@Composable
+private fun FilterButton(count: Int, size: Dp, onClick: () -> Unit) {
+    val c = Yozora.colors
+    Box {
+        SurfaceIconButton(R.drawable.ic_filter, stringResource(R.string.filters_open), onClick, size = size, iconSize = 22.dp)
+        // Pops in and out with a spring, so a filter being set is acknowledged where the eye already is.
+        val scale by animateFloatAsState(
+            if (count > 0) 1f else 0f,
+            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "filterBadge",
+        )
+        if (scale > 0.01f) {
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                    .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp).clip(CircleShape).background(c.btn).padding(horizontal = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(count.coerceAtLeast(1).toString(), style = YozoraText.Mono.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = c.onBtn)
+            }
+        }
+    }
+}
+
+/** One chip per filter that is on, each with a cross that turns just that one off. */
+@Composable
+private fun AppliedFilters(filters: SearchFilters, onChange: (SearchFilters) -> Unit) {
+    val chips = buildList {
+        filters.genres.sorted().forEach { genre -> add(genre to { onChange(filters.copy(genres = filters.genres - genre)) }) }
+        filters.season?.let { add((if (it == Season.Fall) "Autumn" else it.name) to { onChange(filters.copy(season = null)) }) }
+        filters.format?.let { add(it.label to { onChange(filters.copy(format = null)) }) }
+        filters.years?.let { add("${it.first} \u2013 ${it.last}" to { onChange(filters.copy(years = null)) }) }
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        chips.forEach { (label, remove) -> RemovableChip(label, remove) }
+    }
+}
+
+@Composable
+private fun RemovableChip(label: String, onRemove: () -> Unit) {
+    val c = Yozora.colors
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        FilterChip(
+            selected = true,
+            onClick = onRemove,
+            modifier = Modifier.height(32.dp),
+            shape = CircleShape,
+            border = null,
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.btn, selectedLabelColor = c.onBtn, selectedTrailingIconColor = c.onBtn),
+            label = { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
+            trailingIcon = {
+                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.filters_remove, label), modifier = Modifier.size(16.dp))
+            },
+        )
+    }
+}
+
+/** "Most popular v": the order of the results, picked from a small menu. */
+@Composable
+private fun SortMenu(sort: CatalogSort?, bestMatch: Boolean, onPick: (CatalogSort?) -> Unit) {
+    val c = Yozora.colors
+    var open by remember { mutableStateOf(false) }
+    fun label(option: CatalogSort?): Int = when (option) {
+        null -> R.string.search_sort_match
+        CatalogSort.Popular, CatalogSort.Trending -> R.string.sort_popular
+        CatalogSort.TopRated -> R.string.sort_top_rated
+        CatalogSort.New -> R.string.sort_new
+        CatalogSort.Title -> R.string.sort_az
+    }
+    val shown = if (sort == null && !bestMatch) CatalogSort.Popular else sort
+    Box {
+        Row(
+            Modifier.clip(RoundedCornerShape(8.dp)).clickable { open = true }.padding(horizontal = 6.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(label(shown)), style = MaterialTheme.typography.bodySmall, color = c.text2)
+            val turn by animateFloatAsState(if (open) 270f else 90f, tween(Motion.Short, easing = Motion.Standard), label = "sortArrow")
+            Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = c.text2, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = turn })
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.surface2) {
+            val all = (if (bestMatch) listOf<CatalogSort?>(null, CatalogSort.Popular) else listOf<CatalogSort?>(CatalogSort.Popular)) + listOf(CatalogSort.TopRated, CatalogSort.New, CatalogSort.Title)
+            all.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label(option)), style = MaterialTheme.typography.bodyMedium, color = if (option == shown) c.text else c.text2) },
+                    onClick = {
+                        open = false
+                        onPick(option)
+                    },
+                )
             }
         }
     }

@@ -31,7 +31,7 @@ private const val MaxPullShare = 0.22f
 private const val Resistance = 0.55f
 
 /** How much of the speed a fling arrives at the end with becomes the stretch (px/s into px/s of the spring's kick). */
-private const val FlingKick = 0.3f
+private const val FlingKick = 0.75f
 
 /**
  * Elastic overscroll for every scrolling container in the app, in place of the platform stretch.
@@ -80,7 +80,8 @@ class RubberBandOverscroll : OverscrollEffect {
             initialValue = pull,
             targetValue = Offset.Zero,
             initialVelocity = Offset(left.x * FlingKick, left.y * FlingKick),
-            animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow, visibilityThreshold = Offset(0.5f, 0.5f)),
+            // Stiff enough that the stretch shows the moment a fling arrives at the end, not a beat later.
+            animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f, visibilityThreshold = Offset(0.5f, 0.5f)),
         ) { value, _ ->
             pull = Offset(value.x.coerceIn(-max(width), max(width)), value.y.coerceIn(-max(height), max(height)))
         }
