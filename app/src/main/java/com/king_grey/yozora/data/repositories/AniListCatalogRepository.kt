@@ -90,7 +90,7 @@ class AniListCatalogRepository @Inject constructor(
         val saved = snapshots.read(CoversKey, CoversSerializer, CoversMaxAge)?.value.orEmpty()
         if (genres.all { it in saved }) return genres.associateWith { saved.getValue(it) }
         val fresh = try {
-            fetchCovers(SearchFilters.AllGenres.union(genres).toList())
+            fetchAllCovers(SearchFilters.AllGenres.union(genres).toList())
         } catch (e: IOException) {
             // Offline: whatever was saved, however old, beats plain tiles.
             val old = snapshots.read(CoversKey, CoversSerializer, Duration.ofDays(3650))?.value.orEmpty()
@@ -99,6 +99,17 @@ class AniListCatalogRepository @Inject constructor(
         }
         snapshots.write(CoversKey, CoversSerializer, saved + fresh)
         return genres.mapNotNull { g -> fresh[g]?.let { g to it } }.toMap()
+    }
+
+    /** Six genres to a request, side by side: one request for all eighteen is more than AniList will answer at once. */
+    private suspend fun fetchAllCovers(genres: List<String>): Map<String, String> {
+        val parts = coroutineScope {
+            genres.chunked(CoversPerRequest).map { chunk ->
+                async { try { fetchCovers(chunk) } catch (_: IOException) { null } }
+            }.awaitAll()
+        }
+        if (parts.all { it == null }) throw IOException("No genre covers")
+        return parts.filterNotNull().fold(emptyMap()) { all, part -> all + part }
     }
 
     private suspend fun fetchCovers(genres: List<String>): Map<String, String> {
@@ -176,6 +187,7 @@ class AniListCatalogRepository @Inject constructor(
 
         /** A search with fewer matches than this is also tried with the word split. */
         const val FewResults = 8
+        const val CoversPerRequest = 6
         const val CoversKey = "genre-covers"
         val CoversMaxAge: Duration = Duration.ofDays(30)
         val CoversSerializer = MapSerializer(String.serializer(), String.serializer())

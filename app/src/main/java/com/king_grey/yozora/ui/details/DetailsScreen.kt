@@ -324,7 +324,8 @@ private fun Body(
         state = listState,
         modifier = Modifier.fillMaxSize().contentWidth(max = 720.dp),
         contentPadding = PaddingValues(bottom = Space.ScreenBottom),
-        overscrollEffect = overscroll,
+        // While the trailer plays the list has no stretch layer: a video inside a moving layer can come out black.
+        overscrollEffect = if (trailerPlaying) null else overscroll,
     ) {
         item(key = "hero") { Hero(details, entry, actions.onList, actions.onTrailer, overscroll, page, button, Modifier) }
         if (details.synopsis.isNotEmpty()) {

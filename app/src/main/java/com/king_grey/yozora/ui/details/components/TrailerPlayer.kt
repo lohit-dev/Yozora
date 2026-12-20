@@ -63,7 +63,8 @@ fun TrailerPlayer(trailer: Trailer, embed: String, onStop: () -> Unit, modifier:
             AndroidView(
                 factory = { context ->
                     WebView(context).apply {
-                        setBackgroundColor(android.graphics.Color.BLACK)
+                        // Transparent: the player draws its own picture, and an opaque layer here can cover the video.
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.mediaPlaybackRequiresUserGesture = false
