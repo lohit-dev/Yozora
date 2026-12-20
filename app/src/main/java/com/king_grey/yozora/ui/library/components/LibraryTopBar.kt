@@ -38,6 +38,7 @@ fun LibraryTopBar(
     sort: LibrarySort,
     onSortChange: (LibrarySort) -> Unit,
     onSearch: () -> Unit,
+    searchModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
@@ -48,7 +49,7 @@ fun LibraryTopBar(
         modifier = modifier,
         scrollBehavior = scrollBehavior,
         actions = {
-            IconButton(onClick = onSearch) {
+            IconButton(onClick = onSearch, modifier = searchModifier) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.library_search), modifier = Modifier.size(24.dp))
             }
             Box {

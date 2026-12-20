@@ -5,7 +5,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -34,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +68,10 @@ import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -110,6 +114,7 @@ fun HomeHero(
     autoAdvance: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    if (heroes.isEmpty()) return
     val c = Yozora.colors
     val height = heroHeight()
     val profileLabel = stringResource(R.string.home_profile)
@@ -120,16 +125,23 @@ fun HomeHero(
         initialPage = if (loops) LoopPages / 2 - (LoopPages / 2) % count else 0,
         pageCount = { if (loops) LoopPages else count },
     )
-    val dragged by pagerState.interactionSource.collectIsDraggedAsState()
-    // Restarts the wait whenever a finger lets go, so a swipe is never followed straight away by another turn.
-    LaunchedEffect(pagerState, loops, autoAdvance, dragged) {
-        if (!loops || !autoAdvance || dragged) return@LaunchedEffect
-        while (true) {
+    // Wait for both touch flings and programmatic movement to settle before starting the next timer.
+    LaunchedEffect(pagerState, loops, autoAdvance) {
+        if (!loops || !autoAdvance) return@LaunchedEffect
+        while (currentCoroutineContext().isActive) {
+            snapshotFlow { pagerState.isScrollInProgress }.first { !it }
             delay(AdvanceMillis)
-            pagerState.animateScrollToPage(
-                page = pagerState.currentPage + 1,
-                animationSpec = tween(durationMillis = Motion.Long + 200, easing = Motion.Standard),
-            )
+            if (!pagerState.isScrollInProgress) {
+                try {
+                    pagerState.animateScrollToPage(
+                        page = pagerState.currentPage + 1,
+                        animationSpec = tween(durationMillis = Motion.Medium + 100, easing = Motion.Standard),
+                    )
+                } catch (cancelled: CancellationException) {
+                    // A user's swipe interrupts the auto-scroll. Keep the timer alive for the next idle period.
+                    if (!currentCoroutineContext().isActive) throw cancelled
+                }
+            }
         }
     }
 
@@ -209,32 +221,38 @@ fun HomeHero(
 private fun HeroArt(heroes: List<Featured>, pagerState: PagerState) {
     val context = LocalContext.current
     val count = heroes.size
+    // Only the settled page and its neighbours need decoded artwork. Keeping every featured image
+    // alive as a full-screen layer makes swipes and crossfades needlessly expensive.
+    val settledIndex = pagerState.settledPage % count
     // Clipped: the artwork is enlarged for its parallax and must not spill below the hero into the shelves.
     Box(Modifier.fillMaxSize().clipToBounds()) {
         heroes.forEachIndexed { index, entry ->
-            val art = remember(entry.cover) { ImageRequest.Builder(context).data(entry.cover.ifEmpty { null }).crossfade(Motion.Medium).build() }
-            AsyncImage(
-                model = art,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    // Steeper than linear, so two neighbours never both sit at half strength and let the dark page through.
-                    alpha = (1.5f * (1f - distance(pagerState, index, count))).coerceIn(0f, 1f)
-                    // The words travel a whole page per swipe and the artwork a fraction of that, so it sits behind them.
-                    // Enlarged by a little more than it can shift (alpha is 0 past two thirds of a page), so no edge shows.
-                    scaleX = ArtGrow
-                    scaleY = ArtGrow
-                    translationX = signedGap(pagerState, index, count) * size.width * ArtDrift
-                },
-            )
+            val indexGap = kotlin.math.abs(index - settledIndex)
+            if (min(indexGap, count - indexGap) <= 1) {
+                val art = remember(entry.cover) { ImageRequest.Builder(context).data(entry.cover.ifEmpty { null }).crossfade(Motion.Medium).build() }
+                AsyncImage(
+                    model = art,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        // Steeper than linear, so two neighbours never both sit at half strength and let the dark page through.
+                        alpha = (1.5f * (1f - distance(pagerState, index, count))).coerceIn(0f, 1f)
+                        // The words travel a whole page per swipe and the artwork a fraction of that, so it sits behind them.
+                        // Enlarged by a little more than it can shift (alpha is 0 past two thirds of a page), so no edge shows.
+                        scaleX = ArtGrow
+                        scaleY = ArtGrow
+                        translationX = signedGap(pagerState, index, count) * size.width * ArtDrift
+                    },
+                )
+            }
         }
     }
 }
 
 /** The artwork moves this share of a page's width per page of swipe; the text moves all of it. */
-private const val ArtDrift = 0.14f
-private const val ArtGrow = 1.14f
+private const val ArtDrift = 0.20f
+private const val ArtGrow = 1.20f
 
 /** Pages from the pager's position to show [index] (positive when it is to the right), the short way round the loop. */
 private fun signedGap(pagerState: PagerState, index: Int, count: Int): Float {

@@ -1,6 +1,7 @@
 package com.king_grey.yozora.ui.details.components
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -32,6 +33,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -40,47 +42,79 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.Trailer
 import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.theme.Yozora
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 
 /** What the site is told the page was opened from: embedded players refuse a request that names no one. */
 private const val Referrer = "https://yozora.app"
 
 /**
- * The trailer, played right where its picture was: the site's own player page in a web view, 16:9, in the page's own
- * window. (In a dialog's window, or under a rounded clip, the page's controls draw but the video stays black.)
- * YouTube gives no stream the app could hand to its own player, so this is the one place a web view is used. If the
- * site refuses to play it, the frame says so; "Open outside the app" is always under it. [onStop] runs when the user
- * closes it and when it leaves the screen, so the page behind never stays dimmed for a trailer that is gone.
+ * The trailer, played right where its picture was: YouTube uses its IFrame player wrapper and other supported sites
+ * use their embed page, in a 16:9 frame. YouTube gives no stream the app could hand to its own player. If a site
+ * refuses to play it, the frame says so; "Open outside the app" is always under it. [onStop] runs when the user closes
+ * it and when it leaves the screen, so the page behind never stays dimmed for a trailer that is gone.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun TrailerPlayer(trailer: Trailer, embed: String, onStop: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
     val uri = LocalUriHandler.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val youtubeVideoId = remember(embed) {
+        Uri.parse(embed).takeIf { it.host == "www.youtube.com" && it.pathSegments.size >= 2 && it.pathSegments[0] == "embed" }
+            ?.pathSegments?.get(1)
+    }
     var failed by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose(onStop) }
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
-            AndroidView(
-                factory = { context ->
-                    WebView(context).apply {
-                        // Transparent: the player draws its own picture, and an opaque layer here can cover the video.
-                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.mediaPlaybackRequiresUserGesture = false
-                        webChromeClient = WebChromeClient()
-                        webViewClient = object : WebViewClient() {
-                            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                                if (request.isForMainFrame) failed = true
-                            }
+            if (youtubeVideoId != null) {
+                AndroidView(
+                    factory = { context ->
+                        YouTubePlayerView(context).apply {
+                            enableAutomaticInitialization = false
+                            lifecycle.addObserver(this)
+                            val options = IFramePlayerOptions.Builder(context).controls(1).rel(0).build()
+                            initialize(
+                                object : AbstractYouTubePlayerListener() {
+                                    override fun onReady(youTubePlayer: YouTubePlayer) {
+                                        youTubePlayer.loadVideo(youtubeVideoId, 0f)
+                                    }
+                                },
+                                true,
+                                options,
+                            )
                         }
-                        loadUrl("$embed&origin=$Referrer", mapOf("Referer" to Referrer))
-                    }
-                },
-                // The page keeps playing until the view is destroyed, so it is, the moment the player closes.
-                onRelease = { view -> view.destroy() },
-                modifier = Modifier.fillMaxSize(),
-            )
+                    },
+                    onRelease = {
+                        lifecycle.removeObserver(it)
+                        it.release()
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                AndroidView(
+                    factory = { context ->
+                        WebView(context).apply {
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            webChromeClient = WebChromeClient()
+                            webViewClient = object : WebViewClient() {
+                                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                                    if (request.isForMainFrame) failed = true
+                                }
+                            }
+                            loadUrl("$embed&origin=$Referrer", mapOf("Referer" to Referrer))
+                        }
+                    },
+                    onRelease = { view -> view.destroy() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             // Rounded corners are painted over the square video in the page's colour. Clipping the web view itself to a
             // rounded shape puts it in an offscreen layer, and the video, which the GPU draws apart from the page, goes black.
             val page = c.bg

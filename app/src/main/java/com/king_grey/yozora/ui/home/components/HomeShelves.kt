@@ -99,7 +99,7 @@ fun SectionHeader(
 
 /** Wide cards with a thin progress line along the bottom edge. */
 /** How far a shelf picture slides inside its card from one end of the screen to the other. */
-private val ShelfParallax = 18.dp
+private val ShelfParallax = 24.dp
 
 @Composable
 fun ContinueShelf(

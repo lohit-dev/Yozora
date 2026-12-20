@@ -1,6 +1,8 @@
 package com.king_grey.yozora.ui.library
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -49,6 +51,7 @@ import com.king_grey.yozora.data.models.LibrarySort
 import com.king_grey.yozora.data.models.WatchStatus
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Enter
+import com.king_grey.yozora.ui.components.LocalSharedTransitionScope
 import com.king_grey.yozora.ui.components.MinColumns
 import com.king_grey.yozora.ui.components.PagerTabs
 import com.king_grey.yozora.ui.components.PillButton
@@ -103,7 +106,7 @@ fun LibraryScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun LibraryContent(
     state: LibraryUiState,
@@ -150,19 +153,41 @@ internal fun LibraryContent(
     Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.contentWidth(max = 900.dp).fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection).clearFocusOnScroll(LocalFocusManager.current)) {
             Enter(delayMs = 0, enabled = intro, modifier = Modifier) {
-                // The title bar and the search bar trade places with a short fade and rise, so the bar is not a jump cut.
+                // The search action shares its bounds with the field, so it grows into place instead of being replaced.
                 AnimatedContent(
                     targetState = searching,
                     transitionSpec = {
-                        (fadeIn(tween(Motion.Medium, delayMillis = 60, easing = Motion.Standard)) + slideInVertically(tween(Motion.Medium, easing = Motion.Standard)) { it / 6 }) togetherWith
-                            fadeOut(tween(Motion.Short))
+                        (fadeIn(tween(Motion.Medium, delayMillis = 40, easing = Motion.Standard)) + slideInVertically(tween(Motion.Medium, easing = Motion.Standard)) { it / 10 }) togetherWith
+                            fadeOut(tween(Motion.Short, easing = Motion.Accelerate))
                     },
                     label = "librarySearch",
                 ) { open ->
+                    val searchBounds = LocalSharedTransitionScope.current?.let { sharedScope ->
+                        with(sharedScope) {
+                            Modifier.sharedBounds(
+                                sharedContentState = rememberSharedContentState(key = "library-search-field"),
+                                animatedVisibilityScope = this@AnimatedContent,
+                                boundsTransform = { _, _ -> tween(Motion.Medium, easing = Motion.Standard) },
+                                resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                            )
+                        }
+                    } ?: Modifier
                     if (open) {
-                        LibrarySearchBar(query = state.query, latest = currentQuery, onQueryChange = onSearch, onClose = closeSearch)
+                        LibrarySearchBar(
+                            query = state.query,
+                            latest = currentQuery,
+                            onQueryChange = onSearch,
+                            onClose = closeSearch,
+                            fieldModifier = searchBounds,
+                        )
                     } else {
-                        LibraryTopBar(sort = state.sort, onSortChange = onSelectSort, onSearch = { searching = true }, scrollBehavior = scrollBehavior)
+                        LibraryTopBar(
+                            sort = state.sort,
+                            onSortChange = onSelectSort,
+                            onSearch = { searching = true },
+                            searchModifier = searchBounds,
+                            scrollBehavior = scrollBehavior,
+                        )
                     }
                 }
             }

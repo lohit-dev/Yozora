@@ -2,9 +2,7 @@ package com.king_grey.yozora.ui.details
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 import androidx.core.content.FileProvider
 import android.content.ClipData
@@ -46,6 +44,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -197,6 +196,8 @@ private fun DetailsContent(
 ) {
     val c = Yozora.colors
     val details = ui.fetch.value
+    // Keep the scroll position while the ready Body switches in and out of Crossfade to show the player.
+    val listState = rememberLazyListState()
     val phase = when {
         details != null -> Phase.Ready
         ui.fetch.failed -> Phase.Failed
@@ -214,24 +215,30 @@ private fun DetailsContent(
     val tinted = c.copy(bg = page, surface = surface, surface2 = surface2, btn = button)
     CompositionLocalProvider(LocalYozoraColors provides tinted) {
     Box(modifier.fillMaxSize().background(page)) {
-        Crossfade(
-            targetState = phase,
-            modifier = Modifier.fillMaxSize(),
-            animationSpec = tween(Motion.Medium, easing = Motion.Standard),
-            label = "detailsPhase",
-        ) { shown ->
-            when (shown) {
-                Phase.Loading -> DetailsSkeleton()
-                Phase.Failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(
-                        title = stringResource(R.string.details_error_title),
-                        body = stringResource(R.string.details_error_body),
-                        actionLabel = stringResource(R.string.action_retry),
-                        onAction = onRetry,
-                    )
+        if (phase == Phase.Ready && trailerPlaying) {
+            // Crossfade draws its content in an animated graphics layer. WebView video uses a separate surface and can
+            // stay black when that surface is placed under the layer, even though the player UI and audio work.
+            details?.let { Body(it, ui.entry, actions, overscroll, page, button, listState, trailerPlaying = true) }
+        } else {
+            Crossfade(
+                targetState = phase,
+                modifier = Modifier.fillMaxSize(),
+                animationSpec = tween(Motion.Medium, easing = Motion.Standard),
+                label = "detailsPhase",
+            ) { shown ->
+                when (shown) {
+                    Phase.Loading -> DetailsSkeleton()
+                    Phase.Failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        EmptyState(
+                            title = stringResource(R.string.details_error_title),
+                            body = stringResource(R.string.details_error_body),
+                            actionLabel = stringResource(R.string.action_retry),
+                            onAction = onRetry,
+                        )
+                    }
+                    // `details` is null only while another phase is fading out, so the last one is kept on screen by Crossfade.
+                    Phase.Ready -> details?.let { Body(it, ui.entry, actions, overscroll, page, button, listState, trailerPlaying = false) }
                 }
-                // `details` is null only while another phase is fading out, so the last one is kept on screen by Crossfade.
-                Phase.Ready -> details?.let { Body(it, ui.entry, actions, overscroll, page, button, trailerPlaying) }
             }
         }
         // Over everything, so Back is there while loading, on an error and while the page scrolls.
@@ -302,24 +309,11 @@ private fun Body(
     overscroll: RubberBandOverscroll,
     page: Color,
     button: Color,
+    listState: LazyListState,
     trailerPlaying: Boolean,
 ) {
     var allEpisodes by rememberSaveable(details.id) { mutableStateOf(false) }
     val episodes = if (allEpisodes) details.episodeList else details.episodeList.take(CollapsedEpisodes)
-    val listState = rememberLazyListState()
-    // Items above the trailer: the hero, the story and genres when there are any, the facts, and where to watch.
-    val trailerIndex = 1 + (if (details.synopsis.isNotEmpty()) 1 else 0) + (if (details.genres.isNotEmpty()) 1 else 0) + 1 +
-        (if (details.watch.isNotEmpty()) 1 else 0)
-    val above = with(LocalDensity.current) { 96.dp.roundToPx() }
-    LaunchedEffect(trailerPlaying) {
-        if (!trailerPlaying) return@LaunchedEffect
-        val info = listState.layoutInfo
-        val shown = info.visibleItemsInfo.firstOrNull { it.key == "trailer" }
-        // Already whole on screen: leave the page where it is.
-        if (shown == null || shown.offset < 0 || shown.offset + shown.size > info.viewportEndOffset) {
-            listState.animateScrollToItem(trailerIndex, -above)
-        }
-    }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().contentWidth(max = 720.dp),

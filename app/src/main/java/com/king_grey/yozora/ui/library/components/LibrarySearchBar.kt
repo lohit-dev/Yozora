@@ -25,6 +25,7 @@ fun LibrarySearchBar(
     latest: () -> String,
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
+    fieldModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
 ) {
     val focus: FocusManager = LocalFocusManager.current
@@ -41,7 +42,8 @@ fun LibrarySearchBar(
             onSearch = { focus.clearFocus() },
             hint = stringResource(R.string.library_search_hint),
             height = 48.dp,
-            modifier = Modifier.weight(1f),
+            bare = true,
+            modifier = Modifier.weight(1f).then(fieldModifier),
         )
     }
 }
