@@ -13,7 +13,9 @@ import com.king_grey.yozora.utils.RefreshRequests
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,12 +53,16 @@ class LibraryViewModel @Inject constructor(
     private val sort = MutableStateFlow(LibrarySort.RecentlyUpdated)
     private val query = MutableStateFlow("")
 
+    /** What is filtered by: the typing, after a short pause (cleared at once), so a fast typist filters the lists once. */
+    @OptIn(FlowPreview::class)
+    private val typed: Flow<String> = query.debounce { if (it.isEmpty()) 0L else 150L }
+
     private val pulls = RefreshRequests()
 
     /** The user's titles: loading, loaded, or failed with nothing to show. */
     private val entries: Flow<Fetch<List<LibraryEntry>>> = pulls.fetch { refresh -> repository.entries(refresh) }
 
-    val state: StateFlow<LibraryUiState> = combine(entries, accounts.account, status, sort, query) { fetch, account, status, sort, query ->
+    val state: StateFlow<LibraryUiState> = combine(entries, accounts.account, status, sort, typed) { fetch, account, status, sort, query ->
         val all = fetch.value
         when {
             all != null -> LibraryUiState(
@@ -89,6 +95,9 @@ class LibraryViewModel @Inject constructor(
     fun search(value: String) {
         query.value = value
     }
+
+    /** The text as typed right now, which the field checks its own copy against. */
+    fun currentQuery(): String = query.value
 
     fun selectSort(value: LibrarySort) {
         sort.value = value

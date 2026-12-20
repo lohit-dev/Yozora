@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -31,8 +29,6 @@ import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberRangeSliderState
 import androidx.compose.runtime.Composable
@@ -46,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,6 +51,7 @@ import com.king_grey.yozora.data.models.SearchFilters
 import com.king_grey.yozora.data.models.SearchFormat
 import com.king_grey.yozora.data.models.Season
 import com.king_grey.yozora.ui.components.PillButton
+import com.king_grey.yozora.ui.components.SegmentedControl
 import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
@@ -135,37 +131,14 @@ fun FiltersSheet(
             }
 
             Label(R.string.filters_format)
-            // The design's segmented control (a tray of surface2 with the chosen one lifted to the page colour), built from
-            // Material 3 Expressive connected toggle buttons: the pressed one morphs its corners as it is chosen.
-            Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(c.surface2).padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-            ) {
-                val formats = SearchFormat.entries
-                formats.forEachIndexed { index, format ->
-                    val on = draft.format == format
-                    ToggleButton(
-                        checked = on,
-                        // A second tap on the chosen one clears it: there is no separate "any" segment.
-                        onCheckedChange = { draft = draft.copy(format = if (on) null else format) },
-                        modifier = Modifier.weight(1f).height(40.dp),
-                        shapes = when (index) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            formats.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        colors = ToggleButtonDefaults.colors(
-                            containerColor = Color.Transparent,
-                            contentColor = c.text2,
-                            checkedContainerColor = c.bg,
-                            checkedContentColor = c.text,
-                        ),
-                        contentPadding = PaddingValues(0.dp),
-                    ) {
-                        Text(format.label, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
+            // The design's segmented control. A second tap on the chosen one clears it: there is no separate "any" segment.
+            val formats = SearchFormat.entries
+            SegmentedControl(
+                labels = formats.map { it.label },
+                selected = draft.format?.let { formats.indexOf(it) },
+                onSelect = { index -> draft = draft.copy(format = if (formats[index] == draft.format) null else formats[index]) },
+                modifier = Modifier.padding(top = 10.dp),
+            )
 
             Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(stringResource(R.string.filters_year), style = MaterialTheme.typography.bodySmall, color = c.text2)

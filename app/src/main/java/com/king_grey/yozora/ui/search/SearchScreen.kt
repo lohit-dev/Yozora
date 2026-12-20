@@ -7,8 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import com.king_grey.yozora.data.models.SearchFormat
 import com.king_grey.yozora.data.models.SearchStatus
 import com.king_grey.yozora.data.models.StudioHit
@@ -30,14 +28,8 @@ import com.king_grey.yozora.data.models.CatalogSort
 import com.king_grey.yozora.data.models.SearchFilters
 import com.king_grey.yozora.data.models.Season
 import com.king_grey.yozora.ui.components.SurfaceIconButton
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,9 +53,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -83,17 +72,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
@@ -107,6 +92,8 @@ import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import androidx.compose.ui.layout.layout
 import com.king_grey.yozora.ui.components.EmptyState
+import com.king_grey.yozora.ui.components.YozoraSearchField
+import com.king_grey.yozora.ui.components.clearFocusOnScroll
 import com.king_grey.yozora.ui.components.MinColumns
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.PosterCard
@@ -198,7 +185,7 @@ fun SearchScreen(
                         R.drawable.ic_back, stringResource(R.string.back), leave, size = 44.dp, iconSize = 24.dp,
                         modifier = Modifier.collapse({ typed.value }, horizontal = true).padding(end = 10.dp),
                     )
-                    SearchField(
+                    YozoraSearchField(
                         query = state.query,
                         latest = viewModel::currentQuery,
                         onQueryChange = viewModel::onQueryChange,
@@ -216,7 +203,7 @@ fun SearchScreen(
         }
         Crossfade(
             targetState = phase,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().clearFocusOnScroll(focus),
             animationSpec = tween(Motion.Medium, easing = Motion.Standard),
             label = "searchPhase",
         ) { shown ->
@@ -249,83 +236,6 @@ fun SearchScreen(
                 Phase.Results -> Results(state, viewModel::loadMore, viewModel::setFilters) { id ->
                     viewModel.commit()
                     onOpenTitle(id)
-                }
-            }
-        }
-    }
-}
-
-/**
- * The design's field: 16 dp corner on the surface colour with a hairline, a search icon, and a clear button once typing.
- * It keeps its own text and cursor and tells the view model about changes; the view model's copy comes back a moment
- * later, and taking that back would put the cursor at the front. It only takes the view model's text when that was
- * changed from outside (the back arrow emptying it), which [latest] tells apart from a copy that is merely late.
- */
-@Composable
-private fun SearchField(
-    query: String,
-    latest: () -> String,
-    onQueryChange: (String) -> Unit,
-    onSearch: () -> Unit,
-    hint: String,
-    height: Dp,
-    modifier: Modifier = Modifier,
-) {
-    val c = Yozora.colors
-    val focus = remember { FocusRequester() }
-    // Once per visit to the tab, not on every return from a show's page.
-    var asked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!asked) {
-            asked = true
-            focus.requestFocus()
-        }
-    }
-    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(query)) }
-    LaunchedEffect(query) {
-        val now = latest()
-        if (now != field.text) field = TextFieldValue(now, TextRange(now.length))
-    }
-    Surface(
-        modifier = modifier.fillMaxWidth().height(height),
-        shape = RoundedCornerShape(16.dp),
-        color = c.surface,
-        border = BorderStroke(1.dp, c.text.copy(alpha = 0.10f)),
-    ) {
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = c.text2, modifier = Modifier.size(22.dp))
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (field.text.isEmpty()) {
-                    Text(hint, style = MaterialTheme.typography.bodyLarge, color = c.text2, maxLines = 1)
-                }
-                BasicTextField(
-                    value = field,
-                    onValueChange = { next ->
-                        val changed = next.text != field.text
-                        field = next
-                        if (changed) onQueryChange(next.text)
-                    },
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.text),
-                    cursorBrush = SolidColor(c.text),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-                )
-            }
-            AnimatedVisibility(visible = field.text.isNotEmpty(), enter = scaleIn(spring(stiffness = Spring.StiffnessMedium), initialScale = 0.5f) + fadeIn(), exit = scaleOut(targetScale = 0.5f) + fadeOut()) {
-                Surface(
-                    onClick = {
-                        field = TextFieldValue("")
-                        onQueryChange("")
-                    },
-                    modifier = Modifier.size(28.dp),
-                    shape = CircleShape,
-                    color = Color.Transparent,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.library_search_clear), tint = c.text2, modifier = Modifier.size(20.dp))
-                    }
                 }
             }
         }

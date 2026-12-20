@@ -32,17 +32,14 @@ private const val MaxPullShare = 0.22f
 /** The share of the finger's movement that shows at the very start of a pull; it falls to nothing at the maximum. */
 private const val Resistance = 0.55f
 
-/** How much of the speed a fling arrives at the end with becomes the stretch (px/s into px/s of the spring's kick). */
-private const val FlingKick = 1f
-
 /**
  * Elastic overscroll for every scrolling container in the app, in place of the platform stretch.
  *
  * - While a finger drags past the end, the content follows with growing resistance (it moves less and less per
  *   pixel of finger) and never past [MaxPullShare] of the container.
  * - Dragging back first undoes the stretch one for one, then scrolls normally, so the content never jumps.
- * - On release, or when a fling hits the end, a soft spring pulls it back, carrying the fling's speed into the stretch.
- *   A new touch cancels that spring where it is, so the motion is always interruptible.
+ * - On release a soft spring pulls it back. A fling that reaches the end just stops there: no bounce (that is the
+ *   one thing the platform does that this deliberately does not). A new touch cancels the spring where it is.
  */
 @OptIn(ExperimentalFoundationApi::class)
 class RubberBandOverscroll : OverscrollEffect {
@@ -78,22 +75,21 @@ class RubberBandOverscroll : OverscrollEffect {
         if (pull != Offset.Zero) {
             // Let go while stretched: spring back now. The fling (a snapping row or pager settling on an item can take
             // a second to finish) runs beside it instead of holding the bounce back until it is done.
-            val back = launch { springBack(Offset.Zero) }
+            val back = launch { springBack() }
             performFling(velocity)
             back.join()
         } else {
-            val left = performFling(velocity)
-            if (left != Velocity.Zero) springBack(Offset(left.x * FlingKick, left.y * FlingKick))
+            performFling(velocity)
+            Unit
         }
     }
 
-    /** Spring the stretch to nothing, starting with [kick] px/s of the fling's speed. */
-    private suspend fun springBack(kick: Offset) {
+    /** Spring the stretch to nothing. */
+    private suspend fun springBack() {
         animate(
             typeConverter = Offset.VectorConverter,
             initialValue = pull,
             targetValue = Offset.Zero,
-            initialVelocity = kick,
             // Stiff enough that the stretch shows the moment a fling arrives at the end, not a beat later.
             animationSpec = spring(dampingRatio = 0.72f, stiffness = 700f, visibilityThreshold = Offset(0.5f, 0.5f)),
         ) { value, _ ->

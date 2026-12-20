@@ -1,5 +1,12 @@
 package com.king_grey.yozora.ui.library
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.platform.LocalFocusManager
+import com.king_grey.yozora.ui.components.clearFocusOnScroll
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
@@ -87,6 +94,7 @@ fun LibraryScreen(
         onSelectStatus = viewModel::selectStatus,
         onSelectSort = viewModel::selectSort,
         onSearch = viewModel::search,
+        currentQuery = viewModel::currentQuery,
         onOpenTitle = onOpenTitle,
         onAddAnime = onAddAnime,
         onSignIn = onSignIn,
@@ -107,6 +115,7 @@ internal fun LibraryContent(
     onSignIn: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    currentQuery: () -> String = { state.query },
 ) {
     val c = Yozora.colors
     val pagerState = rememberPagerState(pageCount = { PageCount })
@@ -139,12 +148,22 @@ internal fun LibraryContent(
     BackHandler(enabled = searching, onBack = closeSearch)
 
     Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.contentWidth(max = 900.dp).fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
+        Column(Modifier.contentWidth(max = 900.dp).fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection).clearFocusOnScroll(LocalFocusManager.current)) {
             Enter(delayMs = 0, enabled = intro, modifier = Modifier) {
-                if (searching) {
-                    LibrarySearchBar(query = state.query, onQueryChange = onSearch, onClose = closeSearch)
-                } else {
-                    LibraryTopBar(sort = state.sort, onSortChange = onSelectSort, onSearch = { searching = true }, scrollBehavior = scrollBehavior)
+                // The title bar and the search bar trade places with a short fade and rise, so the bar is not a jump cut.
+                AnimatedContent(
+                    targetState = searching,
+                    transitionSpec = {
+                        (fadeIn(tween(Motion.Medium, delayMillis = 60, easing = Motion.Standard)) + slideInVertically(tween(Motion.Medium, easing = Motion.Standard)) { it / 6 }) togetherWith
+                            fadeOut(tween(Motion.Short))
+                    },
+                    label = "librarySearch",
+                ) { open ->
+                    if (open) {
+                        LibrarySearchBar(query = state.query, latest = currentQuery, onQueryChange = onSearch, onClose = closeSearch)
+                    } else {
+                        LibraryTopBar(sort = state.sort, onSortChange = onSelectSort, onSearch = { searching = true }, scrollBehavior = scrollBehavior)
+                    }
                 }
             }
             Enter(delayMs = 60, enabled = intro, modifier = Modifier.padding(start = Space.Page, end = Space.Page, top = 14.dp)) {

@@ -29,7 +29,6 @@ import com.king_grey.yozora.ui.components.Poster
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,13 +46,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.CastEntry
 import com.king_grey.yozora.ui.components.EmptyState
+import com.king_grey.yozora.ui.components.SegmentedControl
 import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.fadeTop
@@ -147,29 +146,14 @@ fun CastScreen(
     }
 }
 
-/** The design's segmented control: a surface2 track, the chosen half raised to the page colour. */
 @Composable
 private fun Segments(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
-    val c = Yozora.colors
-    Row(modifier.fillMaxWidth().background(c.surface2, RoundedCornerShape(14.dp)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Tab.entries.forEach { tab ->
-            val on = tab == selected
-            Surface(
-                onClick = { onSelect(tab) },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(11.dp),
-                color = if (on) c.bg else androidx.compose.ui.graphics.Color.Transparent,
-            ) {
-                Text(
-                    stringResource(if (tab == Tab.Characters) R.string.cast_characters else R.string.cast_voices),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = if (on) c.text else c.text2,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
-                )
-            }
-        }
-    }
+    SegmentedControl(
+        labels = listOf(stringResource(R.string.cast_characters), stringResource(R.string.cast_voices)),
+        selected = selected.ordinal,
+        onSelect = { onSelect(Tab.entries[it]) },
+        modifier = modifier,
+    )
 }
 
 @Composable
