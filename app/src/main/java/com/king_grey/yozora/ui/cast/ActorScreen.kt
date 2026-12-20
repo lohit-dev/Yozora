@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
@@ -161,7 +162,8 @@ private fun Hero(actor: ActorDetails, overscroll: RubberBandOverscroll) {
     val context = LocalContext.current
     val art = remember(actor.image) { ImageRequest.Builder(context).data(actor.image).crossfade(Motion.Medium).build() }
     Box(Modifier.bleed(Space.Page).height(HeroHeight)) {
-        Box(Modifier.matchParentSize().stretchOnPull(overscroll)) {
+        // Clipped: the enlarged, blurred picture would otherwise spill over the roles below.
+        Box(Modifier.matchParentSize().clipToBounds().stretchOnPull(overscroll)) {
             if (actor.image != null) {
                 // The same picture, enlarged and blurred, is the backdrop: it brings the person's own colours to the page.
                 AsyncImage(
@@ -223,14 +225,15 @@ private fun Fact(text: String) {
 @Composable
 private fun RoleCard(role: VoiceRole, onClick: () -> Unit) {
     val c = Yozora.colors
-    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)) {
+    // Only the poster is rounded: clipping the whole card would shave the first letters off the names.
+    Column(Modifier.clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
             Poster(url = role.cover, radius = 14.dp, modifier = Modifier.fillMaxSize())
             Avatar(
                 role.character.image,
                 role.character.name,
-                44.dp,
-                Modifier.align(Alignment.BottomStart).padding(8.dp).border(2.dp, c.bg, CircleShape),
+                60.dp,
+                Modifier.align(Alignment.BottomStart).padding(10.dp).border(3.dp, c.bg, CircleShape),
             )
         }
         Text(
