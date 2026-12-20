@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.ActorDetails
 import com.king_grey.yozora.data.models.VoiceRole
