@@ -216,6 +216,10 @@
     <string name="character_favorites">Favorites</string>
     <string name="actor_born">born %1$s</string>
     <string name="actor_roles">Voice roles</string>
+    <plurals name="actor_role_count">
+        <item quantity="one">%1$s role</item>
+        <item quantity="other">%1$s roles</item>
+    </plurals>
     <string name="search_recent">Recent searches</string>
     <string name="search_clear_recent">Clear</string>
     <string name="search_trending">Trending searches</string>
