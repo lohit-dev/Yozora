@@ -62,6 +62,7 @@ import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import kotlinx.coroutines.delay
 import java.text.NumberFormat
+import kotlin.ranges.rangeTo
 import kotlin.time.Duration.Companion.milliseconds
 
 /** The design's name for a season: AniList's Fall is Autumn there. */
@@ -171,10 +172,10 @@ fun FiltersSheet(
                 Text("${years.first} \u2013 ${years.last}", style = YozoraText.Mono.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = c.text)
             }
             val rangeState = rememberRangeSliderState(
-                years.first.toFloat(),
-                years.last.toFloat(),
-                last - first - 1,
-                first.toFloat()..last.toFloat(),
+                startValue = years.first.toFloat(),
+                endValue = years.last.toFloat(),
+                steps = last - first - 1,
+                trackRange = first.toFloat()..last.toFloat(),
             )
             RangeSlider(
                 state = rangeState,
@@ -188,8 +189,8 @@ fun FiltersSheet(
                 startThumb = { YearThumb() },
                 endThumb = { YearThumb() },
                 track = { state ->
-                    val lo = (state.activeRangeStart - first) / (last - first).toFloat()
-                    val hi = (state.activeRangeEnd - first) / (last - first).toFloat()
+                    val lo = (state.startValue - first) / (last - first).toFloat()
+                    val hi = (state.endValue - first) / (last - first).toFloat()
                     val idle = c.text.copy(alpha = 0.12f)
                     val active = c.btn
                     Box(
@@ -198,9 +199,6 @@ fun FiltersSheet(
                             drawRect(active, topLeft = Offset(size.width * lo, 0f), size = Size(size.width * (hi - lo), size.height))
                         },
                     )
-                },
-            )
-                    }
                 },
             )
 
