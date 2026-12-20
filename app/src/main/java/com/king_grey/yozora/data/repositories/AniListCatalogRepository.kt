@@ -1,5 +1,6 @@
 package com.king_grey.yozora.data.repositories
 
+import com.king_grey.yozora.data.local.SnapshotStore
 import com.king_grey.yozora.data.models.CatalogPage
 import com.king_grey.yozora.data.models.CatalogSort
 import com.king_grey.yozora.data.models.CatalogSource
@@ -26,6 +27,7 @@ import com.king_grey.yozora.data.remote.anilist.mapping.toResultTitle
 import com.king_grey.yozora.data.remote.anilist.queries.CatalogQuery
 import com.king_grey.yozora.data.remote.anilist.queries.SearchQuery
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -38,6 +40,7 @@ import kotlinx.serialization.json.putJsonArray
 class AniListCatalogRepository @Inject constructor(
     private val client: AniListClient,
     private val clock: Clock,
+    private val snapshots: SnapshotStore,
 ) : CatalogRepository {
 
     override suspend fun page(source: CatalogSource, sort: CatalogSort?, page: Int): CatalogPage {
@@ -82,6 +85,23 @@ class AniListCatalogRepository @Inject constructor(
     }
 
     override suspend fun genreCovers(genres: List<String>): Map<String, String> {
+        // Genres and their best posters hardly ever change, so they are kept for a month and shown at once. One lookup
+        // fills every genre, so the full list and the few on Search's start page share a single saved answer.
+        val saved = snapshots.read(CoversKey, CoversSerializer, CoversMaxAge)?.value.orEmpty()
+        if (genres.all { it in saved }) return genres.associateWith { saved.getValue(it) }
+        val fresh = try {
+            fetchCovers(SearchFilters.AllGenres.union(genres).toList())
+        } catch (e: IOException) {
+            // Offline: whatever was saved, however old, beats plain tiles.
+            val old = snapshots.read(CoversKey, CoversSerializer, Duration.ofDays(3650))?.value.orEmpty()
+            if (old.isEmpty()) throw e
+            return genres.mapNotNull { g -> old[g]?.let { g to it } }.toMap()
+        }
+        snapshots.write(CoversKey, CoversSerializer, saved + fresh)
+        return genres.mapNotNull { g -> fresh[g]?.let { g to it } }.toMap()
+    }
+
+    private suspend fun fetchCovers(genres: List<String>): Map<String, String> {
         // One request, one aliased lookup per genre: g0, g1, ...
         val query = genres.withIndex().joinToString(prefix = "query {\n", postfix = "\n}", separator = "\n") { (i, genre) ->
             "g$i: Page(perPage: 6) { media(type: ANIME, isAdult: false, genre: \"$genre\", sort: POPULARITY_DESC) { coverImage { large extraLarge } } }"
@@ -156,5 +176,8 @@ class AniListCatalogRepository @Inject constructor(
 
         /** A search with fewer matches than this is also tried with the word split. */
         const val FewResults = 8
+        const val CoversKey = "genre-covers"
+        val CoversMaxAge: Duration = Duration.ofDays(30)
+        val CoversSerializer = MapSerializer(String.serializer(), String.serializer())
     }
 }

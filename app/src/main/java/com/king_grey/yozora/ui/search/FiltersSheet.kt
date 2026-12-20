@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
@@ -44,6 +43,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -78,7 +80,7 @@ fun FiltersSheet(
     onDismiss: () -> Unit,
 ) {
     val c = Yozora.colors
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Expanded)
     var moreGenres by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(current) }
     var found by remember { mutableStateOf<Int?>(null) }
@@ -181,13 +183,25 @@ fun FiltersSheet(
                     val high = range.endInclusive.toInt()
                     draft = draft.copy(years = if (low == first && high == last) null else low..high)
                 },
-                colors = SliderDefaults.colors(
-                    thumbColor = c.btn,
-                    activeTrackColor = c.btn,
-                    inactiveTrackColor = c.text.copy(alpha = 0.12f),
-                    activeTickColor = Color.Transparent,
-                    inactiveTickColor = Color.Transparent,
-                ),
+                modifier = Modifier.padding(top = 4.dp),
+                // The design's slider: a thin 4dp track and small round thumbs ringed in the sheet colour.
+                startThumb = { YearThumb() },
+                endThumb = { YearThumb() },
+                track = { state ->
+                    val lo = (state.activeRangeStart - first) / (last - first).toFloat()
+                    val hi = (state.activeRangeEnd - first) / (last - first).toFloat()
+                    val idle = c.text.copy(alpha = 0.12f)
+                    val active = c.btn
+                    Box(
+                        Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).drawBehind {
+                            drawRect(idle)
+                            drawRect(active, topLeft = Offset(size.width * lo, 0f), size = Size(size.width * (hi - lo), size.height))
+                        },
+                    )
+                },
+            )
+                    }
+                },
             )
 
             Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -215,6 +229,12 @@ fun FiltersSheet(
             }
         }
     }
+}
+
+@Composable
+private fun YearThumb() {
+    val c = Yozora.colors
+    Box(Modifier.size(20.dp).clip(CircleShape).background(c.surface).padding(3.dp).clip(CircleShape).background(c.btn))
 }
 
 @Composable

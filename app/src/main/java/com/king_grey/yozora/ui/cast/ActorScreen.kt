@@ -20,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -35,6 +36,7 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.ActorDetails
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Poster
+import com.king_grey.yozora.ui.components.RubberBandOverscroll
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
@@ -87,9 +89,11 @@ fun ActorScreen(
 @Composable
 private fun Content(actor: ActorDetails, onOpenTitle: (Long) -> Unit) {
     val c = Yozora.colors
+    val overscroll = remember { RubberBandOverscroll() }
     LazyColumn(
         Modifier.fillMaxSize().contentWidth(max = 720.dp),
         contentPadding = PaddingValues(start = Space.Page, end = Space.Page, bottom = Space.ScreenBottom),
+        overscrollEffect = overscroll,
     ) {
         item(key = "head") {
             Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {

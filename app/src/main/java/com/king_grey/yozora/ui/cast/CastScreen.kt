@@ -14,10 +14,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import com.king_grey.yozora.ui.components.Poster
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -174,22 +182,25 @@ private fun CastList(
     onOpenActor: (Long) -> Unit,
 ) {
     val c = Yozora.colors
-    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
     // Voice actors lists only the characters someone voices in that language.
     val rows = remember(state.items, tab, english) {
         if (tab == Tab.Voices) state.items.filter { (if (english) it.english else it.japanese) != null } else state.items
     }
-    PrefetchWhenNearEnd(listState, state, onLoadMore)
+    PrefetchWhenNearEnd(gridState, state, onLoadMore)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.contentWidth(max = 720.dp).fillMaxSize().fadeTop(listState),
-            contentPadding = PaddingValues(start = Space.Page, end = Space.Page, top = 6.dp, bottom = Space.ScreenBottom),
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 148.dp),
+            state = gridState,
+            modifier = Modifier.contentWidth(max = 720.dp).fillMaxSize().fadeTop(gridState),
+            contentPadding = PaddingValues(start = Space.Page, end = Space.Page, top = 10.dp, bottom = Space.ScreenBottom),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            itemsIndexed(rows, key = { _, e -> tab.name + e.character.id }, contentType = { _, _ -> "cast" }) { _, entry ->
-                if (tab == Tab.Characters) CharacterRow(entry, onOpenCharacter) else VoiceRow(entry, english, onOpenActor)
+            items(rows, key = { e -> tab.name + e.character.id }, contentType = { "cast" }) { entry ->
+                if (tab == Tab.Characters) CharacterCard(entry, onOpenCharacter) else VoiceCard(entry, english, onOpenActor)
             }
-            item(key = "footer", contentType = "footer") {
+            item(key = "footer", span = { GridItemSpan(maxLineSpan) }, contentType = "footer") {
                 Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
                     when {
                         state.moreFailed -> TextButton(onClick = onLoadMore) {
@@ -203,36 +214,69 @@ private fun CastList(
     }
 }
 
+/** A portrait picture with a name and one quiet line under it. */
 @Composable
-private fun CharacterRow(entry: CastEntry, onOpen: (Long) -> Unit) {
+private fun PersonCard(image: String?, name: String, line: String?, tag: String?, onClick: () -> Unit) {
     val c = Yozora.colors
+    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f)) {
+            if (image != null) {
+                Poster(url = image, radius = 14.dp, modifier = Modifier.fillMaxSize())
+            } else {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(c.surface2), contentAlignment = Alignment.Center) {
+                    Avatar(null, name, 56.dp)
+                }
+            }
+            if (tag != null) {
+                // Small dark tag, like the episode tag on a poster: always light on dark.
+                Text(
+                    tag,
+                    style = YozoraText.Mono.copy(fontSize = 11.sp),
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+        Text(
+            name,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = c.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        if (line != null) {
+            Text(line, style = MaterialTheme.typography.bodySmall, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun CharacterCard(entry: CastEntry, onOpen: (Long) -> Unit) {
     val voice = entry.japanese?.name
-    PersonRow(
+    PersonCard(
         image = entry.character.image,
         name = entry.character.name,
-        subtitle = voice?.let { stringResource(R.string.cast_voiced_by, it) },
+        line = voice?.let { stringResource(R.string.cast_voiced_by, it) } ?: entry.role,
+        tag = entry.role.takeIf { voice != null },
         onClick = { onOpen(entry.character.id) },
-    ) {
-        entry.role?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.text2) }
-    }
+    )
 }
 
 @Composable
-private fun VoiceRow(entry: CastEntry, english: Boolean, onOpen: (Long) -> Unit) {
-    val c = Yozora.colors
+private fun VoiceCard(entry: CastEntry, english: Boolean, onOpen: (Long) -> Unit) {
     val actor = (if (english) entry.english else entry.japanese) ?: return
-    PersonRow(
+    PersonCard(
         image = actor.image,
         name = actor.name,
-        subtitle = stringResource(R.string.cast_as, entry.character.name),
+        line = stringResource(R.string.cast_as, entry.character.name),
+        tag = stringResource(if (english) R.string.cast_en else R.string.cast_jp),
         onClick = { onOpen(actor.id) },
-    ) {
-        Text(stringResource(if (english) R.string.cast_en else R.string.cast_jp), style = YozoraText.Mono.copy(fontSize = 12.sp), color = c.text2)
-    }
+    )
 }
 
 @Composable
-private fun PrefetchWhenNearEnd(listState: LazyListState, state: CastUiState, onLoadMore: () -> Unit) {
+private fun PrefetchWhenNearEnd(listState: LazyGridState, state: CastUiState, onLoadMore: () -> Unit) {
     val nearEnd by remember(listState) {
         derivedStateOf {
             val info = listState.layoutInfo

@@ -2,11 +2,8 @@ package com.king_grey.yozora.ui.details
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 import androidx.core.content.FileProvider
@@ -215,8 +212,6 @@ private fun DetailsContent(
     val surface2 by animateColorAsState(tint?.surface2 ?: c.surface2, tween(Motion.Medium), label = "detailsSurface2")
     // Every card, chip and button below reads the theme's colours, so the tint replaces them for this screen only.
     val tinted = c.copy(bg = page, surface = surface, surface2 = surface2, btn = button)
-    // Everything but the trailer steps back while it plays.
-    val dim = animateFloatAsState(if (trailerPlaying) 0.25f else 1f, tween(Motion.Medium, easing = Motion.Standard), label = "detailsDim")
     CompositionLocalProvider(LocalYozoraColors provides tinted) {
     Box(modifier.fillMaxSize().background(page)) {
         Crossfade(
@@ -236,12 +231,12 @@ private fun DetailsContent(
                     )
                 }
                 // `details` is null only while another phase is fading out, so the last one is kept on screen by Crossfade.
-                Phase.Ready -> details?.let { Body(it, ui.entry, actions, overscroll, page, button, trailerPlaying, dim) }
+                Phase.Ready -> details?.let { Body(it, ui.entry, actions, overscroll, page, button, trailerPlaying) }
             }
         }
         // Over everything, so Back is there while loading, on an error and while the page scrolls.
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.Page, vertical = 8.dp).dimmed(dim),
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.Page, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             GlassButton(R.drawable.ic_back, stringResource(R.string.back), onBack)
@@ -308,7 +303,6 @@ private fun Body(
     page: Color,
     button: Color,
     trailerPlaying: Boolean,
-    dim: State<Float>,
 ) {
     var allEpisodes by rememberSaveable(details.id) { mutableStateOf(false) }
     val episodes = if (allEpisodes) details.episodeList else details.episodeList.take(CollapsedEpisodes)
@@ -332,14 +326,14 @@ private fun Body(
         contentPadding = PaddingValues(bottom = Space.ScreenBottom),
         overscrollEffect = overscroll,
     ) {
-        item(key = "hero") { Hero(details, entry, actions.onList, actions.onTrailer, overscroll, page, button, Modifier.dimmed(dim)) }
+        item(key = "hero") { Hero(details, entry, actions.onList, actions.onTrailer, overscroll, page, button, Modifier) }
         if (details.synopsis.isNotEmpty()) {
-            item(key = "synopsis") { Synopsis(details.synopsis, Modifier.dimmed(dim).padding(horizontal = Space.Page)) }
+            item(key = "synopsis") { Synopsis(details.synopsis, Modifier.padding(horizontal = Space.Page)) }
         }
         if (details.genres.isNotEmpty()) {
             item(key = "genres") {
                 Row(
-                    Modifier.dimmed(dim).fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page).padding(top = 14.dp),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page).padding(top = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // A genre is a way into the rest of the app: it opens that genre's list.
@@ -347,10 +341,10 @@ private fun Body(
                 }
             }
         }
-        item(key = "facts") { Facts(details, Modifier.dimmed(dim).padding(horizontal = Space.Page).padding(top = 18.dp)) }
+        item(key = "facts") { Facts(details, Modifier.padding(horizontal = Space.Page).padding(top = 18.dp)) }
         if (details.watch.isNotEmpty()) {
             item(key = "watch") {
-                Column(Modifier.dimmed(dim).padding(top = 28.dp)) {
+                Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_where_to_watch))
                     WatchLinks(details, Modifier.padding(top = Space.Header))
                 }
@@ -366,16 +360,16 @@ private fun Body(
         }
         if (details.episodeList.isNotEmpty()) {
             item(key = "episodes-title") {
-                SectionHeader(stringResource(R.string.details_episodes_title), Modifier.dimmed(dim).padding(top = 28.dp))
+                SectionHeader(stringResource(R.string.details_episodes_title), Modifier.padding(top = 28.dp))
             }
             items(episodes, key = { "episode-" + it.url }, contentType = { "episode" }) { episode ->
-                EpisodeRow(episode, Modifier.dimmed(dim).padding(horizontal = Space.Page).padding(top = 12.dp))
+                EpisodeRow(episode, Modifier.padding(horizontal = Space.Page).padding(top = 12.dp))
             }
             if (details.episodeList.size > CollapsedEpisodes) {
                 item(key = "episodes-toggle") {
                     TextButton(
                         onClick = { allEpisodes = !allEpisodes },
-                        modifier = Modifier.dimmed(dim).padding(horizontal = Space.Page - 12.dp).animateItem(),
+                        modifier = Modifier.padding(horizontal = Space.Page - 12.dp).animateItem(),
                     ) {
                         Text(
                             if (allEpisodes) stringResource(R.string.details_fewer_episodes) else stringResource(R.string.details_all_episodes, details.episodeList.size),
@@ -388,7 +382,7 @@ private fun Body(
         }
         if (details.cast.isNotEmpty()) {
             item(key = "cast") {
-                Column(Modifier.dimmed(dim).padding(top = 28.dp)) {
+                Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_cast), actionLabel = stringResource(R.string.home_see_all), onAction = actions.onCast)
                     Cast(details.cast, actions.onCharacter, Modifier.padding(top = 14.dp))
                 }
@@ -396,7 +390,7 @@ private fun Body(
         }
         if (details.related.isNotEmpty()) {
             item(key = "related") {
-                Column(Modifier.dimmed(dim).padding(top = 28.dp)) {
+                Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_related), actionLabel = stringResource(R.string.home_see_all).takeIf { details.related.size > ShelfSize }, onAction = { actions.onSeeAll(TitleList.Related) })
                     PosterShelf(details.related.take(ShelfSize), 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))
                 }
@@ -404,7 +398,7 @@ private fun Body(
         }
         if (details.similar.isNotEmpty()) {
             item(key = "similar") {
-                Column(Modifier.dimmed(dim).padding(top = 28.dp)) {
+                Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_similar), actionLabel = stringResource(R.string.home_see_all).takeIf { details.similar.size > ShelfSize }, onAction = { actions.onSeeAll(TitleList.Similar) })
                     PosterShelf(details.similar.take(ShelfSize), 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))
                 }
@@ -430,12 +424,10 @@ private fun WatchLinks(details: TitleDetails, modifier: Modifier = Modifier) {
     }
 }
 
-/** Steps a piece of the page back while the trailer plays; reads the animation in the draw phase, so it never recomposes. */
-private fun Modifier.dimmed(alpha: State<Float>): Modifier = graphicsLayer { this.alpha = alpha.value }
 
 /**
  * The trailer's picture at 16:9 with a play button on it. Tapping plays the trailer in this very spot: the picture is
- * swapped for the player and the rest of the page dims.
+ * swapped for the player, and nothing else on the page changes.
  */
 @Composable
 private fun TrailerCard(trailer: Trailer, playing: Boolean, onPlay: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {

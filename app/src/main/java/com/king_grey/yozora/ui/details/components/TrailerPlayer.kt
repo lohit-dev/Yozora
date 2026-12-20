@@ -1,7 +1,6 @@
 package com.king_grey.yozora.ui.details.components
 
 import android.annotation.SuppressLint
-import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -65,8 +64,6 @@ fun TrailerPlayer(trailer: Trailer, embed: String, onStop: () -> Unit, modifier:
                 factory = { context ->
                     WebView(context).apply {
                         setBackgroundColor(android.graphics.Color.BLACK)
-                        // Video is drawn by the GPU; a software layer gives the black frame.
-                        setLayerType(View.LAYER_TYPE_HARDWARE, null)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.mediaPlaybackRequiresUserGesture = false

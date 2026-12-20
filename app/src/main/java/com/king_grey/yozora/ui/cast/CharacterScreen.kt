@@ -49,7 +49,9 @@ import com.king_grey.yozora.data.models.CharacterDetails
 import com.king_grey.yozora.data.models.FactKind
 import com.king_grey.yozora.data.models.Person
 import com.king_grey.yozora.ui.components.EmptyState
+import com.king_grey.yozora.ui.components.RubberBandOverscroll
 import com.king_grey.yozora.ui.components.contentWidth
+import com.king_grey.yozora.ui.components.stretchOnPull
 import com.king_grey.yozora.ui.details.GlassButton
 import com.king_grey.yozora.ui.details.OnArt
 import com.king_grey.yozora.ui.details.Synopsis
@@ -112,9 +114,16 @@ private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, on
     val c = Yozora.colors
     val context = LocalContext.current
     val art = remember(character.image) { ImageRequest.Builder(context).data(character.image).crossfade(Motion.Medium).build() }
-    LazyColumn(Modifier.fillMaxSize().contentWidth(max = 720.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Space.ScreenBottom)) {
+    val overscroll = remember { RubberBandOverscroll() }
+    LazyColumn(
+        Modifier.fillMaxSize().contentWidth(max = 720.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Space.ScreenBottom),
+        overscrollEffect = overscroll,
+    ) {
         item(key = "hero") {
             Box(Modifier.fillMaxWidth().height(HeroHeight)) {
+                // Picture and shade stretch together on a pull, as on the title page.
+                Box(Modifier.matchParentSize().stretchOnPull(overscroll)) {
                 if (character.image != null) {
                     AsyncImage(art, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
                 }
@@ -132,6 +141,7 @@ private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, on
                 )
                 // The picture's last pixel row can show as a faint line along the seam where the next block starts: a solid strip covers it.
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).offset(y = 1.dp).background(c.bg))
+                }
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = Space.Page).padding(bottom = 4.dp)) {
                     character.role?.let { role ->
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

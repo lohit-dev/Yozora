@@ -2,10 +2,6 @@ package com.king_grey.yozora.ui.search
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -99,6 +95,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -179,23 +178,26 @@ fun SearchScreen(
             Column(Modifier.padding(horizontal = Space.Page)) {
                 // One field for both looks. If typing swapped it for another instance (a different spot in the tree), the
                 // new one would start with the cursor at the front and the next letter would land before the first.
-                AnimatedVisibility(visible = !typing, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                    Text(
-                        stringResource(R.string.tab_search),
-                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp),
-                        color = c.text,
-                        modifier = Modifier.padding(top = 16.dp).semantics { heading() },
-                    )
-                }
-                val fieldHeight by animateDpAsState(if (typing) 48.dp else 52.dp, tween(Motion.Medium, easing = Motion.Standard), label = "fieldHeight")
+                // Every piece of the header follows these springs, so the title folds away, the back arrow opens and the
+                // field settles together, and a tap mid-way turns them around from where they are (nothing restarts).
+                val fold = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+                val typed = animateFloatAsState(if (typing) 1f else 0f, fold, label = "headerTyped")
+                val chips = animateFloatAsState(if (!typing || state.studioMode) 1f else 0f, fold, label = "headerChips")
+                val fieldHeight by animateDpAsState(if (typing) 48.dp else 52.dp, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow), label = "fieldHeight")
+                Text(
+                    stringResource(R.string.tab_search),
+                    style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp),
+                    color = c.text,
+                    modifier = Modifier.collapse({ 1f - typed.value }).padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
+                )
                 Row(
-                    Modifier.padding(top = if (typing) 8.dp else 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Modifier.padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AnimatedVisibility(visible = typing, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
-                        SurfaceIconButton(R.drawable.ic_back, stringResource(R.string.back), leave, size = 44.dp, iconSize = 24.dp)
-                    }
+                    SurfaceIconButton(
+                        R.drawable.ic_back, stringResource(R.string.back), leave, size = 44.dp, iconSize = 24.dp,
+                        modifier = Modifier.collapse({ typed.value }, horizontal = true).padding(end = 10.dp),
+                    )
                     SearchField(
                         query = state.query,
                         latest = viewModel::currentQuery,
@@ -205,12 +207,11 @@ fun SearchScreen(
                         height = fieldHeight,
                         modifier = Modifier.weight(1f),
                     )
+                    Spacer(Modifier.width(10.dp))
                     FilterButton(state.filters.count, fieldHeight) { showFilters = true }
                 }
                 // The design's scope chips, under the field while nothing is being searched for.
-                AnimatedVisibility(visible = !typing || state.studioMode, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                    ScopeChips(state, viewModel)
-                }
+                ScopeChips(state, viewModel, Modifier.collapse({ chips.value }))
             }
         }
         Crossfade(
@@ -333,7 +334,7 @@ private fun SearchField(
 
 /** The design's All / Airing / Movies / Upcoming / Studios row. The first four are quick filters; Studios searches studios instead. */
 @Composable
-private fun ScopeChips(state: SearchUiState, viewModel: SearchViewModel) {
+private fun ScopeChips(state: SearchUiState, viewModel: SearchViewModel, modifier: Modifier = Modifier) {
     val filters = state.filters
     val studios = state.studioMode
     val all = !studios && filters.status == null && filters.format != SearchFormat.Movie
@@ -353,7 +354,7 @@ private fun ScopeChips(state: SearchUiState, viewModel: SearchViewModel) {
         },
         Triple(R.string.scope_studios, studios) { viewModel.setStudioMode(!studios) },
     )
-    Row(Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         chips.forEach { (label, on, tap) -> YozoraFilterChip(stringResource(label), on, tap) }
     }
 }
@@ -654,3 +655,22 @@ private fun PrefetchWhenNearEnd(gridState: LazyGridState, state: SearchUiState, 
         if (nearEnd && state.hasNext && !state.loadingMore && !state.moreFailed) onLoadMore()
     }
 }
+
+/**
+ * Shows a piece of the header at [open] (1 = whole, 0 = gone) of its height, or of its width when [horizontal]. It is
+ * measured at full size and only the space it takes and its opacity follow [open], read while laying out so the
+ * animation never recomposes anything.
+ */
+private fun Modifier.collapse(open: () -> Float, horizontal: Boolean = false): Modifier = this
+    .layout { measurable, constraints ->
+        val f = open().coerceIn(0f, 1f)
+        val loose = if (horizontal) constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity) else constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        val placeable = measurable.measure(loose)
+        val width = if (horizontal) (placeable.width * f).roundToInt() else placeable.width
+        val height = if (horizontal) placeable.height else (placeable.height * f).roundToInt()
+        layout(width, height) { placeable.placeRelative(0, 0) }
+    }
+    .graphicsLayer {
+        alpha = open().coerceIn(0f, 1f)
+        clip = true
+    }
