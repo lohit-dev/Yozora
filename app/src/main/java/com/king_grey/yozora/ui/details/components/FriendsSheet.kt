@@ -8,10 +8,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -33,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,17 +58,25 @@ import com.king_grey.yozora.ui.library.label
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
-import com.king_grey.yozora.ui.theme.YozoraText
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val FaceSize = 30.dp
-private val FaceStep = 22.dp
+private val Block = 24.dp
+
+/** Even-width digits in the app's own typeface, so "8.0" keeps its natural spacing instead of the mono font's wide point. */
+private val Figures = TextStyle(fontFeatureSettings = "tnum")
+
+private fun Double.oneDecimal(): String = String.format(Locale.ROOT, "%.1f", this)
+
+/** A face and where it stands: [x] is its centre along the scale, [row] how many faces below it share that spot. */
+private data class Placed(val friend: Friend, val x: Dp, val row: Int)
 
 /**
- * Friends laid out on the 1 to 10 scale itself: each face stands over the rating it gave and ties stack upward,
- * so the shape of the crowd (everyone loved it, or opinions split) reads before a single name does.
- * Tap a face to see who it is and what they wrote down.
+ * Friends laid out on the 1 to 10 scale itself: each face stands over the rating it gave, to the decimal, and faces
+ * that would touch stack upward, so the shape of the crowd (everyone loved it, or opinions split) reads before a
+ * single name does. Tap a face to see who it is and what they wrote down.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,7 +85,6 @@ fun FriendsSheet(friends: List<Friend>, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val rated = remember(friends) { friends.filter { it.score != null }.sortedByDescending { it.score } }
     val unrated = remember(friends) { friends.filter { it.score == null } }
-    val columns = remember(rated) { rated.groupBy { (it.score ?: 0.0).roundToInt().coerceIn(1, 10) } }
     var selectedId by rememberSaveable { mutableStateOf((rated.firstOrNull() ?: friends.first()).id) }
     val selected = friends.firstOrNull { it.id == selectedId } ?: friends.first()
     ModalBottomSheet(
@@ -89,70 +101,109 @@ fun FriendsSheet(friends: List<Friend>, onDismiss: () -> Unit) {
                 modifier = Modifier.semantics { heading() },
             )
             if (rated.isNotEmpty()) {
-                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
+                val average = rated.mapNotNull { it.score }.average()
+                // Baseline to baseline, so the caption sits on the number's line rather than under its descender space.
+                Row(Modifier.padding(top = 4.dp)) {
                     Text(
-                        String.format(Locale.ROOT, "%.1f", rated.mapNotNull { it.score }.average()),
-                        style = YozoraText.Mono.copy(fontSize = 52.sp, fontWeight = FontWeight.Medium),
+                        average.oneDecimal(),
+                        style = MaterialTheme.typography.displayMedium.merge(Figures).copy(fontSize = 56.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp),
                         color = c.text,
+                        // The digit's own side bearing pushes it in from the "Friends" label above; this lines the two edges up.
+                        modifier = Modifier.offset(x = (-2).dp).alignByBaseline(),
                     )
                     Text(
                         pluralStringResource(R.plurals.details_friends_rated, rated.size, rated.size),
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.text2,
-                        modifier = Modifier.padding(start = 12.dp, bottom = 10.dp),
+                        modifier = Modifier.padding(start = 10.dp).alignByBaseline(),
                     )
                 }
-                Spread(columns, selected, onSelect = { selectedId = it.id })
+                Spread(rated, average, selected, onSelect = { selectedId = it.id }, Modifier.padding(top = Block))
             }
             if (unrated.isNotEmpty()) {
                 Row(
-                    Modifier.padding(top = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Modifier.padding(top = Block).height(FaceSize),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.details_friend_unrated), style = MaterialTheme.typography.bodySmall, color = c.text2)
-                    Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
-                        unrated.forEach { friend -> Face(friend, friend.id == selected.id, { selectedId = friend.id }, size = 28.dp) }
+                    Text(stringResource(R.string.details_friend_unrated), style = MaterialTheme.typography.bodyMedium, color = c.text2)
+                    Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
+                        unrated.forEach { friend -> Face(friend, friend.id == selected.id, { selectedId = friend.id }) }
                     }
                 }
             }
             Crossfade(
                 targetState = selected,
                 animationSpec = tween(Motion.Short),
-                modifier = Modifier.padding(top = 20.dp),
+                modifier = Modifier.padding(top = Block),
                 label = "friend",
             ) { friend -> Detail(friend) }
         }
     }
 }
 
-/** The scale: a face over its rating, ties stacked upward, and the numbers 1 to 10 along a hairline underneath. */
+/**
+ * The scale. The 1 and the 10 sit half a face in from the edges, so a face over either is not cut off and the numbers
+ * underneath stay centred on the faces above them. The short bar on the line is the average.
+ */
 @Composable
-private fun Spread(columns: Map<Int, List<Friend>>, selected: Friend, onSelect: (Friend) -> Unit) {
+private fun Spread(rated: List<Friend>, average: Double, selected: Friend, onSelect: (Friend) -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    val tallest = columns.values.maxOfOrNull { it.size } ?: 1
-    val height = FaceSize + FaceStep * (tallest - 1)
-    val selectedBucket = columns.entries.firstOrNull { (_, list) -> list.any { it.id == selected.id } }?.key
-    Column(Modifier.padding(top = 20.dp)) {
-        Row(Modifier.fillMaxWidth()) {
-            for (bucket in 1..10) {
-                Box(Modifier.weight(1f).height(height), contentAlignment = Alignment.BottomCenter) {
-                    columns[bucket].orEmpty().forEachIndexed { index, friend ->
-                        Face(friend, friend.id == selected.id, { onSelect(friend) }, Modifier.offset(y = -FaceStep * index))
-                    }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val inset = FaceSize / 2
+        val track = maxWidth - inset * 2
+        fun xOf(score: Double): Dp = inset + track * (((score - 1.0) / 9.0).coerceIn(0.0, 1.0)).toFloat()
+
+        val placed = remember(rated, track) {
+            val rows = mutableListOf<MutableList<Float>>()
+            rated.sortedBy { it.score }.map { friend ->
+                val x = xOf(friend.score ?: 1.0)
+                // The first row where nothing is within a face's width; ties and near-ties therefore climb.
+                var row = rows.indexOfFirst { taken -> taken.none { abs(it - x.value) < FaceSize.value * 0.85f } }
+                if (row < 0) {
+                    rows.add(mutableListOf())
+                    row = rows.lastIndex
                 }
+                rows[row].add(x.value)
+                Placed(friend, x, row)
             }
         }
-        Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(1.dp).background(c.line))
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-            for (bucket in 1..10) {
-                Text(
-                    bucket.toString(),
-                    style = YozoraText.Mono.copy(fontSize = 11.sp),
-                    color = if (bucket == selectedBucket) c.text else c.text2,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
+        val step = 22.dp
+        val height = FaceSize + step * ((placed.maxOfOrNull { it.row } ?: 0))
+        Column {
+            Box(Modifier.fillMaxWidth().height(height)) {
+                placed.forEach { (friend, x, row) ->
+                    Face(
+                        friend,
+                        friend.id == selected.id,
+                        { onSelect(friend) },
+                        Modifier.align(Alignment.BottomStart).offset(x = x - FaceSize / 2, y = -step * row).zIndex(if (friend.id == selected.id) 1f else 0f),
+                    )
+                }
+            }
+            Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(10.dp)) {
+                Box(Modifier.align(Alignment.Center).fillMaxWidth().height(1.dp).background(c.line))
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = xOf(average) - 1.dp)
+                        .width(2.dp)
+                        .fillMaxHeight()
+                        .background(c.text, RoundedCornerShape(1.dp)),
                 )
+            }
+            val selectedTick = selected.score?.roundToInt()
+            Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(16.dp)) {
+                for (tick in 1..10) {
+                    Text(
+                        tick.toString(),
+                        style = MaterialTheme.typography.labelSmall.merge(Figures),
+                        color = if (tick == selectedTick) c.text else c.text2,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.align(Alignment.TopStart).offset(x = xOf(tick.toDouble()) - 12.dp).width(24.dp),
+                    )
+                }
             }
         }
     }
@@ -160,13 +211,13 @@ private fun Spread(columns: Map<Int, List<Friend>>, selected: Friend, onSelect: 
 
 /** One friend's picture: ringed in the sheet's colour so overlaps cut cleanly, in the text colour when chosen, softer when not. */
 @Composable
-private fun Face(friend: Friend, chosen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = FaceSize) {
+private fun Face(friend: Friend, chosen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    val alpha by animateFloatAsState(if (chosen) 1f else 0.55f, tween(Motion.Short), label = "faceAlpha")
+    val alpha by animateFloatAsState(if (chosen) 1f else 0.6f, tween(Motion.Short), label = "faceAlpha")
     Avatar(
         friend.avatar,
         friend.name,
-        size,
+        FaceSize,
         modifier
             .graphicsLayer { this.alpha = alpha }
             .border(2.dp, if (chosen) c.text else c.surface, CircleShape)
@@ -179,8 +230,9 @@ private fun Face(friend: Friend, chosen: Boolean, onClick: () -> Unit, modifier:
 @Composable
 private fun Detail(friend: Friend) {
     val c = Yozora.colors
+    // Concentric: the card's corner is the picture's radius plus the padding around it.
     Row(
-        Modifier.fillMaxWidth().background(c.surface2, RoundedCornerShape(20.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().background(c.surface2, RoundedCornerShape(40.dp)).padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -201,7 +253,7 @@ private fun Detail(friend: Friend) {
         if (score != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_star), contentDescription = null, tint = c.text, modifier = Modifier.size(18.dp))
-                Text(String.format(Locale.ROOT, "%.1f", score), style = YozoraText.Mono.copy(fontSize = 24.sp), color = c.text)
+                Text(score.oneDecimal(), style = MaterialTheme.typography.headlineSmall.merge(Figures), color = c.text)
             }
         } else {
             Text(stringResource(R.string.details_friend_unrated), style = MaterialTheme.typography.bodyMedium, color = c.text2)
