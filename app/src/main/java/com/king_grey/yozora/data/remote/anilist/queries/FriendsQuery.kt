@@ -6,6 +6,9 @@ query Friends($id: Int) {
   Page(page: 1, perPage: 12) {
     pageInfo { total }
     mediaList(mediaId: $id, isFollowing: true, sort: UPDATED_TIME_DESC) {
+      status
+      score(format: POINT_10_DECIMAL)
+      progress
       user { id name avatar { large } }
     }
   }

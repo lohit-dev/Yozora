@@ -11,4 +11,9 @@ class FriendsResponse(@SerialName("Page") val page: FriendsPage = FriendsPage())
 class FriendsPage(val pageInfo: PageInfo = PageInfo(), val mediaList: List<FriendEntry> = emptyList())
 
 @Serializable
-class FriendEntry(val user: Viewer? = null)
+class FriendEntry(
+    val status: String? = null,
+    val score: Double? = null,
+    val progress: Int? = null,
+    val user: Viewer? = null,
+)

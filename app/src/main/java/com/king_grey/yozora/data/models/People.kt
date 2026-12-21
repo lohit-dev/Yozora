@@ -37,10 +37,23 @@ data class ActorDetails(
     val born: String?,
     val total: Int,
     val roles: List<VoiceRole>,
+    /** More roles wait on the next page. */
+    val hasNext: Boolean = false,
 )
 
 /** One part an actor played: [character] in the show [title]. */
-data class VoiceRole(val character: Person, val titleId: Long, val title: String, val cover: String)
+data class VoiceRole(val character: Person, val titleId: Long, val title: String, val cover: String) {
+    /** One part of one show; what lists key on. */
+    val key: String get() = "$titleId-${character.id}"
+}
 
 /** Someone the signed-in user follows on AniList who has a show on their list. */
-data class Friend(val id: Long, val name: String, val avatar: String?)
+data class Friend(
+    val id: Long,
+    val name: String,
+    val avatar: String?,
+    val status: WatchStatus? = null,
+    /** What they rated it, 0 to 10; null when they have not scored it. */
+    val score: Double? = null,
+    val progress: Int = 0,
+)

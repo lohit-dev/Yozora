@@ -102,7 +102,7 @@ fun StaffFull.toActor(): ActorDetails? {
         val title = show.title.display ?: return@mapNotNull null
         val character = edge.characters.firstNotNullOfOrNull { it.toPerson() } ?: return@mapNotNull null
         VoiceRole(character, show.id, title, show.coverImage?.poster().orEmpty())
-    }
+    }.distinctBy { it.key }
     return ActorDetails(
         id = id,
         name = label,
@@ -112,5 +112,6 @@ fun StaffFull.toActor(): ActorDetails? {
         born = dateOfBirth?.toBorn(),
         total = characterMedia?.pageInfo?.total ?: roles.size,
         roles = roles,
+        hasNext = characterMedia?.pageInfo?.hasNextPage == true,
     )
 }

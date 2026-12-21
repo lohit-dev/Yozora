@@ -22,6 +22,6 @@ interface DetailsRepository {
     /** A character's page; fails with an IOException when AniList has none. */
     suspend fun character(id: Long): CharacterDetails
 
-    /** A voice actor's page; fails with an IOException when AniList has none. */
-    suspend fun actor(id: Long): ActorDetails
+    /** One page (from 1) of a voice actor's page, 25 roles each; fails with an IOException when AniList has none. */
+    suspend fun actor(id: Long, page: Int = 1): ActorDetails
 }

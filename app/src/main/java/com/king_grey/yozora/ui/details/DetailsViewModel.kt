@@ -80,7 +80,8 @@ class DetailsViewModel @Inject constructor(
             emit(emptyList())
             if (userId != null) {
                 try {
-                    emit(details.friends(id))
+                    // AniList counts the viewer among the people they follow; the user knows their own rating.
+                    emit(details.friends(id).filter { it.id != userId })
                 } catch (_: IOException) {
                     // Left out; the facts card is complete without it.
                 }

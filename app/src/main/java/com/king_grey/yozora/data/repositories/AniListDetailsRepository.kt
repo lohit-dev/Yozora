@@ -12,6 +12,7 @@ import com.king_grey.yozora.data.remote.anilist.dto.CharacterResponse
 import com.king_grey.yozora.data.remote.anilist.dto.StaffResponse
 import com.king_grey.yozora.data.remote.anilist.dto.DetailsResponse
 import com.king_grey.yozora.data.remote.anilist.mapping.toActor
+import com.king_grey.yozora.data.remote.anilist.mapping.toWatchStatus
 import com.king_grey.yozora.data.remote.anilist.mapping.toCastPage
 import com.king_grey.yozora.data.remote.anilist.mapping.toCharacter
 import com.king_grey.yozora.data.remote.anilist.mapping.toDetails
@@ -68,7 +69,17 @@ class AniListDetailsRepository @Inject constructor(
     override suspend fun friends(id: Long): List<Friend> {
         val reply = client.query(FriendsQuery, buildJsonObject { put("id", id) }, FriendsResponse.serializer(), authorized = true)
         return reply.page.mediaList.mapNotNull { entry ->
-            entry.user?.let { Friend(it.id, it.name, it.avatar?.large) }
+            entry.user?.let {
+                Friend(
+                    id = it.id,
+                    name = it.name,
+                    avatar = it.avatar?.large,
+                    status = entry.status?.toWatchStatus(),
+                    // AniList stores 0 for "not scored".
+                    score = entry.score?.takeIf { score -> score > 0 },
+                    progress = entry.progress ?: 0,
+                )
+            }
         }.distinctBy { it.id }
     }
 
@@ -78,8 +89,15 @@ class AniListDetailsRepository @Inject constructor(
             ?: throw AniListException("AniList has no character $id")
     }
 
-    override suspend fun actor(id: Long): ActorDetails {
-        val reply = client.query(StaffQuery, buildJsonObject { put("id", id) }, StaffResponse.serializer())
+    override suspend fun actor(id: Long, page: Int): ActorDetails {
+        val reply = client.query(
+            StaffQuery,
+            buildJsonObject {
+                put("id", id)
+                put("page", page)
+            },
+            StaffResponse.serializer(),
+        )
         return reply.staff?.let { it.toActor() }
             ?: throw AniListException("AniList has no person $id")
     }

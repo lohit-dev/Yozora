@@ -91,6 +91,7 @@ import com.king_grey.yozora.R
 import androidx.compose.foundation.border
 import com.king_grey.yozora.data.models.CastMember
 import com.king_grey.yozora.data.models.Friend
+import com.king_grey.yozora.ui.details.components.FriendsSheet
 import com.king_grey.yozora.ui.cast.Avatar
 import com.king_grey.yozora.data.models.LibraryEntry
 import com.king_grey.yozora.data.models.StreamingEpisode
@@ -394,7 +395,7 @@ private fun Body(
         if (details.related.isNotEmpty()) {
             item(key = "related") {
                 Column(Modifier.padding(top = 28.dp)) {
-                    SectionHeader(stringResource(R.string.details_related), actionLabel = stringResource(R.string.home_see_all).takeIf { details.related.size > ShelfSize }, onAction = { actions.onSeeAll(TitleList.Related) })
+                    SectionHeader(stringResource(R.string.details_related), actionLabel = stringResource(R.string.home_see_all), onAction = { actions.onSeeAll(TitleList.Related) })
                     PosterShelf(details.related.take(ShelfSize), 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))
                 }
             }
@@ -402,7 +403,7 @@ private fun Body(
         if (details.similar.isNotEmpty()) {
             item(key = "similar") {
                 Column(Modifier.padding(top = 28.dp)) {
-                    SectionHeader(stringResource(R.string.details_similar), actionLabel = stringResource(R.string.home_see_all).takeIf { details.similar.size > ShelfSize }, onAction = { actions.onSeeAll(TitleList.Similar) })
+                    SectionHeader(stringResource(R.string.details_similar), actionLabel = stringResource(R.string.home_see_all), onAction = { actions.onSeeAll(TitleList.Similar) })
                     PosterShelf(details.similar.take(ShelfSize), 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))
                 }
             }
@@ -704,10 +705,12 @@ private fun Facts(details: TitleDetails, friends: List<Friend>, modifier: Modifi
         details.format?.let { stringResource(R.string.details_format) to it },
     )
     if (rows.isEmpty() && friends.isEmpty()) return
+    var friendsOpen by rememberSaveable { mutableStateOf(false) }
+    if (friendsOpen && friends.isNotEmpty()) FriendsSheet(friends, onDismiss = { friendsOpen = false })
     // Each cell is one fact; friends, when there are any, take the next free one.
     val cells = buildList<@Composable (Modifier) -> Unit> {
         rows.forEach { (label, value) -> add { cell -> Fact(label, value, cell) } }
-        if (friends.isNotEmpty()) add { cell -> FriendsFact(friends, cell) }
+        if (friends.isNotEmpty()) add { cell -> FriendsFact(friends, { friendsOpen = true }, cell) }
     }
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = c.surface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -738,13 +741,26 @@ private fun Fact(label: String, value: String, modifier: Modifier = Modifier) {
 
 /** People the user follows who have the show on their list: round pictures, each over the one before, and "+3" for the rest. */
 @Composable
-private fun FriendsFact(friends: List<Friend>, modifier: Modifier = Modifier) {
+private fun FriendsFact(friends: List<Friend>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
     val shown = friends.take(MaxFriendFaces)
     val extra = friends.size - shown.size
     val names = friends.joinToString { it.name }
-    Column(modifier.semantics(mergeDescendants = true) { contentDescription = names }) {
-        Text(stringResource(R.string.details_friends), style = MaterialTheme.typography.bodySmall, color = c.text2)
+    val scores = friends.mapNotNull { it.score }
+    Column(
+        modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = names },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.details_friends), style = MaterialTheme.typography.bodySmall, color = c.text2)
+            // What they thought, at a glance; the sheet has each rating.
+            if (scores.isNotEmpty()) {
+                Icon(painterResource(R.drawable.ic_star), contentDescription = null, tint = c.text, modifier = Modifier.size(12.dp))
+                Text(String.format(Locale.ROOT, "%.1f", scores.average()), style = YozoraText.Mono.copy(fontSize = 12.sp), color = c.text)
+            }
+        }
         val faces = shown.size + if (extra > 0) 1 else 0
         Box(Modifier.padding(top = 6.dp).width(FriendStep * (faces - 1) + FriendFace)) {
             // Later faces sit on top; the ring is the card's own colour, so it reads as a cut-out.

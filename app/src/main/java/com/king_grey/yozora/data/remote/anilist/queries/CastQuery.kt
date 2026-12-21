@@ -45,15 +45,15 @@ query Character($id: Int) {
 
 /** A voice actor's page: who they are and the characters they have voiced, in the most popular shows first. */
 val StaffQuery: String = $$"""
-query Staff($id: Int) {
+query Staff($id: Int, $page: Int) {
   Staff(id: $id) {
     id
     name { full native }
     image { large }
     languageV2
     dateOfBirth { year month day }
-    characterMedia(sort: POPULARITY_DESC, perPage: 25) {
-      pageInfo { total }
+    characterMedia(sort: POPULARITY_DESC, page: $page, perPage: 25) {
+      pageInfo { total hasNextPage }
       edges {
         characters { id name { userPreferred } image { large } }
         node { id type format averageScore duration genres title { romaji english } coverImage { large extraLarge } }

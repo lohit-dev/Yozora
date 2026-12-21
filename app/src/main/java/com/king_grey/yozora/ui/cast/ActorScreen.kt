@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -71,6 +72,7 @@ import com.king_grey.yozora.ui.theme.YozoraText
 import java.text.NumberFormat
 
 private val HeroHeight = 392.dp
+private const val RolesPage = 25
 
 /**
  * A voice actor: their picture over a soft, enlarged copy of itself, then every part they played as a poster of the show
@@ -84,6 +86,7 @@ fun ActorScreen(
     viewModel: ActorViewModel = hiltViewModel(),
 ) {
     val fetch by viewModel.state.collectAsState()
+    val more by viewModel.more.collectAsState()
     val c = Yozora.colors
     val data = fetch.value
     val phase = when {
@@ -110,7 +113,7 @@ fun ActorScreen(
                         onAction = viewModel::retry,
                     )
                 }
-                else -> data?.let { Content(it, onOpenTitle) }
+                else -> data?.let { Content(it, more, viewModel::showMore, onOpenTitle) }
             }
         }
         // Floats over the picture like the character page's, so the artwork can reach the top of the screen.
@@ -121,8 +124,13 @@ fun ActorScreen(
 }
 
 @Composable
-private fun Content(actor: ActorDetails, onOpenTitle: (Long) -> Unit) {
+private fun Content(actor: ActorDetails, more: MoreRoles, onShowMore: () -> Unit, onOpenTitle: (Long) -> Unit) {
     val c = Yozora.colors
+    val roles = remember(actor, more.roles) {
+        val seen = actor.roles.mapTo(HashSet()) { it.key }
+        actor.roles + more.roles.filter { it.key !in seen }
+    }
+    val hasNext = more.hasNext ?: actor.hasNext
     val overscroll = remember { RubberBandOverscroll() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyVerticalGrid(
@@ -134,15 +142,33 @@ private fun Content(actor: ActorDetails, onOpenTitle: (Long) -> Unit) {
             overscrollEffect = overscroll,
         ) {
             item(key = "hero", span = { GridItemSpan(maxLineSpan) }, contentType = "hero") { Hero(actor, overscroll) }
-            if (actor.roles.isNotEmpty()) {
+            if (roles.isNotEmpty()) {
                 item(key = "title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                         Text(stringResource(R.string.actor_roles), style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
                         Text(NumberFormat.getIntegerInstance().format(actor.total), style = YozoraText.Mono.copy(fontSize = 13.sp), color = c.text2)
                     }
                 }
-                items(actor.roles, key = { r -> "${r.titleId}-${r.character.id}" }, contentType = { "role" }) { role ->
+                items(roles, key = { r -> r.key }, contentType = { "role" }) { role ->
                     RoleCard(role, onClick = { onOpenTitle(role.titleId) })
+                }
+                if (hasNext) {
+                    item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                        Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+                            if (more.loading) {
+                                CircularProgressIndicator(Modifier.size(24.dp), color = c.text2, strokeWidth = 2.dp)
+                            } else {
+                                OutlinedButton(onClick = onShowMore, shape = CircleShape) {
+                                    Text(
+                                        if (more.failed) stringResource(R.string.see_all_more_failed)
+                                        else stringResource(R.string.actor_show_more, minOf(RolesPage, actor.total - roles.size).coerceAtLeast(1)),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = c.text,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
