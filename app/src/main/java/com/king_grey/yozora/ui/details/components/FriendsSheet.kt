@@ -60,6 +60,8 @@ import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 private val FaceSize = 30.dp
@@ -70,11 +72,25 @@ private val Figures = TextStyle(fontFeatureSettings = "tnum")
 
 private fun Double.oneDecimal(): String = String.format(Locale.ROOT, "%.1f", this)
 
+/** The whole numbers the scale spans: just around the ratings given, never narrower than 3 steps so two close ratings do not sit on top of each other. */
+private fun scaleRange(rated: List<Friend>): Pair<Int, Int> {
+    val scores = rated.mapNotNull { it.score }
+    var low = floor(scores.minOrNull() ?: 1.0).toInt().coerceIn(1, 10)
+    var high = ceil(scores.maxOrNull() ?: 10.0).toInt().coerceIn(1, 10)
+    while (high - low < MinSpan) {
+        if (low > 1) low--
+        if (high - low < MinSpan && high < 10) high++
+    }
+    return low to high
+}
+
+private const val MinSpan = 3
+
 /** A face and where it stands: [x] is its centre along the scale, [row] how many faces below it share that spot. */
 private data class Placed(val friend: Friend, val x: Dp, val row: Int)
 
 /**
- * Friends laid out on the 1 to 10 scale itself: each face stands over the rating it gave, to the decimal, and faces
+ * Friends laid out on the rating scale itself (trimmed to the ratings they gave): each face stands over the rating it gave, to the decimal, and faces
  * that would touch stack upward, so the shape of the crowd (everyone loved it, or opinions split) reads before a
  * single name does. Tap a face to see who it is and what they wrote down.
  */
@@ -143,7 +159,7 @@ fun FriendsSheet(friends: List<Friend>, onDismiss: () -> Unit) {
 }
 
 /**
- * The scale. The 1 and the 10 sit half a face in from the edges, so a face over either is not cut off and the numbers
+ * The scale. The lowest and highest numbers sit half a face in from the edges, so a face over either is not cut off and the numbers
  * underneath stay centred on the faces above them. The short bar on the line is the average.
  */
 @Composable
@@ -152,7 +168,9 @@ private fun Spread(rated: List<Friend>, average: Double, selected: Friend, onSel
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val inset = FaceSize / 2
         val track = maxWidth - inset * 2
-        fun xOf(score: Double): Dp = inset + track * (((score - 1.0) / 9.0).coerceIn(0.0, 1.0)).toFloat()
+        // Only the part of the scale the friends actually used: ratings of 7 to 10 get the whole width, not four tenths of it.
+        val (low, high) = remember(rated) { scaleRange(rated) }
+        fun xOf(score: Double): Dp = inset + track * (((score - low) / (high - low)).coerceIn(0.0, 1.0)).toFloat()
 
         val placed = remember(rated, track) {
             val rows = mutableListOf<MutableList<Float>>()
@@ -194,7 +212,7 @@ private fun Spread(rated: List<Friend>, average: Double, selected: Friend, onSel
             }
             val selectedTick = selected.score?.roundToInt()
             Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(16.dp)) {
-                for (tick in 1..10) {
+                for (tick in low..high) {
                     Text(
                         tick.toString(),
                         style = MaterialTheme.typography.labelSmall.merge(Figures),
