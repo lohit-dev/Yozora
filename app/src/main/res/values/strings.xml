@@ -161,9 +161,9 @@
     <string name="actor_show_more">Show %1$d more roles</string>
     <string name="details_friends">Friends</string>
     <string name="details_friend_unrated">Not rated</string>
-    <plurals name="details_friends_count">
-        <item quantity="one">%1$d friend has this on their list</item>
-        <item quantity="other">%1$d friends have this on their list</item>
+    <plurals name="details_friends_rated">
+        <item quantity="one">from %1$d rating</item>
+        <item quantity="other">from %1$d ratings</item>
     </plurals>
     <string name="details_fewer_episodes">Show fewer</string>
     <string name="list_sheet_subtitle">Add to your list</string>
