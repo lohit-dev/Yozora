@@ -72,19 +72,22 @@ private val Figures = TextStyle(fontFeatureSettings = "tnum")
 
 private fun Double.oneDecimal(): String = String.format(Locale.ROOT, "%.1f", this)
 
-/** The whole numbers the scale spans: just around the ratings given, never narrower than 3 steps so two close ratings do not sit on top of each other. */
+/** The whole numbers the scale spans: just around the ratings given, at least one step wide. */
 private fun scaleRange(rated: List<Friend>): Pair<Int, Int> {
     val scores = rated.mapNotNull { it.score }
     var low = floor(scores.minOrNull() ?: 1.0).toInt().coerceIn(1, 10)
     var high = ceil(scores.maxOrNull() ?: 10.0).toInt().coerceIn(1, 10)
+    // Everyone gave the same whole rating: open the scale upward, or downward from the top.
     while (high - low < MinSpan) {
-        if (low > 1) low--
-        if (high - low < MinSpan && high < 10) high++
+        if (high < 10) high++ else low--
     }
     return low to high
 }
 
-private const val MinSpan = 3
+private const val MinSpan = 1
+
+/** Up to this many whole steps the scale has a dash for every tenth and a number for every half. */
+private const val FineSpan = 3
 
 /** A face and where it stands: [x] is its centre along the scale, [row] how many faces below it share that spot. */
 private data class Placed(val friend: Friend, val x: Dp, val row: Int)
@@ -160,7 +163,7 @@ fun FriendsSheet(friends: List<Friend>, onDismiss: () -> Unit) {
 
 /**
  * The scale. The lowest and highest numbers sit half a face in from the edges, so a face over either is not cut off and the numbers
- * underneath stay centred on the faces above them. The short bar on the line is the average.
+ * underneath stay centred on the faces above them. The short bar standing on the line is the average.
  */
 @Composable
 private fun Spread(rated: List<Friend>, average: Double, selected: Friend, onSelect: (Friend) -> Unit, modifier: Modifier = Modifier) {
@@ -200,26 +203,57 @@ private fun Spread(rated: List<Friend>, average: Double, selected: Friend, onSel
                 }
             }
             Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(10.dp)) {
-                Box(Modifier.align(Alignment.Center).fillMaxWidth().height(1.dp).background(c.line))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(c.line))
+                // Stands on the line (and the dashes hang from it), so the average reads as a marker on the scale.
                 Box(
                     Modifier
-                        .align(Alignment.CenterStart)
+                        .align(Alignment.BottomStart)
                         .offset(x = xOf(average) - 1.dp)
                         .width(2.dp)
                         .fillMaxHeight()
                         .background(c.text, RoundedCornerShape(1.dp)),
                 )
             }
-            val selectedTick = selected.score?.roundToInt()
-            Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(16.dp)) {
-                for (tick in low..high) {
+            // Dashes every tenth (every half when the scale is wide, so they never crowd); whole numbers carry a
+            // number, and so do the halves while there is room. The bright dash is the chosen friend's exact rating.
+            val span = high - low
+            val fine = span <= FineSpan
+            Box(Modifier.fillMaxWidth().height(10.dp)) {
+                for (tenths in 0..span * 10 step if (fine) 1 else 5) {
+                    val whole = tenths % 10 == 0
+                    val half = tenths % 10 == 5
+                    Box(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .offset(x = xOf(low + tenths / 10.0) - 0.5.dp)
+                            .width(1.dp)
+                            .height(if (whole) 8.dp else if (half) 6.dp else 4.dp)
+                            .background(if (whole) c.text2 else c.text2.copy(alpha = 0.5f)),
+                    )
+                }
+                selected.score?.let { score ->
+                    Box(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .offset(x = xOf(score) - 1.dp)
+                            .width(2.dp)
+                            .height(10.dp)
+                            .background(c.text, RoundedCornerShape(1.dp)),
+                    )
+                }
+            }
+            Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(16.dp)) {
+                for (tenths in 0..span * 10 step 5) {
+                    val whole = tenths % 10 == 0
+                    if (!whole && !fine) continue
+                    val value = low + tenths / 10.0
                     Text(
-                        tick.toString(),
+                        if (whole) value.roundToInt().toString() else value.oneDecimal(),
                         style = MaterialTheme.typography.labelSmall.merge(Figures),
-                        color = if (tick == selectedTick) c.text else c.text2,
+                        color = c.text2,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
-                        modifier = Modifier.align(Alignment.TopStart).offset(x = xOf(tick.toDouble()) - 12.dp).width(24.dp),
+                        modifier = Modifier.align(Alignment.TopStart).offset(x = xOf(value) - 14.dp).width(28.dp),
                     )
                 }
             }
