@@ -41,3 +41,6 @@ data class ActorDetails(
 
 /** One part an actor played: [character] in the show [title]. */
 data class VoiceRole(val character: Person, val titleId: Long, val title: String, val cover: String)
+
+/** Someone the signed-in user follows on AniList who has a show on their list. */
+data class Friend(val id: Long, val name: String, val avatar: String?)

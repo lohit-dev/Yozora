@@ -3,6 +3,7 @@ package com.king_grey.yozora.data.repositories
 import com.king_grey.yozora.data.models.ActorDetails
 import com.king_grey.yozora.data.models.CastPage
 import com.king_grey.yozora.data.models.CharacterDetails
+import com.king_grey.yozora.data.models.Friend
 import com.king_grey.yozora.data.models.TitleDetails
 
 /**
@@ -14,6 +15,9 @@ interface DetailsRepository {
 
     /** One page (from 1) of the show's whole cast, for the Cast screen. */
     suspend fun cast(id: Long, page: Int): CastPage
+
+    /** Followed users who have the show on their list, latest first. Fails with an IOException; needs a signed-in user. */
+    suspend fun friends(id: Long): List<Friend>
 
     /** A character's page; fails with an IOException when AniList has none. */
     suspend fun character(id: Long): CharacterDetails

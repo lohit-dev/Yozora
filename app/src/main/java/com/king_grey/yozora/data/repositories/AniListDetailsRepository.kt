@@ -3,6 +3,7 @@ package com.king_grey.yozora.data.repositories
 import com.king_grey.yozora.data.models.ActorDetails
 import com.king_grey.yozora.data.models.CastPage
 import com.king_grey.yozora.data.models.CharacterDetails
+import com.king_grey.yozora.data.models.Friend
 import com.king_grey.yozora.data.models.TitleDetails
 import com.king_grey.yozora.data.remote.anilist.AniListClient
 import com.king_grey.yozora.data.remote.anilist.AniListException
@@ -17,7 +18,9 @@ import com.king_grey.yozora.data.remote.anilist.mapping.toDetails
 import com.king_grey.yozora.data.remote.anilist.queries.CastQuery
 import com.king_grey.yozora.data.remote.anilist.queries.CharacterQuery
 import com.king_grey.yozora.data.remote.anilist.queries.StaffQuery
+import com.king_grey.yozora.data.remote.anilist.dto.FriendsResponse
 import com.king_grey.yozora.data.remote.anilist.queries.DetailsQuery
+import com.king_grey.yozora.data.remote.anilist.queries.FriendsQuery
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -60,6 +63,13 @@ class AniListDetailsRepository @Inject constructor(
             CastResponse.serializer(),
         )
         return reply.toCastPage()
+    }
+
+    override suspend fun friends(id: Long): List<Friend> {
+        val reply = client.query(FriendsQuery, buildJsonObject { put("id", id) }, FriendsResponse.serializer(), authorized = true)
+        return reply.page.mediaList.mapNotNull { entry ->
+            entry.user?.let { Friend(it.id, it.name, it.avatar?.large) }
+        }.distinctBy { it.id }
     }
 
     override suspend fun character(id: Long): CharacterDetails {

@@ -88,7 +88,10 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.king_grey.yozora.R
+import androidx.compose.foundation.border
 import com.king_grey.yozora.data.models.CastMember
+import com.king_grey.yozora.data.models.Friend
+import com.king_grey.yozora.ui.cast.Avatar
 import com.king_grey.yozora.data.models.LibraryEntry
 import com.king_grey.yozora.data.models.StreamingEpisode
 import com.king_grey.yozora.data.models.TitleDetails
@@ -218,7 +221,7 @@ private fun DetailsContent(
         if (phase == Phase.Ready && trailerPlaying) {
             // Crossfade draws its content in an animated graphics layer. WebView video uses a separate surface and can
             // stay black when that surface is placed under the layer, even though the player UI and audio work.
-            details?.let { Body(it, ui.entry, actions, overscroll, page, button, listState, trailerPlaying = true) }
+            details?.let { Body(it, ui.entry, ui.friends, actions, overscroll, page, button, listState, trailerPlaying = true) }
         } else {
             Crossfade(
                 targetState = phase,
@@ -237,7 +240,7 @@ private fun DetailsContent(
                         )
                     }
                     // `details` is null only while another phase is fading out, so the last one is kept on screen by Crossfade.
-                    Phase.Ready -> details?.let { Body(it, ui.entry, actions, overscroll, page, button, listState, trailerPlaying = false) }
+                    Phase.Ready -> details?.let { Body(it, ui.entry, ui.friends, actions, overscroll, page, button, listState, trailerPlaying = false) }
                 }
             }
         }
@@ -305,6 +308,7 @@ internal fun GlassButton(icon: Int, label: String, onClick: () -> Unit) {
 private fun Body(
     details: TitleDetails,
     entry: LibraryEntry?,
+    friends: List<Friend>,
     actions: Actions,
     overscroll: RubberBandOverscroll,
     page: Color,
@@ -312,8 +316,10 @@ private fun Body(
     listState: LazyListState,
     trailerPlaying: Boolean,
 ) {
-    var allEpisodes by rememberSaveable(details.id) { mutableStateOf(false) }
-    val episodes = if (allEpisodes) details.episodeList else details.episodeList.take(CollapsedEpisodes)
+    // The list grows a page at a time, so a show with hundreds of episodes never lays them all out at once.
+    var shownEpisodes by rememberSaveable(details.id) { mutableStateOf(CollapsedEpisodes) }
+    val episodes = details.episodeList.take(shownEpisodes)
+    val moreEpisodes = minOf(EpisodePage, details.episodeList.size - shownEpisodes)
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().contentWidth(max = 720.dp),
@@ -336,7 +342,7 @@ private fun Body(
                 }
             }
         }
-        item(key = "facts") { Facts(details, Modifier.padding(horizontal = Space.Page).padding(top = 18.dp)) }
+        item(key = "facts") { Facts(details, friends, Modifier.padding(horizontal = Space.Page).padding(top = 18.dp)) }
         if (details.watch.isNotEmpty()) {
             item(key = "watch") {
                 Column(Modifier.padding(top = 28.dp)) {
@@ -361,16 +367,18 @@ private fun Body(
                 EpisodeRow(episode, Modifier.padding(horizontal = Space.Page).padding(top = 12.dp))
             }
             if (details.episodeList.size > CollapsedEpisodes) {
-                item(key = "episodes-toggle") {
-                    TextButton(
-                        onClick = { allEpisodes = !allEpisodes },
-                        modifier = Modifier.padding(horizontal = Space.Page - 12.dp).animateItem(),
-                    ) {
-                        Text(
-                            if (allEpisodes) stringResource(R.string.details_fewer_episodes) else stringResource(R.string.details_all_episodes, details.episodeList.size),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Yozora.colors.text,
-                        )
+                item(key = "episodes-pager") {
+                    Row(Modifier.padding(horizontal = Space.Page - 12.dp).animateItem()) {
+                        if (moreEpisodes > 0) {
+                            TextButton(onClick = { shownEpisodes += moreEpisodes }) {
+                                Text(stringResource(R.string.details_more_episodes, moreEpisodes), style = MaterialTheme.typography.labelLarge, color = Yozora.colors.text)
+                            }
+                        }
+                        if (shownEpisodes > CollapsedEpisodes) {
+                            TextButton(onClick = { shownEpisodes = CollapsedEpisodes }) {
+                                Text(stringResource(R.string.details_fewer_episodes), style = MaterialTheme.typography.labelLarge, color = Yozora.colors.text2)
+                            }
+                        }
                     }
                 }
             }
@@ -403,6 +411,7 @@ private fun Body(
 }
 
 private const val CollapsedEpisodes = 3
+private const val EpisodePage = 10
 
 /** How many a shelf shows before "See all". */
 private const val ShelfSize = 10
@@ -685,7 +694,7 @@ private const val CollapsedLines = 4
 
 /** The design's two-column card; a fact AniList does not have is left out, not shown as a dash. */
 @Composable
-private fun Facts(details: TitleDetails, modifier: Modifier = Modifier) {
+private fun Facts(details: TitleDetails, friends: List<Friend>, modifier: Modifier = Modifier) {
     val c = Yozora.colors
     val rows = listOfNotNull(
         details.studio?.let { stringResource(R.string.details_studio) to it },
@@ -694,22 +703,17 @@ private fun Facts(details: TitleDetails, modifier: Modifier = Modifier) {
         details.episodes?.let { stringResource(R.string.details_episodes) to it.toString() },
         details.format?.let { stringResource(R.string.details_format) to it },
     )
-    if (rows.isEmpty()) return
+    if (rows.isEmpty() && friends.isEmpty()) return
+    // Each cell is one fact; friends, when there are any, take the next free one.
+    val cells = buildList<@Composable (Modifier) -> Unit> {
+        rows.forEach { (label, value) -> add { cell -> Fact(label, value, cell) } }
+        if (friends.isNotEmpty()) add { cell -> FriendsFact(friends, cell) }
+    }
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = c.surface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            rows.chunked(2).forEach { pair ->
+            cells.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    pair.forEach { (label, value) ->
-                        Column(Modifier.weight(1f)) {
-                            Text(label, style = MaterialTheme.typography.bodySmall, color = c.text2)
-                            Text(
-                                value,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                                color = c.text,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
-                    }
+                    pair.forEach { cell -> cell(Modifier.weight(1f)) }
                     // An odd last row keeps its single fact on the left, at half width like the others.
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
@@ -717,6 +721,61 @@ private fun Facts(details: TitleDetails, modifier: Modifier = Modifier) {
         }
     }
 }
+
+@Composable
+private fun Fact(label: String, value: String, modifier: Modifier = Modifier) {
+    val c = Yozora.colors
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = c.text2)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            color = c.text,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+}
+
+/** People the user follows who have the show on their list: round pictures, each over the one before, and "+3" for the rest. */
+@Composable
+private fun FriendsFact(friends: List<Friend>, modifier: Modifier = Modifier) {
+    val c = Yozora.colors
+    val shown = friends.take(MaxFriendFaces)
+    val extra = friends.size - shown.size
+    val names = friends.joinToString { it.name }
+    Column(modifier.semantics(mergeDescendants = true) { contentDescription = names }) {
+        Text(stringResource(R.string.details_friends), style = MaterialTheme.typography.bodySmall, color = c.text2)
+        val faces = shown.size + if (extra > 0) 1 else 0
+        Box(Modifier.padding(top = 6.dp).width(FriendStep * (faces - 1) + FriendFace)) {
+            // Later faces sit on top; the ring is the card's own colour, so it reads as a cut-out.
+            shown.forEachIndexed { index, friend ->
+                Avatar(
+                    friend.avatar,
+                    friend.name,
+                    FriendFace,
+                    Modifier.offset(x = FriendStep * index).border(2.dp, c.surface, CircleShape),
+                )
+            }
+            if (extra > 0) {
+                Box(
+                    Modifier
+                        .offset(x = FriendStep * shown.size)
+                        .size(FriendFace)
+                        .border(2.dp, c.surface, CircleShape)
+                        .clip(CircleShape)
+                        .background(c.surface2),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("+$extra", style = MaterialTheme.typography.labelSmall, color = c.text2)
+                }
+            }
+        }
+    }
+}
+
+private const val MaxFriendFaces = 4
+private val FriendFace = 32.dp
+private val FriendStep = 20.dp
 
 @Composable
 private fun statusName(status: TitleStatus): String = stringResource(

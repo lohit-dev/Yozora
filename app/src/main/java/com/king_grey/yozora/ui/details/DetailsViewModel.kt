@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.king_grey.yozora.data.models.AiringState
+import com.king_grey.yozora.data.models.Friend
 import com.king_grey.yozora.data.models.LibraryEntry
 import com.king_grey.yozora.data.models.TitleDetails
 import com.king_grey.yozora.data.models.TitleStatus
@@ -24,6 +25,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -42,13 +45,15 @@ data class DetailsUiState(
     val saveFailed: Boolean = false,
     /** The user's setting: tint this page with the poster's colours. */
     val posterColors: Boolean = true,
+    /** Followed users who have this show on their list; empty when signed out or when AniList cannot say. */
+    val friends: List<Friend> = emptyList(),
 )
 
 /** One show's page: the show itself, where it stands on the user's list, and changing that. The id comes from the route. */
 @HiltViewModel
 class DetailsViewModel @Inject constructor(
     savedState: SavedStateHandle,
-    details: DetailsRepository,
+    private val details: DetailsRepository,
     accounts: AccountRepository,
     private val library: LibraryRepository,
     private val clock: Clock,
@@ -67,6 +72,21 @@ class DetailsViewModel @Inject constructor(
         .map { list -> list.firstOrNull { it.id == id } }
         .catch { error -> if (error is IOException) emit(null) else throw error }
 
+    /** A bonus like the list: asked once per sign-in, and a failure just leaves the cell out. */
+    private val friends: Flow<List<Friend>> = accounts.account
+        .map { it?.id }
+        .distinctUntilChanged()
+        .transformLatest { userId ->
+            emit(emptyList())
+            if (userId != null) {
+                try {
+                    emit(details.friends(id))
+                } catch (_: IOException) {
+                    // Left out; the facts card is complete without it.
+                }
+            }
+        }
+
     val state: StateFlow<DetailsUiState> = combine(
         combine(show, onList, accounts.account) { fetch, entry, account ->
             Triple(fetch, entry, account)
@@ -74,7 +94,8 @@ class DetailsViewModel @Inject constructor(
         combine(saving, saveFailed, settings.settings.map { it.posterColors }) { saving, failed, posterColors ->
             Triple(saving, failed, posterColors)
         },
-    ) { (fetch, entry, account), (saving, failed, posterColors) ->
+        friends,
+    ) { (fetch, entry, account), (saving, failed, posterColors), friends ->
         DetailsUiState(
             fetch = fetch,
             entry = entry,
@@ -82,6 +103,7 @@ class DetailsViewModel @Inject constructor(
             saving = saving,
             saveFailed = failed,
             posterColors = posterColors,
+            friends = friends,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailsUiState())
 
