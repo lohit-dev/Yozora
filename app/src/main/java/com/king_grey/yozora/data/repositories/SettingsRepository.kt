@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.king_grey.yozora.data.models.AudioLanguage
 import com.king_grey.yozora.data.models.DownloadQuality
+import com.king_grey.yozora.data.models.SubtitleSize
 import com.king_grey.yozora.data.models.SubtitleStyle
 import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.NavStyle
@@ -47,6 +48,7 @@ class SettingsRepository @Inject constructor(
                 toggles = Toggle.entries.associateWith { prefs[booleanPreferencesKey(it.key)] ?: it.default },
                 audio = prefs[Keys.Audio].toEnumOr(AudioLanguage.Japanese),
                 subtitles = prefs[Keys.Subtitles].toEnumOr(SubtitleStyle.Outline),
+                subtitleSize = prefs[Keys.SubtitleSize].toEnumOr(SubtitleSize.Medium),
                 downloadQuality = prefs[Keys.Quality].toEnumOr(DownloadQuality.High),
                 onboarded = prefs[Keys.Onboarded] ?: false,
             )
@@ -82,6 +84,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setSubtitles(style: SubtitleStyle) {
         store.edit { it[Keys.Subtitles] = style.name }
+    }
+
+    suspend fun setSubtitleSize(size: SubtitleSize) {
+        store.edit { it[Keys.SubtitleSize] = size.name }
     }
 
     suspend fun setDownloadQuality(quality: DownloadQuality) {
@@ -120,6 +126,7 @@ class SettingsRepository @Inject constructor(
         val ReduceMotion = booleanPreferencesKey("reduce_motion")
         val Audio = stringPreferencesKey("default_audio")
         val Subtitles = stringPreferencesKey("subtitle_style")
+        val SubtitleSize = stringPreferencesKey("subtitle_size")
         val Quality = stringPreferencesKey("download_quality")
         val Recent = stringPreferencesKey("recent_searches")
     }

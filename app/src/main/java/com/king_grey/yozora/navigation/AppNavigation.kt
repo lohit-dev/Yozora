@@ -45,6 +45,11 @@ import com.king_grey.yozora.ui.cast.ActorScreen
 import com.king_grey.yozora.ui.cast.CastScreen
 import com.king_grey.yozora.ui.cast.CharacterScreen
 import com.king_grey.yozora.ui.search.SearchScreen
+import com.king_grey.yozora.ui.settings.AudioScreen
+import com.king_grey.yozora.ui.settings.DownloadsScreen
+import com.king_grey.yozora.ui.settings.LicenseScreen
+import com.king_grey.yozora.ui.settings.NotificationsScreen
+import com.king_grey.yozora.ui.settings.SubtitlesScreen
 import com.king_grey.yozora.ui.settings.PrivacyScreen
 import com.king_grey.yozora.ui.settings.SettingsScreen
 import com.king_grey.yozora.ui.schedule.ScheduleScreen
@@ -325,6 +330,10 @@ fun AppNavigation(
                     onOpenAppearance = { go(Routes.Appearance) },
                     onSignIn = signIn,
                     onOpenPrivacy = { go(Routes.Privacy) },
+                    onOpenAudio = { go(Routes.Audio) },
+                    onOpenSubtitles = { go(Routes.Subtitles) },
+                    onOpenDownloads = { go(Routes.Downloads) },
+                    onOpenNotifications = { go(Routes.Notifications) },
                 )
             }
             composable(
@@ -333,7 +342,48 @@ fun AppNavigation(
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
-                PrivacyScreen(onBack = ::back)
+                PrivacyScreen(onBack = ::back, onOpenLicense = { file -> go(Routes.license(file)) })
+            }
+            composable(
+                route = Routes.Audio,
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                AudioScreen(onBack = ::back)
+            }
+            composable(
+                route = Routes.Subtitles,
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                SubtitlesScreen(onBack = ::back)
+            }
+            composable(
+                route = Routes.Downloads,
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                DownloadsScreen(onBack = ::back)
+            }
+            composable(
+                route = Routes.Notifications,
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                NotificationsScreen(onBack = ::back)
+            }
+            composable(
+                route = Routes.License,
+                arguments = listOf(navArgument(Routes.LicenseArg) { type = NavType.StringType }),
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) { entry ->
+                LicenseScreen(file = entry.arguments?.getString(Routes.LicenseArg).orEmpty(), onBack = ::back)
             }
             composable(Tab.Search.route) {
               CompositionLocalProvider(LocalScreenVisibility provides this) {

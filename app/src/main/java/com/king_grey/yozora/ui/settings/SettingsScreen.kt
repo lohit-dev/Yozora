@@ -1,9 +1,7 @@
 package com.king_grey.yozora.ui.settings
 
-import android.content.Context
 import android.content.pm.PackageManager
 import android.text.format.DateUtils
-import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,11 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,15 +38,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.Account
 import com.king_grey.yozora.data.models.AccountStats
-import com.king_grey.yozora.data.models.AudioLanguage
-import com.king_grey.yozora.data.models.DownloadQuality
-import com.king_grey.yozora.data.models.SubtitleStyle
 import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.account.AccountViewModel
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.contentWidth
-import com.king_grey.yozora.ui.settings.components.ChoiceDialog
 import com.king_grey.yozora.ui.settings.components.LinkRow
 import com.king_grey.yozora.ui.settings.components.RowDivider
 import com.king_grey.yozora.ui.settings.components.SettingRow
@@ -61,13 +51,7 @@ import com.king_grey.yozora.ui.settings.components.SettingsSection
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.settings.components.SwitchRow
 import com.king_grey.yozora.ui.theme.Yozora
-import java.io.File
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-
-private enum class Picker { Audio, Subtitles, Quality }
 
 /** Everything in one place: the account and its totals, then playback, downloads, notifications, looks and about. */
 @Composable
@@ -76,6 +60,10 @@ fun SettingsScreen(
     onOpenAppearance: () -> Unit,
     onSignIn: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenAudio: () -> Unit,
+    onOpenSubtitles: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenNotifications: () -> Unit,
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = hiltViewModel(),
     accountViewModel: AccountViewModel = hiltViewModel(),
@@ -87,9 +75,6 @@ fun SettingsScreen(
     val stats by accountViewModel.stats.collectAsState()
     val syncing by accountViewModel.syncing.collectAsState()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
-    var cacheBytes by remember { mutableStateOf<Long?>(null) }
     val version = remember {
         try {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -98,7 +83,6 @@ fun SettingsScreen(
         }
     }
     LaunchedEffect(account?.id) { if (account != null) accountViewModel.sync() }
-    LaunchedEffect(Unit) { cacheBytes = cacheSize(context) }
 
     Column(modifier.fillMaxSize().background(c.bg)) {
         SettingsTopBar(stringResource(R.string.settings_title), onBack)
@@ -120,33 +104,22 @@ fun SettingsScreen(
                             settings.isOn(Toggle.SkipIntros),
                         ) { settingsViewModel.setToggle(Toggle.SkipIntros, it) }
                         RowDivider()
-                        LinkRow(stringResource(R.string.settings_audio), { picker = Picker.Audio }, settings.audio.label, R.drawable.ic_audio)
+                        LinkRow(stringResource(R.string.settings_audio), onOpenAudio, settings.audio.label, R.drawable.ic_audio)
                         RowDivider()
-                        LinkRow(stringResource(R.string.settings_subtitles), { picker = Picker.Subtitles }, settings.subtitles.label, R.drawable.ic_subs)
+                        LinkRow(stringResource(R.string.settings_subtitles), onOpenSubtitles, "English \u00B7 " + settings.subtitles.label, R.drawable.ic_subs)
                     }
                 }
 
                 SettingsSection(stringResource(R.string.settings_downloads)) {
                     SettingsGroup {
-                        LinkRow(stringResource(R.string.settings_quality), { picker = Picker.Quality }, settings.downloadQuality.label, R.drawable.ic_download)
+                        LinkRow(stringResource(R.string.settings_quality), onOpenDownloads, settings.downloadQuality.label, R.drawable.ic_download)
                         RowDivider()
                         SwitchRow(
                             stringResource(R.string.settings_wifi), stringResource(R.string.settings_wifi_note), R.drawable.ic_wifi,
                             settings.isOn(Toggle.WifiOnly),
                         ) { settingsViewModel.setToggle(Toggle.WifiOnly, it) }
                         RowDivider()
-                        val used = cacheBytes?.let { Formatter.formatShortFileSize(context, it) }.orEmpty()
-                        LinkRow(
-                            stringResource(R.string.settings_storage),
-                            {
-                                scope.launch {
-                                    clearCache(context)
-                                    cacheBytes = cacheSize(context)
-                                }
-                            },
-                            stringResource(R.string.settings_storage_note, used),
-                            R.drawable.ic_storage,
-                        )
+                        LinkRow(stringResource(R.string.settings_storage), onOpenDownloads, stringResource(R.string.settings_storage_open), R.drawable.ic_storage)
                     }
                 }
 
@@ -166,6 +139,8 @@ fun SettingsScreen(
                             stringResource(R.string.settings_reminders), stringResource(R.string.settings_reminders_note), R.drawable.ic_star,
                             settings.isOn(Toggle.Reminders),
                         ) { settingsViewModel.setToggle(Toggle.Reminders, it) }
+                        RowDivider()
+                        LinkRow(stringResource(R.string.settings_all_notifications), onOpenNotifications, stringResource(R.string.settings_all_notifications_note), R.drawable.ic_bell)
                     }
                 }
 
@@ -215,22 +190,6 @@ fun SettingsScreen(
                 }
             }
         }
-    }
-
-    when (picker) {
-        Picker.Audio -> ChoiceDialog(
-            stringResource(R.string.settings_audio), AudioLanguage.entries, settings.audio, { it.label },
-            settingsViewModel::setAudio,
-        ) { picker = null }
-        Picker.Subtitles -> ChoiceDialog(
-            stringResource(R.string.settings_subtitles), SubtitleStyle.entries, settings.subtitles, { it.label },
-            settingsViewModel::setSubtitles,
-        ) { picker = null }
-        Picker.Quality -> ChoiceDialog(
-            stringResource(R.string.settings_quality), DownloadQuality.entries, settings.downloadQuality, { it.label },
-            settingsViewModel::setDownloadQuality,
-        ) { picker = null }
-        null -> Unit
     }
 }
 
@@ -294,11 +253,3 @@ private fun Stat(value: Long?, label: String, modifier: Modifier = Modifier) {
 /** 214 stays 214; 3420 reads as 3.4k. */
 private fun short(value: Long): String =
     if (value < 1000) value.toString() else String.format(Locale.US, "%.1fk", value / 1000.0)
-
-private suspend fun cacheSize(context: Context): Long = withContext(Dispatchers.IO) {
-    context.cacheDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
-}
-
-private suspend fun clearCache(context: Context) {
-    withContext(Dispatchers.IO) { context.cacheDir.listFiles()?.forEach { it.deleteRecursively() } }
-}

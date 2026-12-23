@@ -52,9 +52,19 @@ object Routes {
     const val Settings = "settings"
 
     const val Privacy = "privacy"
+    const val Audio = "settings/audio"
+    const val Subtitles = "settings/subtitles"
+    const val Downloads = "settings/downloads"
+    const val Notifications = "settings/notifications"
+    const val LicenseArg = "file"
+    const val License = "license/{file}"
+
+    fun license(file: String): String = "license/$file"
+
 
     /** True for the screens that open over a tab with the detail motion instead of a tab switch. */
-    fun isDetail(route: String?): Boolean = route == Appearance || route == SeeAll || route == Genres || route == Titles || route == Title || route == Cast || route == Character || route == Actor || route == Settings || route == Privacy
+    fun isDetail(route: String?): Boolean = route == Appearance || route == SeeAll || route == Genres || route == Titles || route == Title || route == Cast || route == Character || route == Actor || route == Settings || route == Privacy ||
+        route == Audio || route == Subtitles || route == Downloads || route == Notifications || route == License
 }
 
 /** The four tabs in the bottom bar. Detail screens (title, player) are not tabs and hide the bar. */

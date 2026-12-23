@@ -1,6 +1,17 @@
 package com.king_grey.yozora.ui.settings
 
 import androidx.compose.foundation.background
+import com.king_grey.yozora.ui.settings.components.CheckCircle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,21 +79,10 @@ fun AppearanceScreen(
             ) {
                 Enter(delayMs = 0) {
                     SettingsSection(stringResource(R.string.appearance_theme)) {
-                        AppTheme.entries.chunked(2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                pair.forEach { theme ->
-                                    OptionCard(
-                                        title = theme.label,
-                                        note = theme.note,
-                                        selected = theme == settings.theme,
-                                        onClick = { onThemeChange(theme) },
-                                        modifier = Modifier.weight(1f),
-                                    ) { ThemePreview(theme.colors) }
-                                }
-                                // Keep a lone last card the same width as the others.
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
+                        AppTheme.entries.forEach { theme ->
+                            ThemeCard(theme, selected = theme == settings.theme, onClick = { onThemeChange(theme) })
                         }
+                        Text(stringResource(R.string.appearance_footnote), style = MaterialTheme.typography.bodySmall, color = c.text2)
                     }
                 }
                 Enter(delayMs = 100) {
@@ -124,6 +124,32 @@ fun AppearanceScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** The design's theme card: a small screen in that theme, then its name and a check. */
+@Composable
+private fun ThemeCard(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
+    val c = Yozora.colors
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.surface)
+            .border(2.dp, if (selected) c.text else Color.Transparent, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(14.dp))) { ThemePreview(theme.colors) }
+        Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(theme.label, style = MaterialTheme.typography.bodyLarge, color = c.text)
+                Text(theme.note, style = MaterialTheme.typography.bodySmall, color = c.text2)
+            }
+            CheckCircle(selected)
         }
     }
 }

@@ -8,10 +8,21 @@ enum class Toggle(val key: String, val default: Boolean) {
     NewEpisodes("notify_episodes", true),
     SeasonStarts("notify_seasons", true),
     Reminders("notify_reminders", false),
+    RemoveWatched("remove_watched", true),
+    DownloadNext("download_next", false),
+    SubtitleBox("subtitle_box", false),
+    SubtitleRaised("subtitle_raised", false),
+    SubtitlesAlways("subtitles_always", true),
 }
 
 enum class AudioLanguage(val label: String) { Japanese("Japanese"), English("English") }
 
 enum class SubtitleStyle(val label: String) { Plain("Plain"), Outline("Outline"), Box("Box"), Shadow("Shadow") }
 
-enum class DownloadQuality(val label: String) { Best("Best \u00B7 1080p"), High("High \u00B7 720p"), Saver("Data saver \u00B7 480p") }
+enum class SubtitleSize(val label: String, val sp: Int) { Small("Small", 13), Medium("Medium", 17), Large("Large", 21) }
+
+enum class DownloadQuality(val label: String, val detail: String) {
+    Standard("Standard", "480p, about 190 MB per episode"),
+    High("High", "720p, about 380 MB per episode"),
+    Best("Best", "1080p, about 720 MB per episode"),
+}

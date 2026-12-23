@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.king_grey.yozora.data.models.AudioLanguage
 import com.king_grey.yozora.data.models.DownloadQuality
+import com.king_grey.yozora.data.models.SubtitleSize
 import com.king_grey.yozora.data.models.SubtitleStyle
 import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.NavStyle
@@ -54,6 +55,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setSubtitles(style: SubtitleStyle) {
         viewModelScope.launch { repository.setSubtitles(style) }
+    }
+
+    fun setSubtitleSize(size: SubtitleSize) {
+        viewModelScope.launch { repository.setSubtitleSize(size) }
     }
 
     fun setDownloadQuality(quality: DownloadQuality) {

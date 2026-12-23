@@ -2,6 +2,12 @@ package com.king_grey.yozora.ui.settings.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,16 +23,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,41 +121,38 @@ internal fun SwitchRow(title: String, note: String, @DrawableRes icon: Int, chec
     }
 }
 
-/** Pick one of [options]; picking closes the dialog. */
+/** A settings sub-page: top bar, then a scrolling column on the page margins. */
 @Composable
-internal fun <T> ChoiceDialog(
-    title: String,
-    options: List<T>,
-    selected: T,
-    label: (T) -> String,
-    onPick: (T) -> Unit,
-    onDismiss: () -> Unit,
-) {
+internal fun SettingsPage(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxSize().background(Yozora.colors.bg)) {
+        SettingsTopBar(title, onBack)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+            Column(
+                Modifier.contentWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+/** A row that is one of several choices: a filled check when chosen, an empty ring otherwise. */
+@Composable
+internal fun ChoiceRow(title: String, selected: Boolean, onClick: () -> Unit, note: String? = null) {
     val c = Yozora.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = c.surface,
-        title = { Text(title, color = c.text) },
-        text = {
-            Column {
-                options.forEach { option ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .selectable(selected = option == selected, role = Role.RadioButton) {
-                                onPick(option)
-                                onDismiss()
-                            },
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = option == selected, onClick = null)
-                        Text(label(option), style = MaterialTheme.typography.bodyLarge, color = c.text)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel), color = c.text) } },
-    )
+    SettingRow(title, Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick), note) {
+        CheckCircle(selected)
+    }
+}
+
+@Composable
+internal fun CheckCircle(selected: Boolean) {
+    val c = Yozora.colors
+    if (selected) {
+        Box(Modifier.size(24.dp).clip(CircleShape).background(c.btn), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = c.onBtn, modifier = Modifier.size(15.dp))
+        }
+    } else {
+        Box(Modifier.size(24.dp).border(1.5.dp, c.text2, CircleShape))
+    }
 }

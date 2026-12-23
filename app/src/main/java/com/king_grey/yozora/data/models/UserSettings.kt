@@ -15,6 +15,7 @@ data class UserSettings(
     val toggles: Map<Toggle, Boolean> = emptyMap(),
     val audio: AudioLanguage = AudioLanguage.Japanese,
     val subtitles: SubtitleStyle = SubtitleStyle.Outline,
+    val subtitleSize: SubtitleSize = SubtitleSize.Medium,
     val downloadQuality: DownloadQuality = DownloadQuality.High,
     /** Set once the user has picked "Continue with AniList" or "Skip", so onboarding is not shown again. */
     val onboarded: Boolean = false,
