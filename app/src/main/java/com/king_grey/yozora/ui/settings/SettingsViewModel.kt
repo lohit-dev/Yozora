@@ -2,6 +2,10 @@ package com.king_grey.yozora.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.king_grey.yozora.data.models.AudioLanguage
+import com.king_grey.yozora.data.models.DownloadQuality
+import com.king_grey.yozora.data.models.SubtitleStyle
+import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.data.repositories.SettingsRepository
@@ -34,6 +38,26 @@ class SettingsViewModel @Inject constructor(
 
     fun setPosterColors(on: Boolean) {
         viewModelScope.launch { repository.setPosterColors(on) }
+    }
+
+    fun setReduceMotion(on: Boolean) {
+        viewModelScope.launch { repository.setReduceMotion(on) }
+    }
+
+    fun setToggle(toggle: Toggle, on: Boolean) {
+        viewModelScope.launch { repository.setToggle(toggle, on) }
+    }
+
+    fun setAudio(audio: AudioLanguage) {
+        viewModelScope.launch { repository.setAudio(audio) }
+    }
+
+    fun setSubtitles(style: SubtitleStyle) {
+        viewModelScope.launch { repository.setSubtitles(style) }
+    }
+
+    fun setDownloadQuality(quality: DownloadQuality) {
+        viewModelScope.launch { repository.setDownloadQuality(quality) }
     }
 
     fun setOnboarded() {

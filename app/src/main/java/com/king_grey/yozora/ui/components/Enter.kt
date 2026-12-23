@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.king_grey.yozora.ui.theme.LocalReduceMotion
 import com.king_grey.yozora.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
@@ -29,7 +30,8 @@ fun Enter(
     rise: Dp = 20.dp,
     content: @Composable () -> Unit,
 ) {
-    val progress = remember { Animatable(if (enabled) 0f else 1f) }
+    val animate = enabled && !LocalReduceMotion.current
+    val progress = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(Unit) {
         if (progress.value < 1f) {
             delay(delayMs.milliseconds)

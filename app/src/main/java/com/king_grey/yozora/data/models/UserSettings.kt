@@ -10,6 +10,14 @@ data class UserSettings(
     val font: AppFont = AppFont.Geist,
     /** A show's page takes its colours from the poster, instead of the app theme. */
     val posterColors: Boolean = true,
+    /** Screens fade instead of sliding, and content appears without rising in. */
+    val reduceMotion: Boolean = false,
+    val toggles: Map<Toggle, Boolean> = emptyMap(),
+    val audio: AudioLanguage = AudioLanguage.Japanese,
+    val subtitles: SubtitleStyle = SubtitleStyle.Outline,
+    val downloadQuality: DownloadQuality = DownloadQuality.High,
     /** Set once the user has picked "Continue with AniList" or "Skip", so onboarding is not shown again. */
     val onboarded: Boolean = false,
-)
+) {
+    fun isOn(toggle: Toggle): Boolean = toggles[toggle] ?: toggle.default
+}

@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
                 }
             } else {
                 settings?.let { current ->
-                    YozoraTheme(current.theme, current.font) {
+                    YozoraTheme(current.theme, current.font, current.reduceMotion) {
                         AppNavigation(
                             settings = current,
                             account = account,

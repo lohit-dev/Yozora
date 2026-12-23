@@ -3,10 +3,14 @@ package com.king_grey.yozora.data.repositories
 import com.king_grey.yozora.data.local.AccountStore
 import com.king_grey.yozora.data.local.SnapshotStore
 import com.king_grey.yozora.data.models.Account
+import com.king_grey.yozora.data.models.AccountStats
 import com.king_grey.yozora.data.remote.anilist.AniListClient
 import com.king_grey.yozora.data.remote.anilist.dto.ViewerResponse
+import com.king_grey.yozora.data.remote.anilist.dto.ViewerStatsResponse
 import com.king_grey.yozora.data.remote.anilist.queries.ViewerQuery
+import com.king_grey.yozora.data.remote.anilist.queries.ViewerStatsQuery
 import java.io.IOException
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +38,18 @@ class AccountRepository @Inject constructor(
             store.clear()
             throw e
         }
+    }
+
+    /** Fetches the totals shown in Settings. Throws an IOException when AniList cannot be reached. */
+    suspend fun stats(): AccountStats {
+        val anime = client.query(ViewerStatsQuery, JsonObject(emptyMap()), ViewerStatsResponse.serializer(), authorized = true)
+            .viewer.statistics.anime
+        return AccountStats(
+            watched = anime.count,
+            completed = anime.statuses?.firstOrNull { it.status == "COMPLETED" }?.count ?: 0,
+            hours = anime.minutesWatched / 60,
+            syncedAt = Instant.now(),
+        )
     }
 
     suspend fun signOut() {

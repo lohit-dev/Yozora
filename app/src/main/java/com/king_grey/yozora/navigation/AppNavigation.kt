@@ -45,6 +45,7 @@ import com.king_grey.yozora.ui.cast.ActorScreen
 import com.king_grey.yozora.ui.cast.CastScreen
 import com.king_grey.yozora.ui.cast.CharacterScreen
 import com.king_grey.yozora.ui.search.SearchScreen
+import com.king_grey.yozora.ui.settings.PrivacyScreen
 import com.king_grey.yozora.ui.settings.SettingsScreen
 import com.king_grey.yozora.ui.schedule.ScheduleScreen
 import com.king_grey.yozora.ui.search.GenresScreen
@@ -75,6 +76,7 @@ fun AppNavigation(
     val route = backStackEntry?.destination?.route
     val showBar = Tab.entries.any { it.route == route }
 
+    NavTransitions.reduceMotion = settings.reduceMotion
     // Chosen once: changing the start destination later would rebuild the graph and reset the back stack.
     val startDestination = remember { if (settings.onboarded) Tab.Home.route else Routes.Onboarding }
     val signIn = rememberSignIn()
@@ -322,7 +324,16 @@ fun AppNavigation(
                     onBack = ::back,
                     onOpenAppearance = { go(Routes.Appearance) },
                     onSignIn = signIn,
+                    onOpenPrivacy = { go(Routes.Privacy) },
                 )
+            }
+            composable(
+                route = Routes.Privacy,
+                enterTransition = { NavTransitions.DetailEnter },
+                popEnterTransition = { NavTransitions.DetailPopEnter },
+                popExitTransition = { NavTransitions.DetailPopExit },
+            ) {
+                PrivacyScreen(onBack = ::back)
             }
             composable(Tab.Search.route) {
               CompositionLocalProvider(LocalScreenVisibility provides this) {

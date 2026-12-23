@@ -23,6 +23,9 @@ val LocalYozoraColors = compositionLocalOf { AppTheme.Black.colors }
 /** The font picked in Appearance, for the few styles (numbers) that are not part of the Material type scale. */
 val LocalAppFont = staticCompositionLocalOf { AppFont.Geist }
 
+/** "Reduce motion" from Settings. */
+val LocalReduceMotion = staticCompositionLocalOf { false }
+
 /** Short accessor for screens: Yozora.colors.text */
 object Yozora {
     val colors: YozoraColors
@@ -72,10 +75,11 @@ private fun YozoraColors.toMaterial() = darkColorScheme(
 fun YozoraTheme(
     theme: AppTheme = AppTheme.Black,
     font: AppFont = AppFont.Geist,
+    reduceMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colors = theme.colors.animated()
-    CompositionLocalProvider(LocalYozoraColors provides colors, LocalAppFont provides font) {
+    CompositionLocalProvider(LocalYozoraColors provides colors, LocalAppFont provides font, LocalReduceMotion provides reduceMotion) {
         MaterialExpressiveTheme(
             colorScheme = colors.toMaterial(),
             typography = remember(font) { yozoraTypography(font.family) },

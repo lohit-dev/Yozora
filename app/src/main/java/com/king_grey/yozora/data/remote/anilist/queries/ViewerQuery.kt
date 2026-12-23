@@ -10,3 +10,18 @@ query Viewer {
   }
 }
 """
+
+/** The signed-in user's anime totals. Needs the token. */
+const val ViewerStatsQuery = """
+query ViewerStats {
+  Viewer {
+    statistics {
+      anime {
+        count
+        minutesWatched
+        statuses { status count }
+      }
+    }
+  }
+}
+"""

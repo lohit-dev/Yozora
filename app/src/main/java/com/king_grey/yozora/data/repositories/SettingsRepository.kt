@@ -8,6 +8,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.king_grey.yozora.data.models.AudioLanguage
+import com.king_grey.yozora.data.models.DownloadQuality
+import com.king_grey.yozora.data.models.SubtitleStyle
+import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.theme.AppFont
@@ -39,6 +43,11 @@ class SettingsRepository @Inject constructor(
                 navStyle = prefs[Keys.NavStyle].toEnumOr(NavStyle.Flat),
                 font = prefs[Keys.Font].toEnumOr(AppFont.Geist),
                 posterColors = prefs[Keys.PosterColors] ?: true,
+                reduceMotion = prefs[Keys.ReduceMotion] ?: false,
+                toggles = Toggle.entries.associateWith { prefs[booleanPreferencesKey(it.key)] ?: it.default },
+                audio = prefs[Keys.Audio].toEnumOr(AudioLanguage.Japanese),
+                subtitles = prefs[Keys.Subtitles].toEnumOr(SubtitleStyle.Outline),
+                downloadQuality = prefs[Keys.Quality].toEnumOr(DownloadQuality.High),
                 onboarded = prefs[Keys.Onboarded] ?: false,
             )
         }
@@ -57,6 +66,26 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setPosterColors(on: Boolean) {
         store.edit { it[Keys.PosterColors] = on }
+    }
+
+    suspend fun setReduceMotion(on: Boolean) {
+        store.edit { it[Keys.ReduceMotion] = on }
+    }
+
+    suspend fun setToggle(toggle: Toggle, on: Boolean) {
+        store.edit { it[booleanPreferencesKey(toggle.key)] = on }
+    }
+
+    suspend fun setAudio(audio: AudioLanguage) {
+        store.edit { it[Keys.Audio] = audio.name }
+    }
+
+    suspend fun setSubtitles(style: SubtitleStyle) {
+        store.edit { it[Keys.Subtitles] = style.name }
+    }
+
+    suspend fun setDownloadQuality(quality: DownloadQuality) {
+        store.edit { it[Keys.Quality] = quality.name }
     }
 
     /** What the user searched for last, newest first. */
@@ -88,6 +117,10 @@ class SettingsRepository @Inject constructor(
         val Font = stringPreferencesKey("font")
         val Onboarded = booleanPreferencesKey("onboarded")
         val PosterColors = booleanPreferencesKey("poster_colors")
+        val ReduceMotion = booleanPreferencesKey("reduce_motion")
+        val Audio = stringPreferencesKey("default_audio")
+        val Subtitles = stringPreferencesKey("subtitle_style")
+        val Quality = stringPreferencesKey("download_quality")
         val Recent = stringPreferencesKey("recent_searches")
     }
 

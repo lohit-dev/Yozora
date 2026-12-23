@@ -51,8 +51,10 @@ object Routes {
     /** Account, appearance and the app's behaviour. */
     const val Settings = "settings"
 
+    const val Privacy = "privacy"
+
     /** True for the screens that open over a tab with the detail motion instead of a tab switch. */
-    fun isDetail(route: String?): Boolean = route == Appearance || route == SeeAll || route == Genres || route == Titles || route == Title || route == Cast || route == Character || route == Actor || route == Settings
+    fun isDetail(route: String?): Boolean = route == Appearance || route == SeeAll || route == Genres || route == Titles || route == Title || route == Cast || route == Character || route == Actor || route == Settings || route == Privacy
 }
 
 /** The four tabs in the bottom bar. Detail screens (title, player) are not tabs and hide the bar. */
