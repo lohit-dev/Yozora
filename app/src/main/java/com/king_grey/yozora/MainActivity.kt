@@ -66,9 +66,6 @@ class MainActivity : ComponentActivity() {
                             settings = current,
                             account = account,
                             onOnboarded = settingsViewModel::setOnboarded,
-                            onThemeChange = settingsViewModel::setTheme,
-                            onNavStyleChange = settingsViewModel::setNavStyle,
-                            onFontChange = settingsViewModel::setFont,
                         )
                     }
                 }

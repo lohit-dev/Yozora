@@ -59,10 +59,11 @@ private val EmberPalette = YozoraColors(
 )
 
 /** The themes the user can pick from. Each one carries its own colour roles. */
-enum class AppTheme(val label: String, val note: String, val colors: YozoraColors) {
-    Black("Neutral black", "Pure black, the default", BlackPalette),
-    Midnight("Midnight", "Deep blue-black", MidnightPalette),
-    Dusk("Dusk", "Warm plum-black", DuskPalette),
-    Forest("Forest", "Green-black, easy on the eyes", ForestPalette),
-    Ember("Ember", "Warm brown-black", EmberPalette),
+// swatch: the theme's tint, a little stronger than any surface so the five picker circles tell apart.
+enum class AppTheme(val label: String, val note: String, val colors: YozoraColors, val swatch: Color) {
+    Black("Neutral black", "Pure black, the default", BlackPalette, Color(0xFF262624)),
+    Midnight("Midnight", "Deep blue-black", MidnightPalette, Color(0xFF2B3870)),
+    Dusk("Dusk", "Warm plum-black", DuskPalette, Color(0xFF4C3157)),
+    Forest("Forest", "Green-black, easy on the eyes", ForestPalette, Color(0xFF2C4A37)),
+    Ember("Ember", "Warm brown-black", EmberPalette, Color(0xFF4D3623)),
 }

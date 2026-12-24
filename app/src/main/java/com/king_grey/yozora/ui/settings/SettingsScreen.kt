@@ -43,6 +43,7 @@ import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.account.AccountViewModel
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.contentWidth
+import com.king_grey.yozora.ui.settings.components.AppearanceRows
 import com.king_grey.yozora.ui.settings.components.LinkRow
 import com.king_grey.yozora.ui.settings.components.RowDivider
 import com.king_grey.yozora.ui.settings.components.SettingRow
@@ -59,11 +60,10 @@ import java.util.Locale
  */
 private const val HasPlayableSource = false
 
-/** Everything in one place: the account and its totals, then playback, downloads, notifications, looks and about. */
+/** Everything in one place: the account and its totals, then appearance, playback, downloads, notifications, accessibility and about. */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onOpenAppearance: () -> Unit,
     onSignIn: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAudio: () -> Unit,
@@ -97,6 +97,22 @@ fun SettingsScreen(
                 val user = account
                 AccountCard(user, stats, syncing, onSignIn, accountViewModel::sync)
                 if (user != null) StatsRow(stats)
+
+                SettingsSection(stringResource(R.string.settings_looks)) {
+                    SettingsGroup {
+                        AppearanceRows(
+                            settings,
+                            onThemeChange = settingsViewModel::setTheme,
+                            onFontChange = settingsViewModel::setFont,
+                            onNavStyleChange = settingsViewModel::setNavStyle,
+                        )
+                        RowDivider(afterIcon = true)
+                        SwitchRow(
+                            stringResource(R.string.settings_poster_colors), stringResource(R.string.settings_poster_colors_note), R.drawable.ic_info,
+                            settings.posterColors, settingsViewModel::setPosterColors,
+                        )
+                    }
+                }
 
                 if (HasPlayableSource) {
                     SettingsSection(stringResource(R.string.settings_playback)) {
@@ -149,17 +165,6 @@ fun SettingsScreen(
                         ) { settingsViewModel.setToggle(Toggle.Reminders, it) }
                         RowDivider(afterIcon = true)
                         LinkRow(stringResource(R.string.settings_all_notifications), onOpenNotifications, stringResource(R.string.settings_all_notifications_note), R.drawable.ic_bell)
-                    }
-                }
-
-                SettingsSection(stringResource(R.string.settings_looks)) {
-                    SettingsGroup {
-                        LinkRow(stringResource(R.string.appearance_title), onOpenAppearance, stringResource(R.string.settings_appearance_note), R.drawable.ic_theme)
-                        RowDivider(afterIcon = true)
-                        SwitchRow(
-                            stringResource(R.string.settings_poster_colors), stringResource(R.string.settings_poster_colors_note), R.drawable.ic_info,
-                            settings.posterColors, settingsViewModel::setPosterColors,
-                        )
                     }
                 }
 

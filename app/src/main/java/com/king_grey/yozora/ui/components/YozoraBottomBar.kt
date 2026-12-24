@@ -34,7 +34,7 @@ import com.king_grey.yozora.navigation.Tab
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Yozora
 
-/** The bottom bar in the style the user picked in Appearance. */
+/** The bottom bar in the style the user picked in Settings. */
 @Composable
 fun YozoraBottomBar(
     style: NavStyle,

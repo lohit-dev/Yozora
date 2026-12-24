@@ -10,7 +10,6 @@ object Routes {
     const val Onboarding = "onboarding"
 
     /** Theme and navigation style. Not a tab, so the bar hides while it is open. */
-    const val Appearance = "appearance"
 
     /** A full "See all" list. The argument is a [CatalogSource.key]; build the path with [seeAll]. */
     const val SeeAll = "seeall/{source}"
@@ -63,7 +62,7 @@ object Routes {
 
 
     /** True for the screens that open over a tab with the detail motion instead of a tab switch. */
-    fun isDetail(route: String?): Boolean = route == Appearance || route == SeeAll || route == Genres || route == Titles || route == Title || route == Cast || route == Character || route == Actor || route == Settings || route == Privacy ||
+    fun isDetail(route: String?): Boolean = route == SeeAll || route == Genres || route == Titles || route == Title || route == Cast || route == Character || route == Actor || route == Settings || route == Privacy ||
         route == Audio || route == Subtitles || route == Downloads || route == Notifications || route == License
 }
 

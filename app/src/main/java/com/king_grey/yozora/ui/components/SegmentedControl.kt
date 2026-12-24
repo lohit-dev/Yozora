@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,8 @@ fun SegmentedControl(
     selected: Int?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** A face for each label, when the choice is a font. */
+    fonts: List<FontFamily>? = null,
 ) {
     val c = Yozora.colors
     val count = labels.size
@@ -67,7 +70,8 @@ fun SegmentedControl(
             val color by animateColorAsState(if (on) c.text else c.text2, tween(Motion.Short), label = "segmentText")
             Text(
                 label,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
+                    .let { if (fonts == null) it else it.copy(fontFamily = fonts[index]) },
                 color = color,
                 textAlign = TextAlign.Center,
                 maxLines = 1,

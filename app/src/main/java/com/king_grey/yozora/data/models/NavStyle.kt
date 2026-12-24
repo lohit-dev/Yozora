@@ -1,6 +1,6 @@
 package com.king_grey.yozora.data.models
 
-/** Which bottom bar the app shows. Chosen in Appearance. */
+/** Which bottom bar the app shows. Chosen in Settings. */
 enum class NavStyle {
     /** The design's own bar: page coloured, icon over label, no pill. */
     Flat,

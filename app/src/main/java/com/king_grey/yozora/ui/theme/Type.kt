@@ -18,7 +18,7 @@ private const val Tabular = "tnum"
  *   h1 32, h2 22, section 18, h3 17, button 15, card title 14, body 13, caption 12
  * Headings break lines so the rows come out even (LineBreak.Heading) and paragraphs so the last line is never a lone word
  * (LineBreak.Paragraph), which is how line length stays calm at any width.
- * Text styles that can hold numbers use tabular figures. Letter spacing is in em, like the CSS. [family] is the face the user picked in Appearance.
+ * Text styles that can hold numbers use tabular figures. Letter spacing is in em, like the CSS. [family] is the face the user picked in Settings.
  */
 fun yozoraTypography(family: FontFamily) = Typography(
     // Slots the design does not use are still set to the chosen font, so no stock component falls back to the system's.

@@ -57,9 +57,6 @@ import com.king_grey.yozora.ui.search.GenresScreen
 import com.king_grey.yozora.ui.titles.TitleList
 import com.king_grey.yozora.ui.titles.TitleListScreen
 import com.king_grey.yozora.ui.seeall.SeeAllScreen
-import com.king_grey.yozora.ui.settings.AppearanceScreen
-import com.king_grey.yozora.ui.theme.AppFont
-import com.king_grey.yozora.ui.theme.AppTheme
 import com.king_grey.yozora.ui.theme.Yozora
 
 /**
@@ -72,9 +69,6 @@ fun AppNavigation(
     settings: UserSettings,
     account: Account?,
     onOnboarded: () -> Unit,
-    onThemeChange: (AppTheme) -> Unit,
-    onNavStyleChange: (NavStyle) -> Unit,
-    onFontChange: (AppFont) -> Unit,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -192,7 +186,7 @@ fun AppNavigation(
                     onSkip = ::enterApp,
                 )
             }
-            // Home. Its profile picture opens Appearance, which is where themes are switched.
+            // Home. Its profile picture opens Settings.
             composable(
                 route = Tab.Home.route,
                 enterTransition = {
@@ -270,20 +264,6 @@ fun AppNavigation(
               }
             }
             composable(
-                route = Routes.Appearance,
-                enterTransition = { NavTransitions.DetailEnter },
-                popEnterTransition = { NavTransitions.DetailPopEnter },
-                popExitTransition = { NavTransitions.DetailPopExit },
-            ) {
-                AppearanceScreen(
-                    settings = settings,
-                    onThemeChange = onThemeChange,
-                    onNavStyleChange = onNavStyleChange,
-                    onFontChange = onFontChange,
-                    onBack = ::back,
-                )
-            }
-            composable(
                 route = Routes.Cast,
                 arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
                 enterTransition = { NavTransitions.DetailEnter },
@@ -327,7 +307,6 @@ fun AppNavigation(
             ) {
                 SettingsScreen(
                     onBack = ::back,
-                    onOpenAppearance = { go(Routes.Appearance) },
                     onSignIn = signIn,
                     onOpenPrivacy = { go(Routes.Privacy) },
                     onOpenAudio = { go(Routes.Audio) },

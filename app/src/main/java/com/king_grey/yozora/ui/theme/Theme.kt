@@ -20,7 +20,7 @@ import com.king_grey.yozora.ui.components.RubberBandOverscrollFactory
 // Not static: the colours animate on a theme change, and a static local would recompose the whole tree every frame.
 val LocalYozoraColors = compositionLocalOf { AppTheme.Black.colors }
 
-/** The font picked in Appearance, for the few styles (numbers) that are not part of the Material type scale. */
+/** The font picked in Settings, for the few styles (numbers) that are not part of the Material type scale. */
 val LocalAppFont = staticCompositionLocalOf { AppFont.System }
 
 /** "Reduce motion" from Settings. */

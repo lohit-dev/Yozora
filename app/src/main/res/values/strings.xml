@@ -41,19 +41,11 @@
     <string name="home_caught_up_body">New episodes and picks for you will show up here.</string>
     <string name="home_browse_this_season">Browse this season</string>
 
-    <string name="preview_description">Preview of the app with your choices</string>
-    <string name="preview_title">Yozora 夜空</string>
-    <string name="preview_meta">E12 · 09:30</string>
-    <string name="preview_play">Play</string>
-    <string name="preview_add">Add to list</string>
-    <string name="appearance_title">Appearance</string>
-    <string name="appearance_theme">THEME</string>
-    <string name="appearance_font">FONT</string>
-    <string name="appearance_navigation">NAVIGATION</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_font">Font</string>
+    <string name="appearance_navigation">Navigation bar</string>
     <string name="nav_flat">Flat</string>
-    <string name="nav_flat_note">The Yozora bar, no pill</string>
     <string name="nav_material3">Material 3</string>
-    <string name="nav_material3_note">Pill behind the selected tab, the default</string>
     <string name="back">Back</string>
 
 
@@ -201,7 +193,6 @@
     <string name="settings_sign_in">Sign in</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_looks">APPEARANCE</string>
-    <string name="settings_appearance_note">Theme, font and navigation bar</string>
     <string name="settings_poster_colors">Poster colours</string>
     <string name="settings_poster_colors_note">Tint a show\u2019s page with the colours of its poster (dark themes)</string>
     <string name="settings_accessibility">ACCESSIBILITY</string>
@@ -283,7 +274,6 @@
     <string name="downloads_confirm_title">Remove all downloads?</string>
     <string name="downloads_confirm_note">This frees up %1$s. Your watch progress is kept, and you can download episodes again any time.</string>
     <string name="downloads_confirm">Remove all</string>
-    <string name="appearance_footnote">Changes apply to the whole app straight away. Artwork keeps its own colours.</string>
     <string name="settings_about">ABOUT</string>
     <string name="settings_version">Yozora %1$s</string>
     <string name="settings_data_note">Anime data from AniList</string>
