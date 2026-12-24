@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,12 +45,12 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.theme.Yozora
 
-/** Back arrow and title, shared by Settings and Privacy. */
+/** Back arrow and title. 4 dp of padding puts the arrow itself, not its touch target, on the 20 dp page margin. */
 @Composable
 internal fun SettingsTopBar(title: String, onBack: () -> Unit) {
     val c = Yozora.colors
     Box(Modifier.statusBarsPadding().contentWidth()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = c.text, modifier = Modifier.size(24.dp))
             }
@@ -64,10 +65,11 @@ internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Yozora.colors.surface), content = content)
 }
 
-/** A line between two rows of a [SettingsGroup]. */
+/** A line between two rows of a [SettingsGroup]. After a row with an icon it starts under the text, not the icon. */
 @Composable
-internal fun RowDivider() {
-    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Yozora.colors.line)
+internal fun RowDivider(afterIcon: Boolean = false) {
+    // 16 dp row padding, then 20 dp icon and 14 dp gap.
+    HorizontalDivider(Modifier.padding(start = if (afterIcon) 50.dp else 16.dp, end = 16.dp), color = Yozora.colors.line)
 }
 
 /** Icon, title, note, and whatever sits at the end. */
@@ -98,7 +100,8 @@ internal fun SettingRow(
 @Composable
 internal fun LinkRow(title: String, onClick: () -> Unit, note: String? = null, @DrawableRes icon: Int? = null) {
     SettingRow(title, Modifier.clickable(onClick = onClick), note, icon) {
-        Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = Yozora.colors.text2, modifier = Modifier.size(16.dp))
+        // The chevron has empty space on its right inside the 24 grid; nudge it so it ends where switches do.
+        Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = Yozora.colors.text2, modifier = Modifier.offset(x = 5.dp).size(16.dp))
     }
 }
 

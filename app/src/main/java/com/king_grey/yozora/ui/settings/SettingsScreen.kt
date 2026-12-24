@@ -53,6 +53,12 @@ import com.king_grey.yozora.ui.settings.components.SwitchRow
 import com.king_grey.yozora.ui.theme.Yozora
 import java.util.Locale
 
+/**
+ * Playback and download settings only mean something once there is a source that can play video.
+ * Until then they are hidden; turn this on when one is added.
+ */
+private const val HasPlayableSource = false
+
 /** Everything in one place: the account and its totals, then playback, downloads, notifications, looks and about. */
 @Composable
 fun SettingsScreen(
@@ -92,34 +98,36 @@ fun SettingsScreen(
                 AccountCard(user, stats, syncing, onSignIn, accountViewModel::sync)
                 if (user != null) StatsRow(stats)
 
-                SettingsSection(stringResource(R.string.settings_playback)) {
-                    SettingsGroup {
-                        SwitchRow(
-                            stringResource(R.string.settings_autoplay), stringResource(R.string.settings_autoplay_note), R.drawable.ic_play,
-                            settings.isOn(Toggle.Autoplay),
-                        ) { settingsViewModel.setToggle(Toggle.Autoplay, it) }
-                        RowDivider()
-                        SwitchRow(
-                            stringResource(R.string.settings_skip_intros), stringResource(R.string.settings_skip_intros_note), R.drawable.ic_skip,
-                            settings.isOn(Toggle.SkipIntros),
-                        ) { settingsViewModel.setToggle(Toggle.SkipIntros, it) }
-                        RowDivider()
-                        LinkRow(stringResource(R.string.settings_audio), onOpenAudio, settings.audio.label, R.drawable.ic_audio)
-                        RowDivider()
-                        LinkRow(stringResource(R.string.settings_subtitles), onOpenSubtitles, "English \u00B7 " + settings.subtitles.label, R.drawable.ic_subs)
+                if (HasPlayableSource) {
+                    SettingsSection(stringResource(R.string.settings_playback)) {
+                        SettingsGroup {
+                            SwitchRow(
+                                stringResource(R.string.settings_autoplay), stringResource(R.string.settings_autoplay_note), R.drawable.ic_play,
+                                settings.isOn(Toggle.Autoplay),
+                            ) { settingsViewModel.setToggle(Toggle.Autoplay, it) }
+                            RowDivider(afterIcon = true)
+                            SwitchRow(
+                                stringResource(R.string.settings_skip_intros), stringResource(R.string.settings_skip_intros_note), R.drawable.ic_skip,
+                                settings.isOn(Toggle.SkipIntros),
+                            ) { settingsViewModel.setToggle(Toggle.SkipIntros, it) }
+                            RowDivider(afterIcon = true)
+                            LinkRow(stringResource(R.string.settings_audio), onOpenAudio, settings.audio.label, R.drawable.ic_audio)
+                            RowDivider(afterIcon = true)
+                            LinkRow(stringResource(R.string.settings_subtitles), onOpenSubtitles, "English \u00B7 " + settings.subtitles.label, R.drawable.ic_subs)
+                        }
                     }
-                }
 
-                SettingsSection(stringResource(R.string.settings_downloads)) {
-                    SettingsGroup {
-                        LinkRow(stringResource(R.string.settings_quality), onOpenDownloads, settings.downloadQuality.label, R.drawable.ic_download)
-                        RowDivider()
-                        SwitchRow(
-                            stringResource(R.string.settings_wifi), stringResource(R.string.settings_wifi_note), R.drawable.ic_wifi,
-                            settings.isOn(Toggle.WifiOnly),
-                        ) { settingsViewModel.setToggle(Toggle.WifiOnly, it) }
-                        RowDivider()
-                        LinkRow(stringResource(R.string.settings_storage), onOpenDownloads, stringResource(R.string.settings_storage_open), R.drawable.ic_storage)
+                    SettingsSection(stringResource(R.string.settings_downloads)) {
+                        SettingsGroup {
+                            LinkRow(stringResource(R.string.settings_quality), onOpenDownloads, settings.downloadQuality.label, R.drawable.ic_download)
+                            RowDivider(afterIcon = true)
+                            SwitchRow(
+                                stringResource(R.string.settings_wifi), stringResource(R.string.settings_wifi_note), R.drawable.ic_wifi,
+                                settings.isOn(Toggle.WifiOnly),
+                            ) { settingsViewModel.setToggle(Toggle.WifiOnly, it) }
+                            RowDivider(afterIcon = true)
+                            LinkRow(stringResource(R.string.settings_storage), onOpenDownloads, stringResource(R.string.settings_storage_open), R.drawable.ic_storage)
+                        }
                     }
                 }
 
@@ -129,17 +137,17 @@ fun SettingsScreen(
                             stringResource(R.string.settings_new_episodes), stringResource(R.string.settings_new_episodes_note), R.drawable.ic_bell,
                             settings.isOn(Toggle.NewEpisodes),
                         ) { settingsViewModel.setToggle(Toggle.NewEpisodes, it) }
-                        RowDivider()
+                        RowDivider(afterIcon = true)
                         SwitchRow(
                             stringResource(R.string.settings_season_starts), stringResource(R.string.settings_season_starts_note), R.drawable.ic_schedule,
                             settings.isOn(Toggle.SeasonStarts),
                         ) { settingsViewModel.setToggle(Toggle.SeasonStarts, it) }
-                        RowDivider()
+                        RowDivider(afterIcon = true)
                         SwitchRow(
                             stringResource(R.string.settings_reminders), stringResource(R.string.settings_reminders_note), R.drawable.ic_star,
                             settings.isOn(Toggle.Reminders),
                         ) { settingsViewModel.setToggle(Toggle.Reminders, it) }
-                        RowDivider()
+                        RowDivider(afterIcon = true)
                         LinkRow(stringResource(R.string.settings_all_notifications), onOpenNotifications, stringResource(R.string.settings_all_notifications_note), R.drawable.ic_bell)
                     }
                 }
@@ -147,7 +155,7 @@ fun SettingsScreen(
                 SettingsSection(stringResource(R.string.settings_looks)) {
                     SettingsGroup {
                         LinkRow(stringResource(R.string.appearance_title), onOpenAppearance, stringResource(R.string.settings_appearance_note), R.drawable.ic_theme)
-                        RowDivider()
+                        RowDivider(afterIcon = true)
                         SwitchRow(
                             stringResource(R.string.settings_poster_colors), stringResource(R.string.settings_poster_colors_note), R.drawable.ic_info,
                             settings.posterColors, settingsViewModel::setPosterColors,
@@ -171,7 +179,7 @@ fun SettingsScreen(
                             note = stringResource(R.string.settings_data_note),
                             icon = R.drawable.ic_info,
                         )
-                        RowDivider()
+                        RowDivider(afterIcon = true)
                         LinkRow(stringResource(R.string.privacy_title), onOpenPrivacy, stringResource(R.string.privacy_note), R.drawable.ic_info)
                     }
                 }
@@ -198,7 +206,8 @@ fun SettingsScreen(
 private fun AccountCard(user: Account?, stats: AccountStats?, syncing: Boolean, onSignIn: () -> Unit, onSync: () -> Unit) {
     val c = Yozora.colors
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = c.surface) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        // TextButton brings 12 dp of its own, so 4 dp here lines its label up with the 16 dp on the left.
+        Row(Modifier.padding(start = 16.dp, top = 16.dp, end = 4.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (user?.avatar != null) {
                 Poster(url = user.avatar, radius = 26.dp, modifier = Modifier.size(52.dp))
             } else {
@@ -243,7 +252,7 @@ private fun StatsRow(stats: AccountStats?) {
 private fun Stat(value: Long?, label: String, modifier: Modifier = Modifier) {
     val c = Yozora.colors
     Surface(modifier = modifier, shape = RoundedCornerShape(16.dp), color = c.surface) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(value?.let(::short) ?: "\u2013", style = MaterialTheme.typography.titleLarge, color = c.text)
             Text(label, style = MaterialTheme.typography.bodySmall, color = c.text2)
         }

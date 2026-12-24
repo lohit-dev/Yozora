@@ -41,6 +41,11 @@
     <string name="home_caught_up_body">New episodes and picks for you will show up here.</string>
     <string name="home_browse_this_season">Browse this season</string>
 
+    <string name="preview_description">Preview of the app with your choices</string>
+    <string name="preview_title">Yozora 夜空</string>
+    <string name="preview_meta">E12 · 09:30</string>
+    <string name="preview_play">Play</string>
+    <string name="preview_add">Add to list</string>
     <string name="appearance_title">Appearance</string>
     <string name="appearance_theme">THEME</string>
     <string name="appearance_font">FONT</string>
@@ -48,7 +53,7 @@
     <string name="nav_flat">Flat</string>
     <string name="nav_flat_note">The Yozora bar, no pill</string>
     <string name="nav_material3">Material 3</string>
-    <string name="nav_material3_note">Pill indicator, stock look</string>
+    <string name="nav_material3_note">Pill behind the selected tab, the default</string>
     <string name="back">Back</string>
 
 

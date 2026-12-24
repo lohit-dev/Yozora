@@ -89,26 +89,31 @@ fun DownloadsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewM
                 selected = settings.downloadQuality.ordinal,
                 onSelect = { viewModel.setDownloadQuality(DownloadQuality.entries[it]) },
             )
-            Text(settings.downloadQuality.detail, style = MaterialTheme.typography.bodySmall, color = Yozora.colors.text2)
+            Text(
+                settings.downloadQuality.detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = Yozora.colors.text2,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
         SettingsGroup {
             SwitchRow(
                 stringResource(R.string.settings_wifi), stringResource(R.string.settings_wifi_note), R.drawable.ic_wifi,
                 settings.isOn(Toggle.WifiOnly),
             ) { viewModel.setToggle(Toggle.WifiOnly, it) }
-            RowDivider()
+            RowDivider(afterIcon = true)
             SwitchRow(
                 stringResource(R.string.downloads_remove_watched), stringResource(R.string.downloads_remove_watched_note), R.drawable.ic_check,
                 settings.isOn(Toggle.RemoveWatched),
             ) { viewModel.setToggle(Toggle.RemoveWatched, it) }
-            RowDivider()
+            RowDivider(afterIcon = true)
             SwitchRow(
                 stringResource(R.string.downloads_next), stringResource(R.string.downloads_next_note), R.drawable.ic_download,
                 settings.isOn(Toggle.DownloadNext),
             ) { viewModel.setToggle(Toggle.DownloadNext, it) }
-            RowDivider()
+            RowDivider(afterIcon = true)
             SettingRow(stringResource(R.string.downloads_location), note = stringResource(R.string.downloads_internal), icon = R.drawable.ic_storage)
-            RowDivider()
+            RowDivider(afterIcon = true)
             val cached = storage?.let { Formatter.formatShortFileSize(context, it.cache) }.orEmpty()
             LinkRow(
                 stringResource(R.string.downloads_cache),

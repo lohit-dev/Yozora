@@ -21,7 +21,7 @@ import com.king_grey.yozora.ui.components.RubberBandOverscrollFactory
 val LocalYozoraColors = compositionLocalOf { AppTheme.Black.colors }
 
 /** The font picked in Appearance, for the few styles (numbers) that are not part of the Material type scale. */
-val LocalAppFont = staticCompositionLocalOf { AppFont.Geist }
+val LocalAppFont = staticCompositionLocalOf { AppFont.System }
 
 /** "Reduce motion" from Settings. */
 val LocalReduceMotion = staticCompositionLocalOf { false }
@@ -74,7 +74,7 @@ private fun YozoraColors.toMaterial() = darkColorScheme(
 @Composable
 fun YozoraTheme(
     theme: AppTheme = AppTheme.Black,
-    font: AppFont = AppFont.Geist,
+    font: AppFont = AppFont.System,
     reduceMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {

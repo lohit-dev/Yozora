@@ -41,8 +41,8 @@ class SettingsRepository @Inject constructor(
         .map { prefs ->
             UserSettings(
                 theme = prefs[Keys.Theme].toEnumOr(AppTheme.Black),
-                navStyle = prefs[Keys.NavStyle].toEnumOr(NavStyle.Flat),
-                font = prefs[Keys.Font].toEnumOr(AppFont.Geist),
+                navStyle = prefs[Keys.NavStyle].toEnumOr(NavStyle.Material3),
+                font = prefs[Keys.Font].toEnumOr(AppFont.System),
                 posterColors = prefs[Keys.PosterColors] ?: true,
                 reduceMotion = prefs[Keys.ReduceMotion] ?: false,
                 toggles = Toggle.entries.associateWith { prefs[booleanPreferencesKey(it.key)] ?: it.default },

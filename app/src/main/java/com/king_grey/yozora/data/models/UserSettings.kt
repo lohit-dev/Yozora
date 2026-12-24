@@ -6,8 +6,8 @@ import com.king_grey.yozora.ui.theme.AppTheme
 /** Everything the user can change in Settings. Add new options here with a default. */
 data class UserSettings(
     val theme: AppTheme = AppTheme.Black,
-    val navStyle: NavStyle = NavStyle.Flat,
-    val font: AppFont = AppFont.Geist,
+    val navStyle: NavStyle = NavStyle.Material3,
+    val font: AppFont = AppFont.System,
     /** A show's page takes its colours from the poster, instead of the app theme. */
     val posterColors: Boolean = true,
     /** Screens fade instead of sliding, and content appears without rising in. */

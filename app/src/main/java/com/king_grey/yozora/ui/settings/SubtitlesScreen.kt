@@ -74,9 +74,9 @@ fun SubtitlesScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewM
                 stringResource(R.string.subtitles_box), stringResource(R.string.subtitles_box_note), R.drawable.ic_subs,
                 settings.isOn(Toggle.SubtitleBox),
             ) { viewModel.setToggle(Toggle.SubtitleBox, it) }
-            RowDivider()
+            RowDivider(afterIcon = true)
             SettingRow(stringResource(R.string.subtitles_language), note = stringResource(R.string.subtitles_english), icon = R.drawable.ic_audio)
-            RowDivider()
+            RowDivider(afterIcon = true)
             SwitchRow(
                 stringResource(R.string.subtitles_always), stringResource(R.string.subtitles_always_note), R.drawable.ic_subs,
                 settings.isOn(Toggle.SubtitlesAlways),
