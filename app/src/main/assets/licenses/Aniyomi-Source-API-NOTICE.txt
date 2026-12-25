@@ -1,0 +1,4 @@
+Yozora vendors the anime source API types from aniyomiorg/aniyomi source-api
+(commit 97414446b8a95994c72dd33c41c971a89d4d25b8), licensed under Apache-2.0.
+The source API package names are retained for binary compatibility with published
+extension APKs. Yozora's extension host and runtime are separate implementations.

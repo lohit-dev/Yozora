@@ -1,0 +1,231 @@
+package com.king_grey.yozora.data.repositories
+
+import android.content.Context
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import dalvik.system.DexClassLoader
+import com.king_grey.yozora.data.models.AnimeEpisode
+import com.king_grey.yozora.data.models.AnimeExtensionSource
+import com.king_grey.yozora.data.models.AnimeVideo
+import com.king_grey.yozora.data.models.AnimeSourceTitle
+import com.king_grey.yozora.data.models.InstalledAnimeExtension
+import dagger.hilt.android.qualifiers.ApplicationContext
+import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.animesource.AnimeSourceFactory
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
+import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.animesource.model.Video
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.Headers
+
+/** Loads the published APK's source classes and adapts their API models to Yozora's models. */
+@Singleton
+class AnimeExtensionRuntimeImpl @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : AnimeExtensionRuntime {
+    private val loaded = ConcurrentHashMap<String, LoadedExtension>()
+
+    override suspend fun prepare(extension: InstalledAnimeExtension) {
+        withContext(Dispatchers.IO) {
+            loaded[extension.packageName] = load(extension)
+        }
+    }
+
+    override suspend fun unload(packageName: String) {
+        loaded.remove(packageName)
+    }
+
+    override suspend fun search(
+        extension: InstalledAnimeExtension,
+        source: AnimeExtensionSource,
+        query: String,
+        page: Int,
+    ): List<AnimeSourceTitle> = withContext(Dispatchers.IO) {
+        require(query.isNotBlank()) { "Search query must not be blank" }
+        require(page > 0) { "Search page must be positive" }
+        source(extension, source).getSearchAnime(page, query, AnimeFilterList()).animes.map { anime ->
+            AnimeSourceTitle(
+                url = anime.url,
+                title = anime.title,
+                thumbnailUrl = anime.thumbnail_url,
+                description = anime.description,
+                genres = anime.getGenres().orEmpty(),
+            )
+        }
+    }
+
+    override suspend fun episodes(
+        extension: InstalledAnimeExtension,
+        source: AnimeExtensionSource,
+        animeUrl: String,
+    ): List<AnimeEpisode> = withContext(Dispatchers.IO) {
+        val animeSource = source(extension, source)
+        val anime = SAnime.create().apply {
+            url = animeUrl
+            title = animeUrl
+        }
+        animeSource.getAnimeEpisodeUpdate(anime, emptyList(), fetchDetails = false, fetchEpisodes = true)
+            .episodes.map { episode ->
+                AnimeEpisode(
+                    url = episode.url,
+                    name = episode.name,
+                    episodeNumber = episode.episode_number.takeIf(Float::isFinite),
+                    thumbnailUrl = episode.preview_url,
+                    description = episode.summary,
+                    dateUploadEpochMillis = episode.date_upload.takeIf { it > 0L },
+                )
+            }
+    }
+
+    override suspend fun videos(
+        extension: InstalledAnimeExtension,
+        source: AnimeExtensionSource,
+        episodeUrl: String,
+    ): List<AnimeVideo> = withContext(Dispatchers.IO) {
+        val animeSource = source(extension, source)
+        val episode = SEpisode.create().apply {
+            url = episodeUrl
+            name = episodeUrl
+        }
+        val candidates = if (animeSource is AnimeHttpSource) {
+            val hosters = runCatching { animeSource.getHosterList(episode) }.getOrElse { emptyList() }
+            if (hosters.isEmpty()) {
+                animeSource.getVideoList(episode)
+            } else {
+                hosters.flatMap { hoster ->
+                    hoster.videoList ?: if (hoster.hosterName == "no_hoster_list") {
+                        animeSource.getVideoList(episode)
+                    } else {
+                        animeSource.getVideoList(hoster)
+                    }
+                }
+            }
+        } else {
+            animeSource.getVideoList(episode)
+        }
+
+        candidates.mapNotNull { candidate ->
+            val resolved = resolveVideo(animeSource, candidate)
+            resolved.videoUrl.takeIf(String::isNotBlank)?.takeUnless { it == "null" }?.let { url ->
+                AnimeVideo(
+                    url = url,
+                    quality = resolved.videoTitle.ifBlank { "Unknown quality" },
+                    headers = resolved.headers.toHeaderMap(),
+                    subtitles = resolved.subtitleTracks.map { track ->
+                        com.king_grey.yozora.data.models.AnimeSubtitle(track.lang, track.url)
+                    },
+                )
+            }
+        }
+    }
+
+    private suspend fun resolveVideo(source: AnimeSource, video: Video): Video {
+        if (source !is AnimeHttpSource) return video
+        val resolved = source.resolveVideo(video) ?: video
+        if (resolved.videoUrl.isNotBlank() && resolved.videoUrl != "null") return resolved
+
+        // Extensions-lib 14/16 used videoUrlParse/getVideoUrl before the lazy resolver in 17.
+        val directUrl = source.getVideoUrl(resolved)
+        return resolved.copy(videoUrl = directUrl, initialized = true)
+    }
+
+    private fun source(
+        extension: InstalledAnimeExtension,
+        requested: AnimeExtensionSource,
+    ): AnimeSource {
+        val handle = loaded[extension.packageName]?.takeIf {
+            it.apkPath == extension.apkPath && it.lastModified == File(extension.apkPath).lastModified()
+        } ?: load(extension).also { loaded[extension.packageName] = it }
+
+        return handle.sources.firstOrNull { it.id == requested.id }
+            ?: handle.sources.firstOrNull { it.name == requested.name && it.lang == requested.language }
+            ?: throw IOException("Extension source '${requested.name}' is not present in ${extension.name}")
+    }
+
+    private fun load(extension: InstalledAnimeExtension): LoadedExtension {
+        val apk = File(extension.apkPath)
+        if (!apk.isFile) throw IOException("Installed extension APK is missing")
+        val packageInfo = packageInfo(apk) ?: throw IOException("Installed extension APK is invalid")
+        if (packageInfo.packageName != extension.packageName) {
+            throw IOException("Installed APK package does not match extension metadata")
+        }
+        if (packageInfo.reqFeatures.orEmpty().none { it.name == MetadataExtensionFeature }) {
+            throw IOException("APK is not marked as an anime source extension")
+        }
+
+        val appInfo = packageInfo.applicationInfo ?: throw IOException("Extension APK has no application metadata")
+        val metadata = appInfo.metaData ?: throw IOException("APK is missing extension metadata")
+        val extensionClassNames = metadata.getString(MetadataSourceClass)
+            ?.split(';')?.map(String::trim)?.filter(String::isNotEmpty)
+            .orEmpty()
+        if (extensionClassNames.isEmpty()) throw IOException("APK does not declare any anime source classes")
+
+        val libraryVersion = metadata.getInt(MetadataLibraryVersion).takeIf { it > 0 }?.toDouble()
+            ?: packageInfo.versionName?.substringBeforeLast('.')?.toDoubleOrNull()
+        if (libraryVersion !in SupportedLibraryVersions) {
+            throw IOException("Unsupported extension API version: ${libraryVersion ?: "unknown"}")
+        }
+
+        // Extensions are private APK files, so point PackageManager at their actual archive path.
+        // Android 14+ rejects loading writable DEX/APK files (and upstream hosts mark them read-only).
+        if (!apk.setReadOnly() && apk.canWrite()) throw IOException("Could not mark extension APK read-only")
+        appInfo.sourceDir = apk.absolutePath
+        appInfo.publicSourceDir = apk.absolutePath
+        val dexDir = File(context.codeCacheDir, "anime-extension-dex/${extension.packageName}").apply { mkdirs() }
+        val classLoader = DexClassLoader(apk.absolutePath, dexDir.absolutePath, appInfo.nativeLibraryDir, context.classLoader)
+        val sources = extensionClassNames.flatMap { declaredClassName ->
+            val className = if (declaredClassName.startsWith('.')) {
+                extension.packageName + declaredClassName
+            } else {
+                declaredClassName
+            }
+            val instance = Class.forName(className, true, classLoader).getDeclaredConstructor().newInstance()
+            when (instance) {
+                is AnimeSource -> listOf(instance)
+                is AnimeSourceFactory -> instance.createSources()
+                else -> throw IOException("Declared class is not an anime source: $className")
+            }
+        }
+        if (sources.isEmpty()) throw IOException("Extension did not create any anime sources")
+
+        return LoadedExtension(apk.absolutePath, apk.lastModified(), classLoader, sources)
+    }
+
+    private fun packageInfo(apk: File): PackageInfo? {
+        val flags = PackageManager.GET_META_DATA or PackageManager.GET_CONFIGURATIONS
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageArchiveInfo(apk.absolutePath, PackageManager.PackageInfoFlags.of(flags.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
+        }
+    }
+
+    private fun Headers?.toHeaderMap(): Map<String, String> = this?.toMultimap()
+        ?.mapNotNull { (name, values) -> values.firstOrNull()?.let { name to it } }
+        ?.toMap()
+        .orEmpty()
+
+    private data class LoadedExtension(
+        val apkPath: String,
+        val lastModified: Long,
+        @Suppress("unused") val classLoader: ClassLoader,
+        val sources: List<AnimeSource>,
+    )
+
+    private companion object {
+        const val MetadataSourceClass = "tachiyomi.animeextension.class"
+        const val MetadataLibraryVersion = "aniyomix.extensionLib"
+        const val MetadataExtensionFeature = "tachiyomi.animeextension"
+        val SupportedLibraryVersions = setOf(14.0, 16.0, 17.0)
+    }
+}

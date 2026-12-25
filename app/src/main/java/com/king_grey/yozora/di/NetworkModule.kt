@@ -1,5 +1,6 @@
 package com.king_grey.yozora.di
 
+import eu.kanade.tachiyomi.network.NetworkHelper
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -30,4 +31,8 @@ object NetworkModule {
             chain.proceed(chain.request().newBuilder().header("User-Agent", "Yozora/1.0 (Android)").build())
         }
         .build()
+
+    @Provides
+    @Singleton
+    fun extensionNetworkHelper(client: OkHttpClient): NetworkHelper = NetworkHelper(client)
 }

@@ -5,6 +5,10 @@ import com.king_grey.yozora.data.repositories.AniListDetailsRepository
 import com.king_grey.yozora.data.repositories.AniListHomeRepository
 import com.king_grey.yozora.data.repositories.AniListLibraryRepository
 import com.king_grey.yozora.data.repositories.AniListScheduleRepository
+import com.king_grey.yozora.data.repositories.AnimeExtensionRepository
+import com.king_grey.yozora.data.repositories.AnimeExtensionRepositoryImpl
+import com.king_grey.yozora.data.repositories.AnimeExtensionRuntime
+import com.king_grey.yozora.data.repositories.AnimeExtensionRuntimeImpl
 import com.king_grey.yozora.data.repositories.CatalogRepository
 import com.king_grey.yozora.data.repositories.DetailsRepository
 import com.king_grey.yozora.data.repositories.HomeRepository
@@ -36,6 +40,12 @@ abstract class AppModule {
 
     @Binds
     abstract fun catalogRepository(impl: AniListCatalogRepository): CatalogRepository
+
+    @Binds
+    abstract fun animeExtensionRepository(impl: AnimeExtensionRepositoryImpl): AnimeExtensionRepository
+
+    @Binds
+    abstract fun animeExtensionRuntime(impl: AnimeExtensionRuntimeImpl): AnimeExtensionRuntime
 
     companion object {
         /** One clock for everything that needs "now", so tests can fix the time. */

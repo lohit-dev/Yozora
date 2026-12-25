@@ -1,0 +1,106 @@
+package com.king_grey.yozora.data.repositories
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import android.util.Log
+import com.king_grey.yozora.data.models.InstalledAnimeExtension
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.TimeUnit
+
+/** Live device smoke test: repository -> APK -> source search -> episodes -> playable links. */
+@RunWith(AndroidJUnit4::class)
+class AnimeExtensionRuntimeLiveTest {
+    @Test
+    fun installsSearchesLoadsEpisodesAndResolvesVideosFromLiveRepository() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val http = OkHttpClient.Builder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .build()
+        val runtime = AnimeExtensionRuntimeImpl(context)
+        val repository = AnimeExtensionRepositoryImpl(
+            context = context,
+            http = http,
+            json = Json { ignoreUnknownKeys = true; explicitNulls = false },
+            runtime = runtime,
+        )
+        var installed: InstalledAnimeExtension? = null
+        val repositoryUrl = "https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json"
+
+        try {
+            val state = repository.addRepository(repositoryUrl)
+            assertNull("Repository failed: ${state.error}", state.error)
+            val extension = repository.extensions().firstOrNull { item ->
+                item.sources.any { it.name == "AnimeOnsen" }
+            }
+            assertNotNull("AnimeOnsen source is missing from the sample repository", extension)
+            val selected = requireNotNull(extension)
+            val selectedSource = selected.sources.first { it.name == "AnimeOnsen" }
+
+            val activeExtension = repository.install(selected)
+            installed = activeExtension
+            val searchResults = repository.search(activeExtension, selectedSource, "One-Punch Man")
+            assertFalse("The extension returned no anime search results", searchResults.isEmpty())
+
+            val episodes = repository.episodes(activeExtension, selectedSource, searchResults.first().url)
+            assertFalse("The extension returned no episodes", episodes.isEmpty())
+
+            val videos = repository.videos(activeExtension, selectedSource, episodes.first().url)
+            assertFalse("The first episode returned no video links", videos.isEmpty())
+            assertTrue("The first video link is not an absolute HTTP URL", videos.first().url.startsWith("http"))
+            Log.i(
+                TestTag,
+                "${selected.name}/${selectedSource.name}: ${searchResults.first().title}; " +
+                    "${episodes.size} episodes, first '${episodes.first().name}', " +
+                    "${videos.size} links, first '${videos.first().quality}'",
+            )
+            Unit
+        } finally {
+            installed?.let { repository.uninstall(it.packageName) }
+            repository.removeRepository(repositoryUrl)
+        }
+    }
+
+    @Test
+    fun loadsAnExtensionApi17ApkFromAProtobufRepository() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val repositoryUrl = "https://github.com/Secozzi/aniyomi-extensions/raw/repo/index.pb"
+        val http = OkHttpClient.Builder().build()
+        val repository = AnimeExtensionRepositoryImpl(
+            context = context,
+            http = http,
+            json = Json { ignoreUnknownKeys = true; explicitNulls = false },
+            runtime = AnimeExtensionRuntimeImpl(context),
+        )
+        var installed: InstalledAnimeExtension? = null
+
+        try {
+            val state = repository.addRepository(repositoryUrl)
+            assertNull("Protobuf repository failed: ${state.error}", state.error)
+            val extension = repository.extensions().firstOrNull { item ->
+                item.sources.any { it.name.startsWith("Jellyfin") }
+            }
+            assertNotNull("Jellyfin API 17 extension is missing from the protobuf repo", extension)
+            val activeExtension = repository.install(requireNotNull(extension))
+            installed = activeExtension
+            assertTrue(activeExtension.sources.any { it.name.startsWith("Jellyfin") })
+            Log.i(TestTag, "Loaded ${activeExtension.packageName} ${activeExtension.version} from protobuf index")
+            Unit
+        } finally {
+            installed?.let { repository.uninstall(it.packageName) }
+            repository.removeRepository(repositoryUrl)
+        }
+    }
+
+    private companion object {
+        const val TestTag = "AnimeExtensionRuntimeLiveTest"
+    }
+}

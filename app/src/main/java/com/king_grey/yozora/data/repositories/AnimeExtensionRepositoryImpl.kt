@@ -13,6 +13,7 @@ import com.king_grey.yozora.data.models.AnimeExtension
 import com.king_grey.yozora.data.models.AnimeExtensionRepoState
 import com.king_grey.yozora.data.models.AnimeExtensionSource
 import com.king_grey.yozora.data.models.AnimeVideo
+import com.king_grey.yozora.data.models.AnimeSourceTitle
 import com.king_grey.yozora.data.models.InstalledAnimeExtension
 import com.king_grey.yozora.data.remote.extensions.AnimeExtensionIndexParser
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -41,6 +42,14 @@ private val Context.extensionStore by preferencesDataStore(name = "anime_extensi
 
 /** Runtime bridge used to execute an installed anime source extension. */
 interface AnimeExtensionRuntime {
+    suspend fun prepare(extension: InstalledAnimeExtension)
+    suspend fun unload(packageName: String)
+    suspend fun search(
+        extension: InstalledAnimeExtension,
+        source: AnimeExtensionSource,
+        query: String,
+        page: Int,
+    ): List<AnimeSourceTitle>
     suspend fun episodes(extension: InstalledAnimeExtension, source: AnimeExtensionSource, animeUrl: String): List<AnimeEpisode>
     suspend fun videos(extension: InstalledAnimeExtension, source: AnimeExtensionSource, episodeUrl: String): List<AnimeVideo>
 }
@@ -159,7 +168,7 @@ class AnimeExtensionRepositoryImpl @Inject constructor(
             temporary.delete()
             throw error
         }
-        InstalledAnimeExtension(
+        val installed = InstalledAnimeExtension(
             packageName = extension.packageName,
             name = extension.name,
             version = extension.version,
@@ -171,10 +180,21 @@ class AnimeExtensionRepositoryImpl @Inject constructor(
                 File(directory, "${extension.packageName}.json").writeText(json.encodeToString(installed))
             }
         }
+        try {
+            runtime.prepare(installed)
+            installed
+        } catch (error: Exception) {
+            withContext(Dispatchers.IO) {
+                File(directory, "${extension.packageName}.apk").delete()
+                File(directory, "${extension.packageName}.json").delete()
+            }
+            throw error
+        }
     }
 
     override suspend fun uninstall(packageName: String) = withContext(Dispatchers.IO) {
         validatePackageName(packageName)
+        runtime.unload(packageName)
         File(File(appContext.filesDir, ExtensionDirectory), "$packageName.apk").delete()
         File(File(appContext.filesDir, ExtensionDirectory), "$packageName.apk.part").delete()
         File(File(appContext.filesDir, ExtensionDirectory), "$packageName.json").delete()
@@ -189,6 +209,13 @@ class AnimeExtensionRepositoryImpl @Inject constructor(
                     .getOrNull()?.copy(apkPath = apk.absolutePath)
             }
     }
+
+    override suspend fun search(
+        extension: InstalledAnimeExtension,
+        source: AnimeExtensionSource,
+        query: String,
+        page: Int,
+    ): List<AnimeSourceTitle> = runtime.search(extension, source, query, page)
 
     override suspend fun episodes(
         extension: InstalledAnimeExtension,

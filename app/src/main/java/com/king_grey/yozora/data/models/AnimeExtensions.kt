@@ -56,6 +56,16 @@ data class AnimeEpisode(
     val dateUploadEpochMillis: Long? = null,
 )
 
+/** A title found in an extension source's catalogue or search results. */
+@Serializable
+data class AnimeSourceTitle(
+    val url: String,
+    val title: String,
+    val thumbnailUrl: String? = null,
+    val description: String? = null,
+    val genres: List<String> = emptyList(),
+)
+
 /** Direct media selected from a source's video page. Headers are needed by some hosts for playback. */
 @Serializable
 data class AnimeVideo(

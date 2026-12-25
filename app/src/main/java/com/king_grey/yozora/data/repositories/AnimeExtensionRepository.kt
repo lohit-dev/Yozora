@@ -5,6 +5,7 @@ import com.king_grey.yozora.data.models.AnimeExtension
 import com.king_grey.yozora.data.models.AnimeExtensionSource
 import com.king_grey.yozora.data.models.AnimeExtensionRepoState
 import com.king_grey.yozora.data.models.AnimeVideo
+import com.king_grey.yozora.data.models.AnimeSourceTitle
 import com.king_grey.yozora.data.models.InstalledAnimeExtension
 import kotlinx.coroutines.flow.Flow
 
@@ -21,6 +22,13 @@ interface AnimeExtensionRepository {
     suspend fun install(extension: AnimeExtension): InstalledAnimeExtension
     suspend fun uninstall(packageName: String)
     suspend fun installed(): List<InstalledAnimeExtension>
+
+    suspend fun search(
+        extension: InstalledAnimeExtension,
+        source: AnimeExtensionSource,
+        query: String,
+        page: Int = 1,
+    ): List<AnimeSourceTitle>
 
     suspend fun episodes(
         extension: InstalledAnimeExtension,
