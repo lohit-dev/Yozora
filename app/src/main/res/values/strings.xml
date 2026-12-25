@@ -336,6 +336,7 @@
     <string name="settings_manage">Manage</string>
     <string name="settings_sync_now">Sync now</string>
     <string name="sources_title">Sources</string>
+    <string name="settings_sources_section">ANIME SOURCES</string>
     <string name="sources_note">%1$d on</string>
     <string name="sources_note_attention">%1$d on · %2$d needs attention</string>
     <string name="sources_add">Add a source</string>

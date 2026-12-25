@@ -26,6 +26,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -53,28 +54,37 @@ internal fun SettingsTopBar(
     title: String,
     onBack: () -> Unit,
     subtitle: String? = null,
-    action: @Composable () -> Unit = {},
+    action: (@Composable () -> Unit)? = null,
 ) {
     val c = Yozora.colors
     Box(Modifier.statusBarsPadding().contentWidth()) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = Space.Page, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SurfaceIconButton(R.drawable.ic_back, stringResource(R.string.back), onBack)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = c.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
-                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.text2)
+        if (subtitle == null && action == null) {
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = c.text, modifier = Modifier.size(24.dp))
+                }
+                Text(title, style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.padding(start = 4.dp).semantics { heading() })
             }
-            action()
+        } else {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = Space.Page, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SurfaceIconButton(R.drawable.ic_back, stringResource(R.string.back), onBack)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = c.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.text2)
+                }
+                action?.invoke()
+            }
         }
     }
 }
