@@ -7,8 +7,10 @@ import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.Response
 import java.util.concurrent.TimeUnit
 
 private val defaultCacheControl = CacheControl.Builder().maxAge(10, TimeUnit.MINUTES).build()
@@ -47,3 +49,22 @@ fun DELETE(
     body: RequestBody = defaultBody,
     cache: CacheControl = defaultCacheControl,
 ): Request = Request.Builder().url(url).delete(body).headers(headers).cacheControl(cache).build()
+
+suspend fun OkHttpClient.get(
+    url: String,
+    headers: Headers = defaultHeaders,
+    cache: CacheControl = defaultCacheControl,
+): Response = newCall(GET(url, headers, cache)).awaitSuccess()
+
+suspend fun OkHttpClient.get(
+    url: HttpUrl,
+    headers: Headers = defaultHeaders,
+    cache: CacheControl = defaultCacheControl,
+): Response = newCall(GET(url, headers, cache)).awaitSuccess()
+
+suspend fun OkHttpClient.post(
+    url: String,
+    headers: Headers = defaultHeaders,
+    body: RequestBody = defaultBody,
+    cache: CacheControl = defaultCacheControl,
+): Response = newCall(POST(url, headers, body, cache)).awaitSuccess()

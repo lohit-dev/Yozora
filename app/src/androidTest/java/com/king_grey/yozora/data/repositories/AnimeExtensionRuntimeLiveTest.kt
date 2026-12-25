@@ -70,6 +70,55 @@ class AnimeExtensionRuntimeLiveTest {
     }
 
     @Test
+    fun resolvesDetectiveConanEpisodeOneFromAnimeSogo() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val repositoryUrl = "https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json"
+        val repository = AnimeExtensionRepositoryImpl(
+            context = context,
+            http = OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(45, TimeUnit.SECONDS)
+                .build(),
+            json = Json { ignoreUnknownKeys = true; explicitNulls = false },
+            runtime = AnimeExtensionRuntimeImpl(context),
+        )
+        var installed: InstalledAnimeExtension? = null
+
+        try {
+            val state = repository.addRepository(repositoryUrl)
+            assertNull("Repository failed: ${state.error}", state.error)
+            val extension = repository.extensions().firstOrNull { item ->
+                item.sources.any { it.name.contains("AnimeSogo", ignoreCase = true) }
+            }
+            val publishedSources = repository.extensions().flatMap { it.sources }.map { it.name }
+            assertNotNull("AnimeSogo source is missing from the sample repository. Published sources: $publishedSources", extension)
+            val selected = requireNotNull(extension)
+            val source = selected.sources.first { it.name.contains("AnimeSogo", ignoreCase = true) }
+            val activeExtension = repository.install(selected)
+            installed = activeExtension
+
+            val searchResults = repository.search(activeExtension, source, "Detective Conan")
+            val anime = searchResults.firstOrNull { it.title.contains("Detective Conan", ignoreCase = true) }
+            assertNotNull("Detective Conan was not returned by AnimeSogo search", anime)
+            val episodes = repository.episodes(activeExtension, source, requireNotNull(anime).url)
+            val episodeOne = episodes.firstOrNull {
+                it.name.contains("episode 1", ignoreCase = true) ||
+                    it.name.contains("episode 01", ignoreCase = true) ||
+                    it.name.trim() == "1"
+            }
+            assertNotNull("AnimeSogo episode 1 was not listed. Available: ${episodes.take(10).map { it.name }}", episodeOne)
+            val videos = repository.videos(activeExtension, source, requireNotNull(episodeOne).url)
+            assertFalse("AnimeSogo returned no video links", videos.isEmpty())
+            videos.forEach { video ->
+                Log.i(TestTag, "AnimeSogo Detective Conan ${episodeOne.name}: ${video.quality} ${video.url}")
+            }
+        } finally {
+            installed?.let { repository.uninstall(it.packageName) }
+            repository.removeRepository(repositoryUrl)
+        }
+    }
+
+    @Test
     fun loadsAnExtensionApi17ApkFromAProtobufRepository() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val repositoryUrl = "https://github.com/Secozzi/aniyomi-extensions/raw/repo/index.pb"

@@ -2,13 +2,16 @@
 
 package eu.kanade.tachiyomi.network
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Response
 import rx.Observable
 import rx.subscriptions.Subscriptions
 import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 fun Call.asObservableSuccess(): Observable<Response> = Observable.create { subscriber ->
     val call = clone()
@@ -32,11 +35,25 @@ fun Call.asObservableSuccess(): Observable<Response> = Observable.create { subsc
     })
 }
 
-suspend fun Call.awaitSuccess(): Response = withContext(Dispatchers.IO) {
-    execute().also { response ->
-        if (!response.isSuccessful) {
-            response.close()
-            throw HttpException(response.code)
+@OptIn(ExperimentalCoroutinesApi::class)
+suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { cancel() }
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, error: IOException) {
+            if (!continuation.isCancelled) continuation.resumeWithException(error)
         }
+
+        override fun onResponse(call: Call, response: Response) {
+            continuation.resume(response) { _, value, _ -> value.close() }
+        }
+    })
+}
+
+suspend fun Call.awaitSuccess(): Response {
+    val response = await()
+    if (!response.isSuccessful) {
+        response.close()
+        throw HttpException(response.code)
     }
+    return response
 }
