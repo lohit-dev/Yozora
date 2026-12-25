@@ -63,11 +63,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.protobuf)
     implementation(libs.okhttp)
     implementation(libs.injekt)
-    implementation(libs.jsoup)
-    implementation(libs.rxjava)
-    implementation(libs.nanohttpd)
-    implementation(libs.logcat)
-    implementation(libs.androidx.preference)
+    implementation(project(":anime-extension-api"))
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

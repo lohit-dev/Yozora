@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
-import dalvik.system.DexClassLoader
 import com.king_grey.yozora.data.models.AnimeEpisode
 import com.king_grey.yozora.data.models.AnimeExtensionSource
 import com.king_grey.yozora.data.models.AnimeVideo
@@ -181,7 +180,12 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
         appInfo.sourceDir = apk.absolutePath
         appInfo.publicSourceDir = apk.absolutePath
         val dexDir = File(context.codeCacheDir, "anime-extension-dex/${extension.packageName}").apply { mkdirs() }
-        val classLoader = DexClassLoader(apk.absolutePath, dexDir.absolutePath, appInfo.nativeLibraryDir, context.classLoader)
+        val classLoader = AnimeExtensionClassLoader(
+            dexPath = apk.absolutePath,
+            optimizedDirectory = dexDir.absolutePath,
+            librarySearchPath = appInfo.nativeLibraryDir,
+            parent = context.classLoader,
+        )
         val sources = extensionClassNames.flatMap { declaredClassName ->
             val className = if (declaredClassName.startsWith('.')) {
                 extension.packageName + declaredClassName

@@ -28,3 +28,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "yozora"
 include(":app")
+include(":anime-extension-api")

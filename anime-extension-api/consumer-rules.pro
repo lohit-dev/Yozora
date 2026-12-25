@@ -1,0 +1,5 @@
+-keep class eu.kanade.tachiyomi.animesource.** { *; }
+-keep class eu.kanade.tachiyomi.network.** { *; }
+-keep class eu.kanade.tachiyomi.util.** { *; }
+-keep class mihon.core.common.extensions.** { *; }
+-keep class tachiyomi.core.common.util.lang.** { *; }
