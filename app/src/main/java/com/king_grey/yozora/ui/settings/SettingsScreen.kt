@@ -2,6 +2,17 @@ package com.king_grey.yozora.ui.settings
 
 import android.content.pm.PackageManager
 import android.text.format.DateUtils
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import com.king_grey.yozora.ui.components.PillButton
+import com.king_grey.yozora.ui.settings.components.Chevron
+import com.king_grey.yozora.ui.settings.components.FlatRow
+import com.king_grey.yozora.ui.settings.components.YozoraSwitch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +20,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,7 +61,6 @@ import com.king_grey.yozora.ui.settings.components.SettingsSection
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.settings.components.SwitchRow
 import com.king_grey.yozora.ui.theme.Yozora
-import java.util.Locale
 
 /**
  * Playback and download settings only mean something once there is a source that can play video.
@@ -61,9 +69,13 @@ import java.util.Locale
 private const val HasPlayableSource = false
 
 /** Everything in one place: the account and its totals, then appearance, playback, downloads, notifications, accessibility and about. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
+    sourcesOn: Int,
+    sourcesFailing: Int,
+    onOpenSources: () -> Unit,
     onSignIn: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAudio: () -> Unit,
@@ -89,14 +101,14 @@ fun SettingsScreen(
         }
     }
     LaunchedEffect(account?.id) { if (account != null) accountViewModel.sync() }
+    var managing by remember { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize().background(c.bg)) {
         SettingsTopBar(stringResource(R.string.settings_title), onBack)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Column(Modifier.contentWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 val user = account
-                AccountCard(user, stats, syncing, onSignIn, accountViewModel::sync)
-                if (user != null) StatsRow(stats)
+                AccountCard(user, stats, onSignIn, onManage = { managing = true })
 
                 SettingsSection(stringResource(R.string.settings_looks)) {
                     SettingsGroup {
@@ -106,11 +118,33 @@ fun SettingsScreen(
                             onFontChange = settingsViewModel::setFont,
                             onNavStyleChange = settingsViewModel::setNavStyle,
                         )
-                        RowDivider(afterIcon = true)
-                        SwitchRow(
-                            stringResource(R.string.settings_poster_colors), note = null, R.drawable.ic_info,
-                            settings.posterColors, settingsViewModel::setPosterColors,
-                        )
+                        RowDivider()
+                        SettingRow(
+                            stringResource(R.string.settings_poster_colors),
+                            Modifier.toggleable(value = settings.posterColors, role = Role.Switch, onValueChange = settingsViewModel::setPosterColors),
+                        ) { YozoraSwitch(settings.posterColors, onChange = null) }
+                    }
+                }
+
+                SettingsSection(stringResource(R.string.settings_content)) {
+                    Column {
+                        FlatRow(
+                            stringResource(R.string.sources_title), R.drawable.ic_server,
+                            Modifier.clickable(onClick = onOpenSources),
+                            note = if (sourcesFailing > 0) {
+                                stringResource(R.string.sources_note_attention, sourcesOn, sourcesFailing)
+                            } else {
+                                stringResource(R.string.sources_note, sourcesOn)
+                            },
+                        ) {
+                            if (sourcesFailing > 0) Box(Modifier.size(6.dp).clip(CircleShape).background(c.warn))
+                            Chevron()
+                        }
+                        FlatRow(
+                            stringResource(R.string.settings_audio), R.drawable.ic_audio,
+                            Modifier.clickable(onClick = onOpenAudio),
+                            note = settings.audio.label,
+                        ) { Chevron() }
                     }
                 }
 
@@ -126,8 +160,6 @@ fun SettingsScreen(
                                 stringResource(R.string.settings_skip_intros), stringResource(R.string.settings_skip_intros_note), R.drawable.ic_skip,
                                 settings.isOn(Toggle.SkipIntros),
                             ) { settingsViewModel.setToggle(Toggle.SkipIntros, it) }
-                            RowDivider(afterIcon = true)
-                            LinkRow(stringResource(R.string.settings_audio), onOpenAudio, settings.audio.label, R.drawable.ic_audio)
                             RowDivider(afterIcon = true)
                             LinkRow(stringResource(R.string.settings_subtitles), onOpenSubtitles, "English \u00B7 " + settings.subtitles.label, R.drawable.ic_subs)
                         }
@@ -148,23 +180,27 @@ fun SettingsScreen(
                 }
 
                 SettingsSection(stringResource(R.string.settings_notifications)) {
-                    SettingsGroup {
-                        SwitchRow(
-                            stringResource(R.string.settings_new_episodes), stringResource(R.string.settings_new_episodes_note), R.drawable.ic_bell,
-                            settings.isOn(Toggle.NewEpisodes),
-                        ) { settingsViewModel.setToggle(Toggle.NewEpisodes, it) }
-                        RowDivider(afterIcon = true)
-                        SwitchRow(
-                            stringResource(R.string.settings_season_starts), stringResource(R.string.settings_season_starts_note), R.drawable.ic_schedule,
-                            settings.isOn(Toggle.SeasonStarts),
-                        ) { settingsViewModel.setToggle(Toggle.SeasonStarts, it) }
-                        RowDivider(afterIcon = true)
-                        SwitchRow(
-                            stringResource(R.string.settings_reminders), stringResource(R.string.settings_reminders_note), R.drawable.ic_star,
-                            settings.isOn(Toggle.Reminders),
-                        ) { settingsViewModel.setToggle(Toggle.Reminders, it) }
-                        RowDivider(afterIcon = true)
-                        LinkRow(stringResource(R.string.settings_all_notifications), onOpenNotifications, stringResource(R.string.settings_all_notifications_note), R.drawable.ic_bell)
+                    Column {
+                        FlatRow(
+                            stringResource(R.string.settings_new_episodes), R.drawable.ic_bell,
+                            Modifier.toggleable(value = settings.isOn(Toggle.NewEpisodes), role = Role.Switch) { settingsViewModel.setToggle(Toggle.NewEpisodes, it) },
+                            note = stringResource(R.string.settings_new_episodes_note),
+                        ) { YozoraSwitch(settings.isOn(Toggle.NewEpisodes), onChange = null) }
+                        FlatRow(
+                            stringResource(R.string.settings_season_starts), R.drawable.ic_schedule,
+                            Modifier.toggleable(value = settings.isOn(Toggle.SeasonStarts), role = Role.Switch) { settingsViewModel.setToggle(Toggle.SeasonStarts, it) },
+                            note = stringResource(R.string.settings_season_starts_note),
+                        ) { YozoraSwitch(settings.isOn(Toggle.SeasonStarts), onChange = null) }
+                        FlatRow(
+                            stringResource(R.string.settings_reminders), R.drawable.ic_star,
+                            Modifier.toggleable(value = settings.isOn(Toggle.Reminders), role = Role.Switch) { settingsViewModel.setToggle(Toggle.Reminders, it) },
+                            note = stringResource(R.string.settings_reminders_note),
+                        ) { YozoraSwitch(settings.isOn(Toggle.Reminders), onChange = null) }
+                        FlatRow(
+                            stringResource(R.string.settings_all_notifications), R.drawable.ic_bell,
+                            Modifier.clickable(onClick = onOpenNotifications),
+                            note = stringResource(R.string.settings_all_notifications_note),
+                        ) { Chevron() }
                     }
                 }
 
@@ -188,31 +224,36 @@ fun SettingsScreen(
                         LinkRow(stringResource(R.string.privacy_title), onOpenPrivacy, stringResource(R.string.privacy_note), R.drawable.ic_info)
                     }
                 }
+            }
+        }
+    }
 
-                if (user != null) {
-                    Surface(
-                        onClick = accountViewModel::signOut,
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = CircleShape,
-                        color = c.surface2,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(stringResource(R.string.settings_sign_out), style = MaterialTheme.typography.labelLarge, color = c.err)
-                        }
-                    }
-                }
+    if (managing) {
+        ModalBottomSheet(onDismissRequest = { managing = false }, containerColor = c.surface, contentColor = c.text) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton(
+                    stringResource(if (syncing) R.string.settings_syncing else R.string.settings_sync_now),
+                    onClick = { if (!syncing) accountViewModel.sync() },
+                    filled = true,
+                )
+                PillButton(
+                    stringResource(R.string.settings_sign_out),
+                    onClick = {
+                        managing = false
+                        accountViewModel.signOut()
+                    },
+                )
             }
         }
     }
 }
 
-/** Who is signed in, with Sync for them and Sign in for everyone else. */
+/** Who is signed in, with Manage for them and Sign in for everyone else. */
 @Composable
-private fun AccountCard(user: Account?, stats: AccountStats?, syncing: Boolean, onSignIn: () -> Unit, onSync: () -> Unit) {
+private fun AccountCard(user: Account?, stats: AccountStats?, onSignIn: () -> Unit, onManage: () -> Unit) {
     val c = Yozora.colors
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = c.surface) {
-        // TextButton brings 12 dp of its own, so 4 dp here lines its label up with the 16 dp on the left.
-        Row(Modifier.padding(start = 16.dp, top = 16.dp, end = 4.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (user?.avatar != null) {
                 Poster(url = user.avatar, radius = 26.dp, modifier = Modifier.size(52.dp))
             } else {
@@ -232,38 +273,14 @@ private fun AccountCard(user: Account?, stats: AccountStats?, syncing: Boolean, 
                 }
                 Text(note, style = MaterialTheme.typography.bodySmall, color = c.text2)
             }
-            TextButton(onClick = if (user != null) onSync else onSignIn, enabled = !syncing) {
+            Surface(onClick = if (user != null) onManage else onSignIn, shape = CircleShape, color = c.surface2) {
                 Text(
-                    stringResource(if (user == null) R.string.settings_sign_in else if (syncing) R.string.settings_syncing else R.string.settings_sync),
-                    style = MaterialTheme.typography.labelLarge,
+                    stringResource(if (user != null) R.string.settings_manage else R.string.settings_sign_in),
+                    style = MaterialTheme.typography.labelMedium,
                     color = c.text,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
                 )
             }
         }
     }
 }
-
-/** Three totals side by side; a dash until AniList answers. */
-@Composable
-private fun StatsRow(stats: AccountStats?) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat(stats?.watched?.toLong(), stringResource(R.string.settings_stat_watched), Modifier.weight(1f))
-        Stat(stats?.completed?.toLong(), stringResource(R.string.settings_stat_completed), Modifier.weight(1f))
-        Stat(stats?.hours, stringResource(R.string.settings_stat_hours), Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun Stat(value: Long?, label: String, modifier: Modifier = Modifier) {
-    val c = Yozora.colors
-    Surface(modifier = modifier, shape = RoundedCornerShape(16.dp), color = c.surface) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Text(value?.let(::short) ?: "\u2013", style = MaterialTheme.typography.titleLarge, color = c.text)
-            Text(label, style = MaterialTheme.typography.bodySmall, color = c.text2)
-        }
-    }
-}
-
-/** 214 stays 214; 3420 reads as 3.4k. */
-private fun short(value: Long): String =
-    if (value < 1000) value.toString() else String.format(Locale.US, "%.1fk", value / 1000.0)

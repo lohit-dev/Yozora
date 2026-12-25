@@ -70,6 +70,8 @@ fun YozoraSearchField(
     height: Dp,
     bare: Boolean = false,
     modifier: Modifier = Modifier,
+    /** Off for a search box that sits on a page and should not raise the keyboard on arrival. */
+    autoFocus: Boolean = true,
 ) {
     val c = Yozora.colors
     val focus = remember { FocusRequester() }
@@ -77,7 +79,7 @@ fun YozoraSearchField(
     // Once per visit to the tab, not on every return from a show's page.
     var asked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!asked) {
+        if (autoFocus && !asked) {
             asked = true
             focus.requestFocus()
         }

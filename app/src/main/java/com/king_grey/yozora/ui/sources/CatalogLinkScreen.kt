@@ -1,0 +1,179 @@
+package com.king_grey.yozora.ui.sources
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.king_grey.yozora.R
+import com.king_grey.yozora.ui.components.PillButton
+import com.king_grey.yozora.ui.components.contentWidth
+import com.king_grey.yozora.ui.settings.components.FlatRow
+import com.king_grey.yozora.ui.settings.components.SettingsTopBar
+import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Yozora
+
+/**
+ * Paste a link, see what is in it, then add it.
+ * [preview] stays null until a check has found something; the Add button shows only then.
+ */
+@Composable
+fun CatalogLinkScreen(
+    url: String,
+    preview: CatalogPreviewUi?,
+    onUrlChange: (String) -> Unit,
+    onCheck: () -> Unit,
+    onAdd: () -> Unit,
+    onBack: () -> Unit,
+    busy: Boolean = false,
+    installingPackage: String? = null,
+    error: String? = null,
+    onInstall: (String) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val c = Yozora.colors
+    Column(modifier.fillMaxSize().background(c.bg).imePadding()) {
+        SettingsTopBar(stringResource(R.string.source_catalog), onBack)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Column(Modifier.contentWidth().padding(horizontal = Space.Page, vertical = 8.dp)) {
+                LinkField(url, onUrlChange, onCheck)
+                PillButton(
+                    stringResource(R.string.catalog_check),
+                    onCheck,
+                    Modifier.padding(top = 12.dp),
+                    filled = true,
+                    height = 44.dp,
+                )
+                if (busy) CircularProgressIndicator(Modifier.padding(top = 16.dp), color = c.btn)
+                error?.let { Text(it, color = c.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
+                if (preview != null) {
+                    Found(preview, installingPackage, onInstall, Modifier.padding(top = 16.dp))
+                    Label(stringResource(R.string.catalog_checks), Modifier.padding(top = 24.dp, bottom = 4.dp))
+                    preview.checks.forEach { check ->
+                        FlatRow(check.title, if (check.passed) R.drawable.ic_check else R.drawable.ic_close, note = check.note)
+                    }
+                }
+            }
+        }
+        if (preview != null) {
+            PillButton(
+                stringResource(R.string.catalog_done),
+                onAdd,
+                Modifier.navigationBarsPadding().contentWidth().padding(horizontal = Space.Page, vertical = 16.dp),
+                filled = true,
+                height = 48.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () -> Unit) {
+    val c = Yozora.colors
+    Surface(
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = c.surface,
+        border = BorderStroke(1.dp, c.text.copy(alpha = 0.10f)),
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_link), contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
+            BasicTextField(
+                value = url,
+                onValueChange = onUrlChange,
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.text),
+                cursorBrush = SolidColor(c.text),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
+                keyboardActions = KeyboardActions(onGo = { onCheck() }),
+                decorationBox = { field ->
+                    if (url.isEmpty()) Text(stringResource(R.string.catalog_hint), style = MaterialTheme.typography.bodyMedium, color = c.text2, maxLines = 1)
+                    field()
+                },
+            )
+            if (url.isNotEmpty()) {
+                IconButton(onClick = { onUrlChange("") }) {
+                    Icon(painterResource(R.drawable.ic_close), stringResource(R.string.library_search_clear), tint = c.text2, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+/** The catalog's name, size and first few posters. */
+@Composable
+private fun Found(
+    preview: CatalogPreviewUi,
+    installingPackage: String?,
+    onInstall: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = Yozora.colors
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(preview.name, style = MaterialTheme.typography.titleMedium, color = c.text)
+                Text(
+                    stringResource(R.string.catalog_extension_counts, preview.titleCount, preview.episodeCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.text2,
+                )
+            }
+            StatusLine(SourceHealth.Working, stringResource(R.string.catalog_found))
+        }
+        if (preview.extensions.isNotEmpty()) {
+            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                preview.extensions.forEach { extension ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(extension.name, style = MaterialTheme.typography.bodyMedium, color = c.text)
+                            Text(
+                                "${extension.version} · ${extension.sources.joinToString().ifBlank { "No anime sources" }}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.text2,
+                            )
+                        }
+                        PillButton(
+                            if (extension.installed) stringResource(R.string.catalog_installed)
+                            else if (installingPackage == extension.packageName) stringResource(R.string.catalog_installing)
+                            else stringResource(R.string.catalog_install),
+                            onClick = { if (!extension.installed && installingPackage == null) onInstall(extension.packageName) },
+                            filled = !extension.installed,
+                            height = 38.dp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

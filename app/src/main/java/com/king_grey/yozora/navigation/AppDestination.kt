@@ -55,6 +55,19 @@ object Routes {
     const val Subtitles = "settings/subtitles"
     const val Downloads = "settings/downloads"
     const val Notifications = "settings/notifications"
+    const val Sources = "settings/sources"
+    const val SourceArg = "source"
+    const val SourceDetails = "settings/sources/{source}"
+    const val CatalogLink = "catalog-link"
+    const val SourceShow = "settings/sources/{source}/show/{show}"
+    const val ShowArg = "show"
+    const val SourceVideos = "settings/sources/videos"
+    const val AnimePlayer = "settings/sources/player"
+
+    fun sourceDetails(source: String): String = "settings/sources/${Uri.encode(source)}"
+
+    fun sourceShow(source: String, show: String): String = "settings/sources/${Uri.encode(source)}/show/${Uri.encode(show)}"
+
     const val LicenseArg = "file"
     const val License = "license/{file}"
 
@@ -63,7 +76,8 @@ object Routes {
 
     /** True for the screens that open over a tab with the detail motion instead of a tab switch. */
     fun isDetail(route: String?): Boolean = route == SeeAll || route == Genres || route == Titles || route == Title || route == Cast || route == Character || route == Actor || route == Settings || route == Privacy ||
-        route == Audio || route == Subtitles || route == Downloads || route == Notifications || route == License
+        route == Audio || route == Subtitles || route == Downloads || route == Notifications || route == License ||
+        route == Sources || route == SourceDetails || route == CatalogLink || route == SourceShow || route == SourceVideos || route == AnimePlayer
 }
 
 /** The four tabs in the bottom bar. Detail screens (title, player) are not tabs and hide the bar. */

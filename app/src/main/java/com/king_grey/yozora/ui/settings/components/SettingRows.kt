@@ -26,7 +26,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -40,21 +39,42 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
+import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.components.contentWidth
+import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 
-/** Back arrow and title. 4 dp of padding puts the arrow itself, not its touch target, on the 20 dp page margin. */
+/** Round back button, title with an optional line under it, and room for one action at the end. */
 @Composable
-internal fun SettingsTopBar(title: String, onBack: () -> Unit) {
+internal fun SettingsTopBar(
+    title: String,
+    onBack: () -> Unit,
+    subtitle: String? = null,
+    action: @Composable () -> Unit = {},
+) {
     val c = Yozora.colors
     Box(Modifier.statusBarsPadding().contentWidth()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = c.text, modifier = Modifier.size(24.dp))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = Space.Page, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SurfaceIconButton(R.drawable.ic_back, stringResource(R.string.back), onBack)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.text2)
             }
-            Text(title, style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.padding(start = 4.dp).semantics { heading() })
+            action()
         }
     }
 }
@@ -105,23 +125,66 @@ internal fun LinkRow(title: String, onClick: () -> Unit, note: String? = null, @
     }
 }
 
+/** The app's switch colours. Pass a null [onChange] when the whole row does the toggling. */
+@Composable
+internal fun YozoraSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier) {
+    val c = Yozora.colors
+    Switch(
+        checked = checked,
+        onCheckedChange = onChange,
+        modifier = modifier,
+        colors = SwitchDefaults.colors(
+            checkedTrackColor = c.btn,
+            checkedThumbColor = c.onBtn,
+            uncheckedTrackColor = c.surface2,
+            uncheckedThumbColor = c.text2,
+            uncheckedBorderColor = c.surface2,
+        ),
+    )
+}
+
 /** A row whose whole width flips its switch. */
 @Composable
 internal fun SwitchRow(title: String, note: String?, @DrawableRes icon: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val c = Yozora.colors
     SettingRow(title, Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange), note, icon) {
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = c.btn,
-                checkedThumbColor = c.onBtn,
-                uncheckedTrackColor = c.surface2,
-                uncheckedThumbColor = c.text2,
-                uncheckedBorderColor = c.surface2,
-            ),
-        )
+        YozoraSwitch(checked, onChange = null)
     }
+}
+
+/**
+ * A row that sits straight on the page, not in a card, with a hairline under it.
+ * The row has no side padding of its own: the page margin is its margin.
+ */
+@Composable
+internal fun FlatRow(
+    title: String,
+    @DrawableRes icon: Int,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+    trailing: @Composable () -> Unit = {},
+) {
+    val c = Yozora.colors
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = c.text)
+                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = c.text2)
+            }
+            trailing()
+        }
+        HorizontalDivider(color = c.line)
+    }
+}
+
+/** The "this opens something" chevron at the end of a row. */
+@Composable
+internal fun Chevron() {
+    Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = Yozora.colors.text2, modifier = Modifier.size(16.dp))
 }
 
 /** A settings sub-page: top bar, then a scrolling column on the page margins. */

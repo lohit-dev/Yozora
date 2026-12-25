@@ -21,6 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -57,6 +59,8 @@ import com.king_grey.yozora.ui.search.GenresScreen
 import com.king_grey.yozora.ui.titles.TitleList
 import com.king_grey.yozora.ui.titles.TitleListScreen
 import com.king_grey.yozora.ui.seeall.SeeAllScreen
+import com.king_grey.yozora.ui.sources.AnimeSourcesViewModel
+import com.king_grey.yozora.ui.sources.SourceHealth
 import com.king_grey.yozora.ui.theme.Yozora
 
 /**
@@ -80,6 +84,8 @@ fun AppNavigation(
     val startDestination = remember { if (settings.onboarded) Tab.Home.route else Routes.Onboarding }
     val signIn = rememberSignIn()
     val posterTransition = remember { PosterTransition() }
+    val sourcesViewModel: AnimeSourcesViewModel = hiltViewModel()
+    val sources by sourcesViewModel.state.collectAsStateWithLifecycle()
 
     fun enterApp() {
         onOnboarded()
@@ -307,6 +313,9 @@ fun AppNavigation(
             ) {
                 SettingsScreen(
                     onBack = ::back,
+                    sourcesOn = sources.sources.count { it.enabled },
+                    sourcesFailing = sources.sources.count { it.enabled && it.health == SourceHealth.Failing },
+                    onOpenSources = { go(Routes.Sources) },
                     onSignIn = signIn,
                     onOpenPrivacy = { go(Routes.Privacy) },
                     onOpenAudio = { go(Routes.Audio) },
@@ -364,6 +373,7 @@ fun AppNavigation(
             ) { entry ->
                 LicenseScreen(file = entry.arguments?.getString(Routes.LicenseArg).orEmpty(), onBack = ::back)
             }
+            sourcesGraph(sources, sourcesViewModel, go = ::go, back = ::back)
             composable(Tab.Search.route) {
               CompositionLocalProvider(LocalScreenVisibility provides this) {
                 SearchScreen(
