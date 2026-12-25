@@ -194,7 +194,6 @@
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_looks">APPEARANCE</string>
     <string name="settings_poster_colors">Poster colours</string>
-    <string name="settings_poster_colors_note">Tint a show\u2019s page with the colours of its poster (dark themes)</string>
     <string name="settings_accessibility">ACCESSIBILITY</string>
     <string name="settings_reduce_motion">Reduce motion</string>
     <string name="settings_reduce_motion_note">Fewer animations</string>

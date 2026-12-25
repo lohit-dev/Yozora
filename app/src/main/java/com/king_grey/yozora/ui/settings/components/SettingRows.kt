@@ -83,7 +83,7 @@ internal fun SettingRow(
 ) {
     val c = Yozora.colors
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -107,7 +107,7 @@ internal fun LinkRow(title: String, onClick: () -> Unit, note: String? = null, @
 
 /** A row whose whole width flips its switch. */
 @Composable
-internal fun SwitchRow(title: String, note: String, @DrawableRes icon: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, note: String?, @DrawableRes icon: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = Yozora.colors
     SettingRow(title, Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange), note, icon) {
         Switch(

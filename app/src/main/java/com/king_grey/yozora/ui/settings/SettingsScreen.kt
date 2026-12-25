@@ -108,7 +108,7 @@ fun SettingsScreen(
                         )
                         RowDivider(afterIcon = true)
                         SwitchRow(
-                            stringResource(R.string.settings_poster_colors), stringResource(R.string.settings_poster_colors_note), R.drawable.ic_info,
+                            stringResource(R.string.settings_poster_colors), note = null, R.drawable.ic_info,
                             settings.posterColors, settingsViewModel::setPosterColors,
                         )
                     }

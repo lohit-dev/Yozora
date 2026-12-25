@@ -44,24 +44,30 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
     /** A face for each label, when the choice is a font. */
     fonts: List<FontFamily>? = null,
+    /** A 34 dp version for use inside a settings card, instead of the full-height one. */
+    compact: Boolean = false,
 ) {
     val c = Yozora.colors
     val count = labels.size
     val position by animateFloatAsState((selected ?: 0).toFloat(), spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium), label = "segmentPosition")
     val shown by animateFloatAsState(if (selected != null) 1f else 0f, tween(Motion.Short), label = "segmentShown")
     val thumb = c.bg
+    // Concentric either way: the thumb's corner is the tray's minus the padding between them.
+    val trayRadius = if (compact) 10.dp else 14.dp
+    val trayPadding = if (compact) 2.dp else 3.dp
+    val thumbRadius = trayRadius - trayPadding
     Row(
         modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(trayRadius))
             .background(c.surface2)
-            .padding(3.dp)
+            .padding(trayPadding)
             .drawBehind {
                 val width = size.width / count
                 drawRoundRect(
                     color = thumb.copy(alpha = shown),
                     topLeft = Offset(width * position, 0f),
                     size = Size(width, size.height),
-                    cornerRadius = CornerRadius(11.dp.toPx()),
+                    cornerRadius = CornerRadius(thumbRadius.toPx()),
                 )
             },
     ) {
@@ -70,15 +76,16 @@ fun SegmentedControl(
             val color by animateColorAsState(if (on) c.text else c.text2, tween(Motion.Short), label = "segmentText")
             Text(
                 label,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
+                style = (if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge)
+                    .copy(fontWeight = FontWeight.Medium)
                     .let { if (fonts == null) it else it.copy(fontFamily = fonts[index]) },
                 color = color,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 modifier = Modifier.weight(1f)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(thumbRadius))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSelect(index) }
-                    .padding(vertical = 11.dp),
+                    .padding(vertical = if (compact) 8.5.dp else 11.dp),
             )
         }
     }
