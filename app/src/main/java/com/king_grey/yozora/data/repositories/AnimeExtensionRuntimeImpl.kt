@@ -10,6 +10,7 @@ import com.king_grey.yozora.data.models.AnimeVideo
 import com.king_grey.yozora.data.models.AnimeSourceTitle
 import com.king_grey.yozora.data.models.InstalledAnimeExtension
 import dagger.hilt.android.qualifiers.ApplicationContext
+import androidx.media3.common.MimeTypes
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.AnimeSourceFactory
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -32,6 +33,7 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : AnimeExtensionRuntime {
     private val loaded = ConcurrentHashMap<String, LoadedExtension>()
+    @Volatile private var streamProxy: ExtensionStreamProxy? = null
 
     override suspend fun prepare(extension: InstalledAnimeExtension) {
         withContext(Dispatchers.IO) {
@@ -117,11 +119,12 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
             val resolved = resolveVideo(animeSource, candidate)
             resolved.videoUrl.takeIf(String::isNotBlank)?.takeUnless { it == "null" }?.let { url ->
                 AnimeVideo(
-                    url = url,
+                    url = playerStreamUrl(url),
                     quality = resolved.videoTitle.ifBlank { "Unknown quality" },
+                    videoType = if (isExtensionProxyUrl(url)) MimeTypes.APPLICATION_M3U8 else null,
                     headers = videoRequestHeaders(animeSource, resolved, episodeUrl),
                     subtitles = resolved.subtitleTracks.map { track ->
-                        com.king_grey.yozora.data.models.AnimeSubtitle(track.lang, track.url)
+                        com.king_grey.yozora.data.models.AnimeSubtitle(track.lang, playerStreamUrl(track.url))
                     },
                 )
             }
@@ -150,6 +153,25 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
             ?: handle.sources.firstOrNull { it.name == requested.name && it.lang == requested.language }
             ?: throw IOException("Extension source '${requested.name}' is not present in ${extension.name}")
     }
+
+    private fun playerStreamUrl(url: String): String {
+        val parsed = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return url
+        if (parsed.host != "localhost" || parsed.port != 1 || parsed.pathSegments.firstOrNull() != "_kp") return url
+        val proxy = streamProxy ?: synchronized(this) {
+            streamProxy ?: ExtensionStreamProxy(::sourceById).also { streamProxy = it }
+        }
+        return proxy.replacePlaceholder(url)
+    }
+
+    private fun isExtensionProxyUrl(url: String): Boolean {
+        val parsed = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return false
+        return parsed.host == "localhost" && parsed.port == 1 && parsed.pathSegments.firstOrNull() == "_kp"
+    }
+
+    private fun sourceById(id: Long): AnimeSource? = loaded.values
+        .asSequence()
+        .flatMap { it.sources.asSequence() }
+        .firstOrNull { it.id == id }
 
     private fun load(extension: InstalledAnimeExtension): LoadedExtension {
         val apk = File(extension.apkPath)

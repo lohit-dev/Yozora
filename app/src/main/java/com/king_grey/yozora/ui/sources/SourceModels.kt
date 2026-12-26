@@ -31,6 +31,7 @@ data class SourceUi(
     val episodeCount: Int = 0,
     val shows: List<SourceShowUi> = emptyList(),
     val packageName: String? = null,
+    val iconPath: String? = null,
     val sourceKey: Long? = null,
     val query: String = "",
     val searching: Boolean = false,

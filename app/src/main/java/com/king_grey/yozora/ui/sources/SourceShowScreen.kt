@@ -111,7 +111,11 @@ private fun SourceChip(source: SourceUi, selected: Boolean, onClick: () -> Unit)
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(source.kind.icon), contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
+        if (source.iconPath != null) {
+            SourceIconTile(source, size = 20)
+        } else {
+            Icon(painterResource(source.kind.icon), contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
+        }
         Text(source.name, style = MaterialTheme.typography.labelMedium, color = content)
     }
 }

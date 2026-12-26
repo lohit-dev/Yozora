@@ -514,6 +514,7 @@ class AnimeSourcesViewModel @Inject constructor(
                         )
                     },
                     packageName = extension.packageName,
+                    iconPath = extension.apkPath,
                     sourceKey = source.id,
                     query = queryBySource[id].orEmpty(),
                     searching = id in searchingSources,

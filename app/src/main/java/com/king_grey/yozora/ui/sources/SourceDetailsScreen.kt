@@ -107,7 +107,7 @@ fun SourceDetailsScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconTile(source.kind.icon, size = 56)
+                        SourceIconTile(source, size = 56)
                         Column {
                             Text(kindName(), style = MaterialTheme.typography.bodyLarge, color = c.text)
                             StatusLine(if (source.enabled) source.health else SourceHealth.Off, source.detailNote, Modifier.padding(top = 4.dp))

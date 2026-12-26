@@ -333,7 +333,7 @@ private fun SourceRow(
                 modifier = handle.size(width = 24.dp, height = 48.dp).padding(horizontal = 2.dp, vertical = 14.dp),
             )
         }
-        IconTile(source.kind.icon)
+        SourceIconTile(source)
         Column(Modifier.weight(1f)) {
             Text(source.name, style = MaterialTheme.typography.bodyLarge, color = c.text, maxLines = 1)
             StatusLine(if (source.enabled) source.health else SourceHealth.Off, source.note)
