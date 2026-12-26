@@ -1,5 +1,6 @@
 package com.king_grey.yozora.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,9 +47,14 @@ fun NavGraphBuilder.sourcesGraph(
         val state by viewModel.state.collectAsStateWithLifecycle()
         val source = state.sources.firstOrNull { it.id == entry.arguments?.getString(Routes.SourceArg) }
             ?: return@detail
+        val leave = {
+            viewModel.cancelSourceFetch(source.id)
+            back()
+        }
+        BackHandler { leave() }
         SourceDetailsScreen(
             source = source,
-            onBack = back,
+            onBack = leave,
             onRefresh = { viewModel.refreshSource(source.id) },
             onEnabledChange = { viewModel.setEnabled(source.id, it) },
             onOpenTitles = { viewModel.search(source.id, source.query) },
@@ -135,6 +141,11 @@ fun NavGraphBuilder.sourcesGraph(
         val state by viewModel.state.collectAsStateWithLifecycle()
         val sourceId = entry.arguments?.getString(Routes.SourceArg).orEmpty()
         val showId = entry.arguments?.getString(Routes.ShowArg).orEmpty()
+        val leave = {
+            viewModel.cancelSourceFetch(sourceId)
+            back()
+        }
+        BackHandler { leave() }
         var selected by rememberSaveable(sourceId, showId) { mutableStateOf(sourceId) }
         val having = state.sources.filter { source ->
             source.enabled && source.shows.any { it.id == showId && it.episodes.isNotEmpty() }
@@ -153,7 +164,7 @@ fun NavGraphBuilder.sourcesGraph(
             error = state.error,
             onSelectSource = { selected = it },
             onPlay = { source, episode -> viewModel.loadVideos(source, episode) { go(Routes.SourceVideos) } },
-            onBack = back,
+            onBack = leave,
         )
     }
     detail(Routes.SourceVideos) {

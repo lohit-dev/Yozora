@@ -85,20 +85,20 @@ fun SourceShowScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         sources.forEach { source ->
-                            SourceChip(source, source.id == selectedSource, onClick = { onSelectSource(source.id) })
+                            SourceChip(source, source.id == selectedSource, enabled = !loading, onClick = { onSelectSource(source.id) })
                         }
                     }
                 }
             }
             items(show.episodes, key = { it.number }, contentType = { "episode" }) { episode ->
-                Episode(episode, current = episode.number == resume, onPlay = { onPlay(selectedSource, episode) })
+                Episode(episode, current = episode.number == resume, enabled = !loading, onPlay = { onPlay(selectedSource, episode) })
             }
         }
     }
 }
 
 @Composable
-private fun SourceChip(source: SourceUi, selected: Boolean, onClick: () -> Unit) {
+private fun SourceChip(source: SourceUi, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val c = Yozora.colors
     val content = if (selected) c.onBtn else c.text
     Row(
@@ -106,7 +106,7 @@ private fun SourceChip(source: SourceUi, selected: Boolean, onClick: () -> Unit)
             .height(40.dp)
             .clip(CircleShape)
             .background(if (selected) c.btn else c.surface2)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -121,7 +121,7 @@ private fun SourceChip(source: SourceUi, selected: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun Episode(episode: SourceEpisodeUi, current: Boolean, onPlay: () -> Unit) {
+private fun Episode(episode: SourceEpisodeUi, current: Boolean, enabled: Boolean, onPlay: () -> Unit) {
     val c = Yozora.colors
     val note = when {
         episode.watched -> stringResource(R.string.show_watched, episode.minutes)
@@ -135,7 +135,7 @@ private fun Episode(episode: SourceEpisodeUi, current: Boolean, onPlay: () -> Un
             .padding(horizontal = 10.dp, vertical = 2.dp)
             .clip(RoundedCornerShape(Corners.Card))
             .background(if (current) c.surface else Color.Transparent)
-            .clickable(onClick = onPlay)
+            .clickable(enabled = enabled, onClick = onPlay)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -170,7 +170,7 @@ private fun Episode(episode: SourceEpisodeUi, current: Boolean, onPlay: () -> Un
             )
             Text(note, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.text2)
         }
-        if (current) {
+        if (current && enabled) {
             SurfaceIconButton(R.drawable.ic_play, stringResource(R.string.show_play, episode.number), onPlay)
         }
     }

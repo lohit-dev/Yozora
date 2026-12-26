@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +30,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TrackSelectionDialogBuilder
 import com.king_grey.yozora.data.models.AnimeVideo
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.theme.Yozora
@@ -93,12 +95,42 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
                 )
             }
         }
-        Text(
-            video.quality,
-            style = MaterialTheme.typography.bodyMedium,
-            color = c.text2,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding(),
-        )
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        ) {
+            TextButton(onClick = {
+                TrackSelectionDialogBuilder(context, "Audio track", player, C.TRACK_TYPE_AUDIO).build().show()
+            }) {
+                Text("Audio tracks")
+            }
+            TextButton(onClick = {
+                TrackSelectionDialogBuilder(context, "Subtitles", player, C.TRACK_TYPE_TEXT).build().show()
+            }) {
+                Text("Subtitles")
+            }
+        }
+        androidx.compose.foundation.layout.Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding(),
+        ) {
+            Text(video.quality, style = MaterialTheme.typography.bodyMedium, color = c.text)
+            val audio = video.audioLanguages.mapNotNull(String::playerLanguageName).distinct()
+            Text(
+                "Audio: ${audio.joinToString().ifBlank { "not reported by source" }}",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.text2,
+            )
+            val subtitles = video.subtitles.mapNotNull { it.language.playerLanguageName() }.distinct()
+            Text(
+                if (subtitles.isEmpty()) {
+                    if (video.quality.hasHardSubMarker()) "Subtitles: hardsub marked by source" else "Subtitles: no selectable track · hardsub status unknown"
+                } else {
+                    "Subtitles: ${subtitles.joinToString()} selectable · hardsub status unknown"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = c.text2,
+            )
+        }
     }
 }
 
@@ -112,3 +144,16 @@ private fun String.isEnglishSubtitle(): Boolean {
     val language = trim().lowercase().replace('_', '-')
     return language == "en" || language == "eng" || language == "english" || language.startsWith("en-")
 }
+
+private fun String.playerLanguageName(): String? = when (trim().lowercase().replace('_', '-')) {
+    "en", "eng", "english" -> "English"
+    "ja", "jpn", "japanese" -> "Japanese"
+    "es", "spa", "spanish" -> "Spanish"
+    "fr", "fra", "fre", "french" -> "French"
+    "de", "deu", "ger", "german" -> "German"
+    "pt", "por", "portuguese" -> "Portuguese"
+    "ar", "ara", "arabic" -> "Arabic"
+    else -> trim().takeIf(String::isNotBlank)
+}
+
+private fun String.hasHardSubMarker(): Boolean = Regex("\\bhard[ -]?sub(?:bed)?\\b", RegexOption.IGNORE_CASE).containsMatchIn(this)

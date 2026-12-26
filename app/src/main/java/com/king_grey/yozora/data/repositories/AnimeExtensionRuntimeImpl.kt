@@ -99,15 +99,19 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
         }
         @Suppress("DEPRECATION")
         val candidates = if (animeSource is AnimeHttpSource) {
-            val hosters = runCatching { animeSource.getHosterList(episode) }.getOrElse { emptyList() }
+            val hosters = try {
+                animeSource.getHosterList(episode)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                emptyList()
+            }
             if (hosters.isEmpty()) {
                 animeSource.getVideoList(episode)
             } else {
                 hosters.flatMap { hoster ->
-                    hoster.videoList ?: if (hoster.hosterName == "no_hoster_list") {
-                        animeSource.getVideoList(episode)
-                    } else {
-                        animeSource.getVideoList(hoster)
+                    hoster.videoList ?: run {
+                        if (hoster.hosterName == "no_hoster_list") animeSource.getVideoList(episode)
+                        else animeSource.getVideoList(hoster)
                     }
                 }
             }

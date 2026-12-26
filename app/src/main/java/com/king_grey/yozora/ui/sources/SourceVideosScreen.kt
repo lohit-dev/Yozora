@@ -86,7 +86,7 @@ fun SourceVideosScreen(
 private fun AnimeVideo.playbackLabels(): List<String> = buildList {
     val languages = audioLanguages.map(::subtitleLanguageName).distinct().take(2)
     if (languages.isNotEmpty()) {
-        languages.forEach { language -> add(if (language == "English") "English dub" else "$language audio") }
+        languages.forEach { language -> add(if (language == "English" && quality.hasDubMarker()) "English dub" else "$language audio") }
     } else if (Regex("\\bdub(?:bed)?\\b", RegexOption.IGNORE_CASE).containsMatchIn(quality)) {
         add("Dub")
     } else {
@@ -102,8 +102,11 @@ private fun AnimeVideo.playbackLabels(): List<String> = buildList {
     val markedAsHardSub = Regex("\\bhard[ -]?sub(?:bed)?\\b", RegexOption.IGNORE_CASE)
         .containsMatchIn(quality)
     if (markedAsHardSub) add("Hard-sub")
-    else if (subtitleLanguages.isEmpty()) add("No soft-sub track")
+    else if (subtitleLanguages.isEmpty()) add("No soft-sub · hard-sub unknown")
+    else add("Hard-sub unknown")
 }
+
+private fun String.hasDubMarker(): Boolean = Regex("\\bdub(?:bed)?\\b", RegexOption.IGNORE_CASE).containsMatchIn(this)
 
 private fun subtitleLanguageName(language: String): String = when (language.trim().lowercase().replace('_', '-')) {
     "en", "eng", "english" -> "English"

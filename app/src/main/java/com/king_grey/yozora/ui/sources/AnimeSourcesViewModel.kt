@@ -73,6 +73,9 @@ class AnimeSourcesViewModel @Inject constructor(
     private val searchResults = mutableMapOf<Pair<String, String>, List<AnimeSourceTitle>>()
     private val searchingSources = mutableSetOf<String>()
     private val searchJobs = mutableMapOf<String, Job>()
+    private val activeSearchQueries = mutableMapOf<String, String>()
+    private var mediaFetchJob: Job? = null
+    private var mediaFetchKey: String? = null
     private val episodes = mutableMapOf<Pair<String, String>, List<AnimeEpisode>>()
     private val videoResults = mutableMapOf<Pair<String, String>, List<AnimeVideo>>()
     private val queryBySource = mutableMapOf<String, String>()
@@ -325,7 +328,14 @@ class AnimeSourcesViewModel @Inject constructor(
     fun search(sourceId: String, query: String) {
         val normalizedQuery = query.trim()
         queryBySource[sourceId] = normalizedQuery
-        val target = resolveSource(sourceId) ?: return
+        if (activeSearchQueries[sourceId] == normalizeTitle(normalizedQuery) && searchJobs[sourceId]?.isActive == true) return
+        searchJobs.remove(sourceId)?.cancel()
+        activeSearchQueries.remove(sourceId)
+        searchingSources -= sourceId
+        val target = resolveSource(sourceId) ?: run {
+            publish()
+            return
+        }
         sourceErrors.remove(sourceId)
         searchResults[sourceId to normalizeTitle(normalizedQuery)]?.let { cached ->
             searches[sourceId] = cached
@@ -351,20 +361,35 @@ class AnimeSourcesViewModel @Inject constructor(
             } finally {
                 if (searchJobs[sourceId] === currentCoroutineContext()[Job]) {
                     searchJobs.remove(sourceId)
+                    activeSearchQueries.remove(sourceId)
                     searchingSources -= sourceId
                     publish()
                 }
             }
         }
-        val previous = searchJobs.put(sourceId, job)
-        previous?.cancel()
+        searchJobs[sourceId] = job
+        activeSearchQueries[sourceId] = normalizeTitle(normalizedQuery)
         job.start()
+    }
+
+    /** Cancel the source request owned by the screen the user is leaving. */
+    fun cancelSourceFetch(sourceId: String) {
+        searchJobs.remove(sourceId)?.cancel()
+        activeSearchQueries.remove(sourceId)
+        searchingSources -= sourceId
+        mediaFetchJob?.takeIf { mediaFetchKey?.startsWith("$sourceId|") == true }?.let { job ->
+            mediaFetchJob = null
+            mediaFetchKey = null
+            job.cancel()
+            mutableState.value = mutableState.value.copy(busy = false)
+        }
+        publish()
     }
 
     fun loadEpisodes(sourceId: String, showId: String, onLoaded: () -> Unit) {
         val target = resolveSource(sourceId) ?: return
         val title = searches[sourceId]?.firstOrNull { it.url == showId } ?: return
-        if (mutableState.value.busy) return
+        if (mediaFetchJob?.isActive == true) return
         if (episodes.containsKey(sourceId to showId)) {
             mutableState.value = mutableState.value.copy(error = null)
             publish()
@@ -372,7 +397,8 @@ class AnimeSourcesViewModel @Inject constructor(
             return
         }
         mutableState.value = mutableState.value.copy(busy = true, error = null)
-        viewModelScope.launch {
+        val key = "$sourceId|episodes|$showId"
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
                 val result = withContext(Dispatchers.IO) { repository.episodes(target.first, target.second, title.url) }
                 episodes[sourceId to showId] = result
@@ -384,13 +410,23 @@ class AnimeSourcesViewModel @Inject constructor(
                 sourceErrors[sourceId] = error.message ?: "Could not load episodes"
                 mutableState.value = mutableState.value.copy(busy = false, error = sourceErrors[sourceId])
                 publish()
+            } finally {
+                if (mediaFetchJob === currentCoroutineContext()[Job]) {
+                    mediaFetchJob = null
+                    mediaFetchKey = null
+                    mutableState.value = mutableState.value.copy(busy = false)
+                    publish()
+                }
             }
         }
+        mediaFetchJob = job
+        mediaFetchKey = key
+        job.start()
     }
 
     fun loadVideos(sourceId: String, episode: SourceEpisodeUi, onLoaded: () -> Unit) {
         val target = resolveSource(sourceId) ?: return
-        if (mutableState.value.busy) return
+        if (mediaFetchJob?.isActive == true) return
         videoResults[sourceId to episode.url]?.let { cached ->
             mutableState.value = mutableState.value.copy(
                 busy = false,
@@ -403,7 +439,8 @@ class AnimeSourcesViewModel @Inject constructor(
             return
         }
         mutableState.value = mutableState.value.copy(busy = true, error = null, videos = emptyList())
-        viewModelScope.launch {
+        val key = "$sourceId|videos|${episode.url}"
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
                 val result = withContext(Dispatchers.IO) { repository.videos(target.first, target.second, episode.url) }
                 videoResults[sourceId to episode.url] = result
@@ -417,8 +454,18 @@ class AnimeSourcesViewModel @Inject constructor(
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 mutableState.value = mutableState.value.copy(busy = false, error = error.message ?: "Could not load video sources")
+            } finally {
+                if (mediaFetchJob === currentCoroutineContext()[Job]) {
+                    mediaFetchJob = null
+                    mediaFetchKey = null
+                    mutableState.value = mutableState.value.copy(busy = false)
+                    publish()
+                }
             }
         }
+        mediaFetchJob = job
+        mediaFetchKey = key
+        job.start()
     }
 
     private suspend fun reload() {
