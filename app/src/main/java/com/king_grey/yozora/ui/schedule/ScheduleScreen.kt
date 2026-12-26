@@ -25,7 +25,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -43,6 +42,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.ui.components.EmptyState
@@ -88,9 +88,9 @@ fun ScheduleScreen(
     viewModel: ScheduleViewModel = hiltViewModel(),
 ) {
     val c = Yozora.colors
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     // Kept as State (no "by") so only the countdown lines read it, not this whole screen.
-    val now = viewModel.now.collectAsState()
+    val now = viewModel.now.collectAsStateWithLifecycle()
     val askToNotify = rememberAskToNotify()
 
     Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
@@ -101,8 +101,8 @@ fun ScheduleScreen(
                 now = now,
                 zone = viewModel.zone,
                 onToggleReminder = { episode ->
-                    if (episode.id !in state.reminders) askToNotify()
-                    viewModel.toggleReminder(episode)
+                    val accepted = viewModel.toggleReminder(episode)
+                    if (accepted && episode.id !in state.reminders) askToNotify()
                 },
                 onRefresh = viewModel::refresh,
                 onOpenTitle = onOpenTitle,
@@ -158,6 +158,7 @@ private fun WeekPager(
         }
         HorizontalPager(
             state = pagerState,
+            key = { state.days[it] },
             // Back from another day returns to today before it leaves the tab.
             modifier = Modifier.weight(1f).pagerBackGesture(pagerState, homePage = startPage, animateTo = { goToDay(it) }),
             // The neighbouring day is composed ahead of the swipe, so its rows are ready when it slides in.
@@ -171,6 +172,7 @@ private fun WeekPager(
                 loaded = state.loaded,
                 failed = state.failed,
                 reminders = state.reminders,
+                pendingReminders = state.pendingReminders,
                 now = now,
                 zone = zone,
                 intro = intro && page == startPage,
@@ -191,6 +193,7 @@ private fun DayPage(
     loaded: Boolean,
     failed: Boolean,
     reminders: Set<Long>,
+    pendingReminders: Set<Long>,
     now: State<Instant>,
     zone: ZoneId,
     intro: Boolean,
@@ -218,7 +221,7 @@ private fun DayPage(
             }
         } else {
             YozoraPullToRefresh(refreshing = refreshing, onRefresh = onRefresh) {
-                DayList(day, today, episodes, failed, reminders, now, nextUp, zone, intro, onRefresh, onToggleReminder, onOpenTitle)
+                DayList(day, today, episodes, failed, reminders, pendingReminders, now, nextUp, zone, intro, onRefresh, onToggleReminder, onOpenTitle)
             }
         }
     }
@@ -231,6 +234,7 @@ private fun DayList(
     episodes: List<AiringEpisode>,
     failed: Boolean,
     reminders: Set<Long>,
+    pendingReminders: Set<Long>,
     now: State<Instant>,
     nextUp: State<Long?>,
     zone: ZoneId,
@@ -247,7 +251,7 @@ private fun DayList(
         // 10 dp each side plus the 10 dp inside each row gives the 20 dp page margin, with room for the row's highlight.
         contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 18.dp, bottom = 24.dp),
     ) {
-        item(key = "section") {
+        item(key = "section", contentType = "section") {
             Row(
                 Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -268,7 +272,7 @@ private fun DayList(
             }
         }
         if (episodes.isEmpty()) {
-            item(key = "empty") {
+            item(key = "empty", contentType = "emptyState") {
                 EmptyState(
                     title = stringResource(if (failed) R.string.schedule_error_title else R.string.schedule_empty_title),
                     body = stringResource(if (failed) R.string.schedule_error_body else R.string.schedule_empty_body),
@@ -286,6 +290,7 @@ private fun DayList(
                     now = now,
                     nextUp = nextUp,
                     reminded = episode.id in reminders,
+                    reminderPending = episode.id in pendingReminders,
                     onToggleReminder = { onToggleReminder(episode) },
                     onClick = { onOpenTitle(episode.titleId) },
                 )

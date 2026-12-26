@@ -19,6 +19,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -42,6 +43,7 @@ data class ScheduleUiState(
     val episodes: Map<LocalDate, List<AiringEpisode>> = emptyMap(),
     /** Ids of episodes whose reminder is on, after the user's taps are applied. */
     val reminders: Set<Long> = emptySet(),
+    val pendingReminders: Set<Long> = emptySet(),
     val loaded: Boolean = false,
     /** True when AniList could not be reached, so an empty day must not claim that nothing airs. */
     val failed: Boolean = false,
@@ -82,6 +84,7 @@ class ScheduleViewModel @Inject constructor(
     private val reminders: Flow<Set<Long>> = notifications.reminders.map { it.keys }
 
     private val pulls = RefreshRequests()
+    private val pendingReminders = MutableStateFlow<Set<Long>>(emptySet())
 
     /** Every day of the current week with its episodes. A new week replaces it at midnight. */
     private val week: Flow<Fetch<Week>> = today
@@ -89,7 +92,7 @@ class ScheduleViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { days -> pulls.fetch { refresh -> repository.episodesIn(days, refresh) } }
 
-    val state: StateFlow<ScheduleUiState> = combine(today, week, reminders) { current, week, reminded ->
+    val state: StateFlow<ScheduleUiState> = combine(today, week, reminders, pendingReminders) { current, week, reminded, pending ->
         val byDay = week.value
         when {
             byDay != null -> ScheduleUiState(
@@ -97,6 +100,7 @@ class ScheduleViewModel @Inject constructor(
                 days = byDay.keys.toList(),
                 episodes = byDay,
                 reminders = reminded,
+                pendingReminders = pending,
                 loaded = true,
                 refreshing = week.refreshing,
             )
@@ -114,15 +118,22 @@ class ScheduleViewModel @Inject constructor(
         pulls.request()
     }
 
-    fun toggleReminder(episode: AiringEpisode) {
+    fun toggleReminder(episode: AiringEpisode): Boolean {
+        if (episode.id in pendingReminders.value) return false
+        pendingReminders.value = pendingReminders.value + episode.id
         viewModelScope.launch {
-            if (episode.id in notifications.reminders.first()) {
-                notifications.removeReminder(episode.id)
-                scheduler.cancel(episode.id)
-            } else if (episode.airsAt.isAfter(clock.instant())) {
-                notifications.setReminder(episode)
-                scheduler.schedule(episode)
+            try {
+                if (episode.id in notifications.reminders.first()) {
+                    notifications.removeReminder(episode.id)
+                    scheduler.cancel(episode.id)
+                } else if (episode.airsAt.isAfter(clock.instant())) {
+                    notifications.setReminder(episode)
+                    scheduler.schedule(episode)
+                }
+            } finally {
+                pendingReminders.value = pendingReminders.value - episode.id
             }
         }
+        return true
     }
 }

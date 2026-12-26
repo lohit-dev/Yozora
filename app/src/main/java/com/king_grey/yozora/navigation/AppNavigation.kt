@@ -320,6 +320,7 @@ fun AppNavigation(
                     onBack = ::back,
                     sourcesOn = sources.sources.count { it.enabled },
                     sourcesFailing = sources.sources.count { it.enabled && it.health == SourceHealth.Failing },
+                    repositoriesCount = sources.repositories.size,
                     onOpenSources = { go(Routes.Sources) },
                     onSignIn = signIn,
                     onOpenPrivacy = { go(Routes.Privacy) },
@@ -378,7 +379,7 @@ fun AppNavigation(
             ) { entry ->
                 LicenseScreen(file = entry.arguments?.getString(Routes.LicenseArg).orEmpty(), onBack = ::back)
             }
-            sourcesGraph(sources, sourcesViewModel, go = ::go, back = ::back)
+            sourcesGraph(sourcesViewModel, go = ::go, back = ::back)
             composable(Tab.Search.route) {
               CompositionLocalProvider(LocalScreenVisibility provides this) {
                 SearchScreen(

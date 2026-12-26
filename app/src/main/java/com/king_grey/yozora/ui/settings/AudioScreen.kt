@@ -1,10 +1,10 @@
 package com.king_grey.yozora.ui.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AudioLanguage
 import com.king_grey.yozora.data.models.UserSettings
@@ -15,7 +15,7 @@ import com.king_grey.yozora.ui.settings.components.SettingsPage
 
 @Composable
 fun AudioScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
-    val saved by viewModel.settings.collectAsState()
+    val saved by viewModel.settings.collectAsStateWithLifecycle()
     val settings = saved ?: UserSettings()
     SettingsPage(stringResource(R.string.settings_audio), onBack) {
         SettingsGroup {

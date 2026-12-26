@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,7 +45,7 @@ fun SourceVideosScreen(
             Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(videos) { video ->
+            items(videos, key = { it.url }, contentType = { "video" }) { video ->
                 Row(
                     Modifier.contentWidth().clip(RoundedCornerShape(Corners.Card)).background(c.surface)
                         .clickable { onSelect(video) }.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -53,15 +53,56 @@ fun SourceVideosScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(video.quality, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"), color = c.text)
-                        Text(
-                            video.videoType ?: video.url.substringAfterLast('.', "video"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.text2,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 4.dp),
+                        ) {
+                            Text(
+                                video.videoType ?: video.url.substringAfterLast('.', "video"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.text2,
+                            )
+                            video.subtitleKindLabel()?.let { label ->
+                                Text(
+                                    label,
+                                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                        .background(c.surface2)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = c.text,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                     Text("Play", style = MaterialTheme.typography.labelLarge, color = c.btn)
                 }
             }
         }
     }
+}
+
+private fun AnimeVideo.subtitleKindLabel(): String? {
+    if (subtitles.isNotEmpty()) {
+        val languages = subtitles.mapNotNull { subtitle ->
+            subtitle.language.takeIf(String::isNotBlank)?.let(::subtitleLanguageName)
+        }.distinct().take(2)
+        return if (languages.isEmpty()) "Soft-sub" else "Soft-sub · ${languages.joinToString(", ")}"
+    }
+
+    val markedAsSubbed = Regex("\\b(hard[ -]?sub(?:bed)?|sub(?:bed|titles?)?)\\b", RegexOption.IGNORE_CASE)
+        .containsMatchIn(quality)
+    return if (markedAsSubbed) "Hard-sub" else null
+}
+
+private fun subtitleLanguageName(language: String): String = when (language.trim().lowercase().replace('_', '-')) {
+    "en", "eng", "english" -> "English"
+    "ja", "jpn", "japanese" -> "Japanese"
+    "es", "spa", "spanish" -> "Spanish"
+    "fr", "fra", "fre", "french" -> "French"
+    "de", "deu", "ger", "german" -> "German"
+    "pt", "por", "portuguese" -> "Portuguese"
+    "ar", "ara", "arabic" -> "Arabic"
+    else -> language
 }

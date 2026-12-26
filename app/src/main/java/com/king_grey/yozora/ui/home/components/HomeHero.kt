@@ -163,6 +163,7 @@ fun HomeHero(
         )
         HorizontalPager(
             state = pagerState,
+            key = { it },
             modifier = Modifier.fillMaxSize(),
             beyondViewportPageCount = 1,
         ) { page ->

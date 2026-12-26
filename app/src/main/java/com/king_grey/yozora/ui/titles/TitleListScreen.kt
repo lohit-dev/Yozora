@@ -19,7 +19,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +31,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.data.repositories.DetailsRepository
@@ -110,7 +110,7 @@ fun TitleListScreen(
     viewModel: TitleListViewModel = hiltViewModel(),
 ) {
     val c = Yozora.colors
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val grid = rememberLazyGridState()
     val title = stringResource(
         when (viewModel.kind) {
@@ -154,7 +154,7 @@ fun TitleListScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    items(shown.items, key = { it.id }) { item ->
+                    items(shown.items, key = { it.id }, contentType = { "title" }) { item ->
                         PosterCard(cover = item.cover, title = item.title, meta = item.meta, onClick = { onOpenTitle(item.id) })
                     }
                 }

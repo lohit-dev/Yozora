@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.PillButton
 import com.king_grey.yozora.ui.components.contentWidth
@@ -50,6 +54,7 @@ import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.theme.YozoraTheme
 
 /**
  * Paste a link, see what is in it, then add it.
@@ -66,6 +71,7 @@ fun CatalogLinkScreen(
     busy: Boolean = false,
     installingPackage: String? = null,
     error: String? = null,
+    alreadyAdded: Boolean = false,
     onInstall: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -88,11 +94,12 @@ fun CatalogLinkScreen(
                 ) {
                     LinkField(url, onUrlChange, check, enabled = !busy)
                     PillButton(
-                        stringResource(if (busy && preview == null) R.string.catalog_checking else R.string.catalog_check),
+                        stringResource(if (busy) R.string.catalog_checking else R.string.catalog_check),
                         check,
                         Modifier.padding(top = 12.dp),
                         filled = true,
-                        height = 44.dp,
+                        height = 52.dp,
+                        enabled = !busy,
                     )
                     if (busy) {
                         Row(
@@ -122,11 +129,18 @@ fun CatalogLinkScreen(
         }
         if (preview != null) {
             PillButton(
-                stringResource(if (busy) R.string.catalog_adding_repository else R.string.catalog_add_repository),
+                stringResource(
+                    when {
+                        alreadyAdded -> R.string.catalog_repository_added
+                        busy -> R.string.catalog_adding_repository
+                        else -> R.string.catalog_add_repository
+                    },
+                ),
                 { if (!busy) onAdd() },
                 Modifier.navigationBarsPadding().contentWidth().padding(horizontal = Space.Page, vertical = 16.dp),
                 filled = true,
                 height = 48.dp,
+                enabled = !busy && !alreadyAdded,
             )
         }
     }
@@ -136,15 +150,11 @@ fun CatalogLinkScreen(
 private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () -> Unit, enabled: Boolean) {
     val c = Yozora.colors
     val field = rememberTextFieldState(url)
-    LaunchedEffect(url) {
-        if (field.text.toString() != url) {
-            field.setTextAndPlaceCursorAtEnd(url)
-        }
-    }
+    val latestUrl by rememberUpdatedState(url)
     LaunchedEffect(field) {
         snapshotFlow { field.text.toString() }
             .collect { newUrl ->
-                if (newUrl != url) {
+                if (newUrl != latestUrl) {
                     onUrlChange(newUrl)
                 }
             }
@@ -214,9 +224,15 @@ private fun Found(
             )
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 preview.extensions.forEach { extension ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(extension.name, style = MaterialTheme.typography.bodyMedium, color = c.text)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                extension.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = c.text,
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                             Text(
                                 "${extension.version} · ${extension.sources.joinToString().ifBlank { "No anime sources" }}",
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
@@ -230,6 +246,7 @@ private fun Found(
                             else if (installingPackage == extension.packageName) stringResource(R.string.catalog_installing)
                             else stringResource(R.string.catalog_install),
                             onClick = { if (!extension.installed && installingPackage == null) onInstall(extension.packageName) },
+                            modifier = Modifier.width(104.dp),
                             filled = !extension.installed,
                             height = 38.dp,
                         )
@@ -237,5 +254,39 @@ private fun Found(
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF0B0B0A, widthDp = 390, heightDp = 844)
+@Composable
+private fun CatalogLinkScreenPreview() {
+    YozoraTheme {
+        CatalogLinkScreen(
+            url = "https://repo.example/anime/index.min.json",
+            preview = CatalogPreviewUi(
+                name = "Community anime sources",
+                titleCount = 12,
+                episodeCount = 486,
+                posters = emptyList(),
+                checks = listOf(
+                    CatalogCheckUi("Repository index", "Loaded"),
+                    CatalogCheckUi("Extensions", "12 available"),
+                    CatalogCheckUi("Anime sources", "486 published"),
+                ),
+                extensions = listOf(
+                    CatalogExtensionUi(
+                        packageName = "example.anime.extension",
+                        name = "Example English",
+                        version = "1.4.0",
+                        sources = listOf("Ocean Veil", "Bilibili TV"),
+                        installed = false,
+                    ),
+                ),
+            ),
+            onUrlChange = {},
+            onCheck = {},
+            onAdd = {},
+            onBack = {},
+        )
     }
 }

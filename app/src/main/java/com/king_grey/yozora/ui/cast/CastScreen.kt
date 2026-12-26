@@ -33,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.CastEntry
 import com.king_grey.yozora.ui.components.EmptyState
@@ -77,7 +77,7 @@ fun CastScreen(
     modifier: Modifier = Modifier,
     viewModel: CastViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val c = Yozora.colors
     var tab by rememberSaveable { mutableStateOf(Tab.Characters) }
     var english by rememberSaveable { mutableStateOf(false) }

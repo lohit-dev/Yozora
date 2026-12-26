@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -74,7 +74,7 @@ fun CharacterScreen(
     modifier: Modifier = Modifier,
     viewModel: CharacterViewModel = hiltViewModel(),
 ) {
-    val fetch by viewModel.state.collectAsState()
+    val fetch by viewModel.state.collectAsStateWithLifecycle()
     val c = Yozora.colors
     val data = fetch.value
     val phase = when {
@@ -121,7 +121,7 @@ private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, on
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Space.ScreenBottom),
         overscrollEffect = overscroll,
     ) {
-        item(key = "hero") {
+        item(key = "hero", contentType = "hero") {
             Box(Modifier.fillMaxWidth().height(HeroHeight)) {
                 // Picture and shade stretch together on a pull, as on the title page.
                 Box(Modifier.matchParentSize().stretchOnPull(overscroll)) {
@@ -163,10 +163,10 @@ private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, on
             }
         }
         if (character.facts.isNotEmpty()) {
-            item(key = "facts") { Facts(character, Modifier.padding(horizontal = Space.Page).padding(top = 26.dp)) }
+            item(key = "facts", contentType = "facts") { Facts(character, Modifier.padding(horizontal = Space.Page).padding(top = 26.dp)) }
         }
         if (character.about.isNotEmpty()) {
-            item(key = "about") {
+            item(key = "about", contentType = "about") {
                 Column(Modifier.padding(horizontal = Space.Page).padding(top = 28.dp)) {
                     PersonSection(stringResource(R.string.character_about))
                     Synopsis(character.about, Modifier.padding(top = 6.dp))
@@ -174,7 +174,7 @@ private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, on
             }
         }
         if (character.japanese != null || character.english != null) {
-            item(key = "voices") {
+            item(key = "voices", contentType = "voices") {
                 Column(Modifier.padding(horizontal = Space.Page).padding(top = 28.dp)) {
                     PersonSection(stringResource(R.string.character_voiced_by))
                     Column(Modifier.padding(top = 6.dp)) {
@@ -185,7 +185,7 @@ private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, on
             }
         }
         if (character.appearsIn.isNotEmpty()) {
-            item(key = "appears") {
+            item(key = "appears", contentType = "appears") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(
                         stringResource(R.string.character_appears_in),

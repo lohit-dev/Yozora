@@ -6,13 +6,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import com.king_grey.yozora.ui.sources.AnimePlayerScreen
-import com.king_grey.yozora.ui.sources.AnimeSourcesUiState
 import com.king_grey.yozora.ui.sources.AnimeSourcesViewModel
 import com.king_grey.yozora.ui.sources.CatalogLinkScreen
+import com.king_grey.yozora.ui.sources.CatalogInstallScreen
+import com.king_grey.yozora.ui.sources.JellyfinSetupScreen
 import com.king_grey.yozora.ui.sources.SourceDetailsScreen
 import com.king_grey.yozora.ui.sources.SourceShowScreen
 import com.king_grey.yozora.ui.sources.SourceVideosScreen
@@ -20,22 +24,26 @@ import com.king_grey.yozora.ui.sources.SourcesScreen
 
 /** The sources screens, backed by installed anime extensions and configured extension repositories. */
 fun NavGraphBuilder.sourcesGraph(
-    state: AnimeSourcesUiState,
     viewModel: AnimeSourcesViewModel,
     go: (String) -> Unit,
     back: () -> Unit,
 ) {
     detail(Routes.Sources) {
+        val state by viewModel.state.collectAsStateWithLifecycle()
         SourcesScreen(
             sources = state.sources,
+            repositories = state.repositories,
             onBack = back,
             onOpenSource = { go(Routes.sourceDetails(it)) },
             onEnabledChange = viewModel::setEnabled,
             onMove = viewModel::move,
             onAddCatalog = { go(Routes.CatalogLink) },
+            onAddJellyfin = { go(Routes.JellyfinSetup) },
+            onOpenRepository = { go(Routes.catalogInstall(it)) },
         )
     }
     detail(Routes.SourceDetails) { entry ->
+        val state by viewModel.state.collectAsStateWithLifecycle()
         val source = state.sources.firstOrNull { it.id == entry.arguments?.getString(Routes.SourceArg) }
             ?: return@detail
         SourceDetailsScreen(
@@ -58,15 +66,35 @@ fun NavGraphBuilder.sourcesGraph(
             onSearch = { viewModel.search(source.id, source.query) },
         )
     }
-    detail(Routes.CatalogLink) {
-        var url by rememberSaveable { mutableStateOf("") }
+    composable(
+        route = Routes.CatalogLink,
+        arguments = listOf(navArgument(Routes.CatalogUrlArg) {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        }),
+        enterTransition = { NavTransitions.DetailEnter },
+        popEnterTransition = { NavTransitions.DetailPopEnter },
+        popExitTransition = { NavTransitions.DetailPopExit },
+    ) { entry ->
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        var url by rememberSaveable(entry.id) {
+            mutableStateOf(entry.arguments?.getString(Routes.CatalogUrlArg).orEmpty())
+        }
+        LaunchedEffect(entry.id) {
+            if (url.isNotBlank() && state.catalogPreviewUrl != url.trim()) {
+                viewModel.checkRepository(url)
+            }
+        }
         val preview = state.catalogPreview.takeIf { state.catalogPreviewUrl == url.trim() }
+        val alreadyAdded = state.repositories.any { it.indexUrl == url.trim() }
         CatalogLinkScreen(
             url = url,
             preview = preview,
             busy = state.catalogBusy,
             installingPackage = state.installingPackage,
             error = state.error,
+            alreadyAdded = alreadyAdded,
             onUrlChange = {
                 url = it
                 viewModel.clearCatalogPreview()
@@ -77,7 +105,34 @@ fun NavGraphBuilder.sourcesGraph(
             onBack = back,
         )
     }
+    composable(
+        route = Routes.CatalogInstall,
+        arguments = listOf(navArgument(Routes.CatalogUrlArg) { type = NavType.StringType }),
+        enterTransition = { NavTransitions.DetailEnter },
+        popEnterTransition = { NavTransitions.DetailPopEnter },
+        popExitTransition = { NavTransitions.DetailPopExit },
+    ) { entry ->
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        val url = entry.arguments?.getString(Routes.CatalogUrlArg).orEmpty()
+        LaunchedEffect(url) {
+            if (url.isNotBlank() && state.catalogPreviewUrl != url) viewModel.checkRepository(url)
+        }
+        CatalogInstallScreen(
+            url = url,
+            preview = state.catalogPreview.takeIf { state.catalogPreviewUrl == url },
+            loading = state.catalogBusy,
+            installingPackage = state.installingPackage,
+            error = state.error,
+            onRefresh = { viewModel.checkRepository(url) },
+            onInstall = viewModel::install,
+            onBack = back,
+        )
+    }
+    detail(Routes.JellyfinSetup) {
+        JellyfinSetupScreen(onBack = back)
+    }
     detail(Routes.SourceShow) { entry ->
+        val state by viewModel.state.collectAsStateWithLifecycle()
         val sourceId = entry.arguments?.getString(Routes.SourceArg).orEmpty()
         val showId = entry.arguments?.getString(Routes.ShowArg).orEmpty()
         var selected by rememberSaveable(sourceId, showId) { mutableStateOf(sourceId) }
@@ -102,6 +157,7 @@ fun NavGraphBuilder.sourcesGraph(
         )
     }
     detail(Routes.SourceVideos) {
+        val state by viewModel.state.collectAsStateWithLifecycle()
         SourceVideosScreen(
             title = state.resolvedTitle ?: "Video sources",
             videos = state.videos,
@@ -115,6 +171,7 @@ fun NavGraphBuilder.sourcesGraph(
         )
     }
     detail(Routes.AnimePlayer) {
+        val state by viewModel.state.collectAsStateWithLifecycle()
         val video = state.selectedVideo
         if (video == null) {
             LaunchedEffect(Unit) { back() }

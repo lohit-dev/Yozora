@@ -33,7 +33,7 @@ fun SeeAllSkeleton(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(20.dp),
             userScrollEnabled = false,
         ) {
-            items(List(8) { it }) {
+            items(count = 8, key = { it }, contentType = { "poster" }) {
                 Column {
                 Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).skeleton(RoundedCornerShape(Corners.Poster)))
                     SkeletonLine(width = 110.dp, height = 13.dp, modifier = Modifier.padding(top = 10.dp))

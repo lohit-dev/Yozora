@@ -2,12 +2,12 @@ package com.king_grey.yozora.ui.sources
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AnimeEpisode
 import com.king_grey.yozora.data.models.AnimeExtension
 import com.king_grey.yozora.data.models.AnimeExtensionRepoState
@@ -17,23 +17,29 @@ import com.king_grey.yozora.data.models.AnimeVideo
 import com.king_grey.yozora.data.models.InstalledAnimeExtension
 import com.king_grey.yozora.data.repositories.AnimeExtensionRepository
 import com.king_grey.yozora.data.repositories.AnimeExtensionRuntime
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
+import java.net.URI
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 private val Context.animeSourcesPreferences by preferencesDataStore(name = "anime_sources_ui")
 
 data class AnimeSourcesUiState(
     val sources: List<SourceUi> = emptyList(),
-    val repositories: List<AnimeExtensionRepoState> = emptyList(),
+    val repositories: List<SourceRepositoryUi> = emptyList(),
     val catalogPreview: CatalogPreviewUi? = null,
     val catalogPreviewUrl: String? = null,
     val catalogBusy: Boolean = false,
@@ -64,8 +70,11 @@ class AnimeSourcesViewModel @Inject constructor(
     private var sourceOrder: List<String> = emptyList()
     private var previewRepository: AnimeExtensionRepoState? = null
     private val searches = mutableMapOf<String, List<AnimeSourceTitle>>()
+    private val searchResults = mutableMapOf<Pair<String, String>, List<AnimeSourceTitle>>()
     private val searchingSources = mutableSetOf<String>()
+    private val searchJobs = mutableMapOf<String, Job>()
     private val episodes = mutableMapOf<Pair<String, String>, List<AnimeEpisode>>()
+    private val videoResults = mutableMapOf<Pair<String, String>, List<AnimeVideo>>()
     private val queryBySource = mutableMapOf<String, String>()
     private val sourceErrors = mutableMapOf<String, String>()
     private var previewUrl: String? = null
@@ -91,13 +100,21 @@ class AnimeSourcesViewModel @Inject constructor(
             for (source in extension.sources) {
                 val sourceId = "${extension.packageName}|${source.id}"
                 if (sourceId !in enabledSourceIds) continue
-                runCatching {
-                    val found = withContext(Dispatchers.IO) { repository.search(extension, source, query) }
-                    searches[sourceId] = found
-                    queryBySource[sourceId] = query
+                try {
+                    val cacheKey = sourceId to normalizeTitle(query)
+                    val found = searchResults[cacheKey]
+                        ?: withContext(Dispatchers.IO) { repository.search(extension, source, query) }.also {
+                            searchResults[cacheKey] = it
+                            searches[sourceId] = it
+                            queryBySource[sourceId] = query
+                        }
                     found
                         .firstOrNull { normalizeTitle(it.title) == normalizeTitle(query) }
-                        ?.let { matches += SourceTitleMatch(sourceId, source.name, it.url, query) }
+                        ?.let { matches += SourceTitleMatch(sourceId, source.name.withoutAniyomiPrefix(), it.url, query) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // A failed source should not prevent matches from other installed sources.
                 }
             }
         }
@@ -120,6 +137,7 @@ class AnimeSourcesViewModel @Inject constructor(
                     loadEpisodes(match.sourceId, title.url, onLoaded)
                 }
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 mutableState.value = mutableState.value.copy(error = error.message ?: "Could not open source title")
             }
         }
@@ -158,11 +176,20 @@ class AnimeSourcesViewModel @Inject constructor(
 
     fun checkRepository(url: String) {
         val requestedUrl = url.trim()
-        if (requestedUrl.isBlank() || mutableState.value.catalogBusy) return
+        if (mutableState.value.catalogBusy) return
+        if (requestedUrl.isBlank()) {
+            mutableState.value = mutableState.value.copy(error = context.getString(R.string.catalog_enter_url))
+            return
+        }
+        previewRepository = null
+        previewUrl = null
+        mutableState.value = mutableState.value.copy(
+            catalogBusy = true,
+            error = null,
+            catalogPreview = null,
+            catalogPreviewUrl = null,
+        )
         viewModelScope.launch {
-            previewRepository = null
-            previewUrl = null
-            mutableState.value = mutableState.value.copy(catalogBusy = true, error = null, catalogPreview = null, catalogPreviewUrl = null)
             try {
                 val result = repository.refreshRepository(requestedUrl)
                 if (result.error != null) throw IOException(result.error)
@@ -172,15 +199,15 @@ class AnimeSourcesViewModel @Inject constructor(
                 val available = extensions.map { extension ->
                     CatalogExtensionUi(
                         packageName = extension.packageName,
-                        name = extension.name,
+                        name = extension.name.withoutAniyomiPrefix(),
                         version = extension.version,
-                        sources = extension.sources.map { it.name },
+                        sources = extension.sources.map { it.name.withoutAniyomiPrefix() },
                         installed = installed.any { it.packageName == extension.packageName },
                     )
                 }
                 mutableState.value = mutableState.value.copy(
                     catalogPreview = CatalogPreviewUi(
-                        name = requestedUrl.substringAfterLast('/').ifBlank { "Anime repository" },
+                        name = repositoryDisplayName(requestedUrl),
                         titleCount = extensions.size,
                         episodeCount = extensions.sumOf { it.sources.size },
                         posters = emptyList(),
@@ -197,6 +224,7 @@ class AnimeSourcesViewModel @Inject constructor(
                 )
                 publish()
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 mutableState.value = mutableState.value.copy(catalogBusy = false, error = error.message ?: "Could not load repository")
             }
         }
@@ -205,8 +233,8 @@ class AnimeSourcesViewModel @Inject constructor(
     fun addCheckedRepository(onAdded: () -> Unit) {
         val checked = previewRepository ?: return
         if (mutableState.value.catalogBusy) return
+        mutableState.value = mutableState.value.copy(catalogBusy = true, error = null)
         viewModelScope.launch {
-            mutableState.value = mutableState.value.copy(catalogBusy = true, error = null)
             try {
                 repository.saveRepository(checked.indexUrl)
                 repoStates = readRepositories()
@@ -218,6 +246,7 @@ class AnimeSourcesViewModel @Inject constructor(
                 publish()
                 onAdded()
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 mutableState.value = mutableState.value.copy(
                     catalogBusy = false,
                     error = error.message ?: "Could not add repository",
@@ -230,16 +259,18 @@ class AnimeSourcesViewModel @Inject constructor(
         val extension = (repoStates.asSequence().flatMap { it.extensions.asSequence() } +
             previewRepository?.extensions.orEmpty().asSequence())
             .firstOrNull { it.packageName == packageName } ?: return
+        if (mutableState.value.installingPackage != null) return
+        mutableState.value = mutableState.value.copy(installingPackage = packageName, error = null)
         viewModelScope.launch {
-            mutableState.value = mutableState.value.copy(installingPackage = packageName, error = null)
             try {
                 repository.install(extension)
                 reload()
                 refreshPreview()
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 mutableState.value = mutableState.value.copy(
                     installingPackage = null,
-                    error = error.message ?: "Could not install ${extension.name}",
+                    error = error.message ?: "Could not install ${extension.name.withoutAniyomiPrefix()}",
                 )
             }
         }
@@ -249,12 +280,23 @@ class AnimeSourcesViewModel @Inject constructor(
         val source = source(sourceId) ?: return
         val packageName = source.packageName ?: return
         val repo = repoStates.firstOrNull { state -> state.extensions.any { it.packageName == packageName } } ?: return
+        if (mutableState.value.busy) return
+        searches.remove(sourceId)
+        searchResults.keys.removeAll { it.first == sourceId }
+        episodes.keys.removeAll { it.first == sourceId }
+        videoResults.keys.removeAll { it.first == sourceId }
+        sourceErrors.remove(sourceId)
+        mutableState.value = mutableState.value.copy(busy = true, error = null)
         viewModelScope.launch {
-            mutableState.value = mutableState.value.copy(busy = true, error = null)
-            val refreshed = repository.refreshRepository(repo.indexUrl)
-            repoStates = readRepositories()
-            mutableState.value = mutableState.value.copy(busy = false, error = refreshed.error)
-            publish()
+            try {
+                val refreshed = repository.refreshRepository(repo.indexUrl)
+                repoStates = readRepositories()
+                mutableState.value = mutableState.value.copy(busy = false, error = refreshed.error)
+                publish()
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                mutableState.value = mutableState.value.copy(busy = false, error = error.message ?: "Could not refresh source")
+            }
         }
     }
 
@@ -266,45 +308,71 @@ class AnimeSourcesViewModel @Inject constructor(
                 installed = repository.installed()
                 failedPackages -= packageName
                 searches.keys.removeAll { it.startsWith("$packageName|") }
+                searchResults.keys.removeAll { it.first.startsWith("$packageName|") }
                 episodes.keys.removeAll { it.first.startsWith("$packageName|") }
+                videoResults.keys.removeAll { it.first.startsWith("$packageName|") }
                 disabledSources = disabledSources.filterNot { it.startsWith("$packageName|") }.toSet()
                 sourceOrder = sourceOrder.filterNot { it.startsWith("$packageName|") }
                 saveSourceSettings()
                 publish()
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 mutableState.value = mutableState.value.copy(error = error.message ?: "Could not remove extension")
             }
         }
     }
 
     fun search(sourceId: String, query: String) {
-        queryBySource[sourceId] = query
+        val normalizedQuery = query.trim()
+        queryBySource[sourceId] = normalizedQuery
         val target = resolveSource(sourceId) ?: return
         sourceErrors.remove(sourceId)
+        searchResults[sourceId to normalizeTitle(normalizedQuery)]?.let { cached ->
+            searches[sourceId] = cached
+            searchingSources -= sourceId
+            publish()
+            return
+        }
         searchingSources += sourceId
         mutableState.value = mutableState.value.copy(
             sources = mutableState.value.sources.map { if (it.id == sourceId) it.copy(query = query, searching = true, error = null) else it },
         )
-        viewModelScope.launch {
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
                 searches[sourceId] = withContext(Dispatchers.IO) {
-                    repository.search(target.first, target.second, query.trim())
+                    repository.search(target.first, target.second, normalizedQuery)
                 }
+                searchResults[sourceId to normalizeTitle(normalizedQuery)] = searches[sourceId].orEmpty()
                 sourceErrors.remove(sourceId)
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 searches[sourceId] = emptyList()
                 sourceErrors[sourceId] = error.message ?: "Search failed"
+            } finally {
+                if (searchJobs[sourceId] === currentCoroutineContext()[Job]) {
+                    searchJobs.remove(sourceId)
+                    searchingSources -= sourceId
+                    publish()
+                }
             }
-            searchingSources -= sourceId
-            publish()
         }
+        val previous = searchJobs.put(sourceId, job)
+        previous?.cancel()
+        job.start()
     }
 
     fun loadEpisodes(sourceId: String, showId: String, onLoaded: () -> Unit) {
         val target = resolveSource(sourceId) ?: return
         val title = searches[sourceId]?.firstOrNull { it.url == showId } ?: return
+        if (mutableState.value.busy) return
+        if (episodes.containsKey(sourceId to showId)) {
+            mutableState.value = mutableState.value.copy(error = null)
+            publish()
+            onLoaded()
+            return
+        }
+        mutableState.value = mutableState.value.copy(busy = true, error = null)
         viewModelScope.launch {
-            mutableState.value = mutableState.value.copy(busy = true, error = null)
             try {
                 val result = withContext(Dispatchers.IO) { repository.episodes(target.first, target.second, title.url) }
                 episodes[sourceId to showId] = result
@@ -312,6 +380,7 @@ class AnimeSourcesViewModel @Inject constructor(
                 publish()
                 onLoaded()
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 sourceErrors[sourceId] = error.message ?: "Could not load episodes"
                 mutableState.value = mutableState.value.copy(busy = false, error = sourceErrors[sourceId])
                 publish()
@@ -321,10 +390,23 @@ class AnimeSourcesViewModel @Inject constructor(
 
     fun loadVideos(sourceId: String, episode: SourceEpisodeUi, onLoaded: () -> Unit) {
         val target = resolveSource(sourceId) ?: return
+        if (mutableState.value.busy) return
+        videoResults[sourceId to episode.url]?.let { cached ->
+            mutableState.value = mutableState.value.copy(
+                busy = false,
+                resolvedEpisode = episode.url,
+                resolvedTitle = episode.title,
+                videos = cached,
+                error = null,
+            )
+            onLoaded()
+            return
+        }
+        mutableState.value = mutableState.value.copy(busy = true, error = null, videos = emptyList())
         viewModelScope.launch {
-            mutableState.value = mutableState.value.copy(busy = true, error = null, videos = emptyList())
             try {
                 val result = withContext(Dispatchers.IO) { repository.videos(target.first, target.second, episode.url) }
+                videoResults[sourceId to episode.url] = result
                 mutableState.value = mutableState.value.copy(
                     busy = false,
                     resolvedEpisode = episode.url,
@@ -333,6 +415,7 @@ class AnimeSourcesViewModel @Inject constructor(
                 )
                 onLoaded()
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 mutableState.value = mutableState.value.copy(busy = false, error = error.message ?: "Could not load video sources")
             }
         }
@@ -354,6 +437,7 @@ class AnimeSourcesViewModel @Inject constructor(
             mutableState.value = mutableState.value.copy(busy = false, error = null)
             publish()
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             mutableState.value = mutableState.value.copy(busy = false, error = error.message ?: "Could not load anime sources")
         }
     }
@@ -369,9 +453,9 @@ class AnimeSourcesViewModel @Inject constructor(
                 extensions = extensions.map { extension ->
                     CatalogExtensionUi(
                         packageName = extension.packageName,
-                        name = extension.name,
+                        name = extension.name.withoutAniyomiPrefix(),
                         version = extension.version,
-                        sources = extension.sources.map { it.name },
+                        sources = extension.sources.map { it.name.withoutAniyomiPrefix() },
                         installed = installed.any { it.packageName == extension.packageName },
                     )
                 },
@@ -397,7 +481,7 @@ class AnimeSourcesViewModel @Inject constructor(
                 val broken = extension.packageName in failedPackages
                 SourceUi(
                     id = id,
-                    name = source.name,
+                    name = source.name.withoutAniyomiPrefix(),
                     kind = SourceKind.AnimeExtension,
                     enabled = id !in disabledSources,
                     health = if (broken) SourceHealth.Failing else SourceHealth.Working,
@@ -446,7 +530,15 @@ class AnimeSourcesViewModel @Inject constructor(
         }
         mutableState.value = mutableState.value.copy(
             sources = rows,
-            repositories = repoStates,
+            repositories = repoStates.map { repo ->
+                SourceRepositoryUi(
+                    name = repositoryDisplayName(repo.indexUrl),
+                    indexUrl = repo.indexUrl,
+                    extensionCount = repo.extensions.size,
+                    sourceCount = repo.extensions.sumOf { it.sources.size },
+                    error = repo.error,
+                )
+            },
             catalogPreview = mutableState.value.catalogPreview?.let { preview ->
                 val count = repoSummaries[previewUrl] ?: preview.titleCount
                 preview.copy(titleCount = count)
@@ -456,6 +548,18 @@ class AnimeSourcesViewModel @Inject constructor(
 
     private suspend fun readRepositories(): List<AnimeExtensionRepoState> = repository.repositories.first()
 
+    private fun repositoryDisplayName(indexUrl: String): String {
+        val uri = runCatching { URI(indexUrl) }.getOrNull()
+        val host = uri?.host.orEmpty().removePrefix("www.")
+        val path = uri?.path.orEmpty().split('/').filter(String::isNotBlank)
+        val owner = when (host.lowercase()) {
+            "raw.githubusercontent.com", "github.com" -> path.firstOrNull()
+            else -> null
+        }
+        val label = owner ?: host.substringBefore('.').ifBlank { "Anime repository" }
+        return label.replace('-', ' ').replaceFirstChar { it.uppercase() }
+    }
+
     private fun saveSourceSettings() {
         viewModelScope.launch {
             context.animeSourcesPreferences.edit { preferences ->
@@ -464,6 +568,9 @@ class AnimeSourcesViewModel @Inject constructor(
             }
         }
     }
+
+    private fun String.withoutAniyomiPrefix(): String =
+        replace(Regex("^Aniyomi\\s*:\\s*", RegexOption.IGNORE_CASE), "").trim()
 
     private fun normalizeTitle(value: String): String = value.trim().lowercase().replace(Regex("\\s+"), " ")
 

@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.Account
 import com.king_grey.yozora.data.models.AccountStats
@@ -68,6 +68,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     sourcesOn: Int,
     sourcesFailing: Int,
+    repositoriesCount: Int = 0,
     onOpenSources: () -> Unit,
     onSignIn: () -> Unit,
     onOpenPrivacy: () -> Unit,
@@ -80,11 +81,11 @@ fun SettingsScreen(
     accountViewModel: AccountViewModel = hiltViewModel(),
 ) {
     val c = Yozora.colors
-    val saved by settingsViewModel.settings.collectAsState()
+    val saved by settingsViewModel.settings.collectAsStateWithLifecycle()
     val settings = saved ?: UserSettings()
-    val account by accountViewModel.account.collectAsState()
-    val stats by accountViewModel.stats.collectAsState()
-    val syncing by accountViewModel.syncing.collectAsState()
+    val account by accountViewModel.account.collectAsStateWithLifecycle()
+    val stats by accountViewModel.stats.collectAsStateWithLifecycle()
+    val syncing by accountViewModel.syncing.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val askToNotify = rememberAskToNotify()
     fun setNotify(toggle: Toggle, on: Boolean) {
@@ -130,7 +131,21 @@ fun SettingsScreen(
                             stringResource(R.string.sources_title),
                             onOpenSources,
                             if (sourcesFailing > 0) {
-                                stringResource(R.string.sources_note_attention, sourcesOn, sourcesFailing)
+                                if (repositoriesCount > 0) {
+                                    if (repositoriesCount == 1) {
+                                        stringResource(R.string.sources_note_attention_repository, sourcesOn, sourcesFailing)
+                                    } else {
+                                        stringResource(R.string.sources_note_attention_repositories, sourcesOn, sourcesFailing, repositoriesCount)
+                                    }
+                                } else {
+                                    stringResource(R.string.sources_note_attention, sourcesOn, sourcesFailing)
+                                }
+                            } else if (repositoriesCount > 0) {
+                                if (repositoriesCount == 1) {
+                                    stringResource(R.string.sources_note_repository, sourcesOn)
+                                } else {
+                                    stringResource(R.string.sources_note_repositories, sourcesOn, repositoriesCount)
+                                }
                             } else {
                                 stringResource(R.string.sources_note, sourcesOn)
                             },

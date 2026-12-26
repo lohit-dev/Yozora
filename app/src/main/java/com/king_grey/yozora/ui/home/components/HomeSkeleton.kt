@@ -108,7 +108,7 @@ private fun ShelfSkeleton(cardWidth: Dp, aspect: Float, count: Int) {
         horizontalArrangement = Arrangement.spacedBy(Space.Gap),
         userScrollEnabled = false,
     ) {
-        items(count) {
+        items(count = count, key = { it }, contentType = { "poster" }) {
             Column(Modifier.width(cardWidth)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(aspect).skeleton(RoundedCornerShape(Corners.Poster)))
                 SkeletonLine(width = cardWidth * 0.7f, height = 13.dp, modifier = Modifier.padding(top = 10.dp))

@@ -40,7 +40,9 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
             .build()
     }
     val mediaItem = remember(video) {
-        val subtitles = video.subtitles.map { subtitle ->
+        val defaultSubtitleIndex = video.subtitles.indexOfFirst { it.language.isEnglishSubtitle() }
+            .takeIf { it >= 0 } ?: video.subtitles.indices.firstOrNull()
+        val subtitles = video.subtitles.mapIndexed { index, subtitle ->
             val mimeType = if (subtitle.url.substringBefore('?').endsWith(".vtt", ignoreCase = true)) {
                 MimeTypes.TEXT_VTT
             } else {
@@ -49,7 +51,7 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle.url))
                 .setMimeType(mimeType)
                 .setLanguage(subtitle.language)
-                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                .setSelectionFlags(if (index == defaultSubtitleIndex) C.SELECTION_FLAG_DEFAULT else 0)
                 .build()
         }
         MediaItem.Builder()
@@ -61,6 +63,9 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
 
     LaunchedEffect(player, mediaItem) {
         player.setMediaItem(mediaItem)
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguage("en")
+            .build()
         player.prepare()
         player.playWhenReady = true
     }
@@ -88,4 +93,9 @@ private fun String.toMediaMimeType(): String = when {
     substringBefore('?').endsWith(".m3u8", ignoreCase = true) -> MimeTypes.APPLICATION_M3U8
     substringBefore('?').endsWith(".mpd", ignoreCase = true) -> MimeTypes.APPLICATION_MPD
     else -> MimeTypes.VIDEO_UNKNOWN
+}
+
+private fun String.isEnglishSubtitle(): Boolean {
+    val language = trim().lowercase().replace('_', '-')
+    return language == "en" || language == "eng" || language == "english" || language.startsWith("en-")
 }

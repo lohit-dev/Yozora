@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.data.models.HomeFeed
@@ -80,7 +80,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val feed = state.feed
     val c = Yozora.colors
     // Saved with the screen, like its scroll position: coming back to the tab must not play the entrance again.
@@ -170,7 +170,7 @@ private fun HomeContent(
             modifier = Modifier.fillMaxSize().contentWidth(max = 900.dp),
             contentPadding = PaddingValues(bottom = Space.ScreenBottom),
         ) {
-            item(key = "hero") {
+            item(key = "hero", contentType = "hero") {
                 HomeHero(
                     heroes = feed.heroes,
                     avatar = state.avatar,

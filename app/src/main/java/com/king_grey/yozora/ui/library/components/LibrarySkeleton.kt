@@ -39,12 +39,12 @@ fun LibrarySkeleton(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(Space.Gap),
             userScrollEnabled = false,
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "statusChips", span = { GridItemSpan(maxLineSpan) }, contentType = "statusChips") {
                 Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChipWidths.forEach { width -> Box(Modifier.width(width).height(36.dp).skeleton(CircleShape)) }
                 }
             }
-            items(List(8) { it }) {
+            items(count = 8, key = { it }, contentType = { "poster" }) {
                 Column(Modifier.padding(bottom = 20.dp)) {
                     Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).skeleton(RoundedCornerShape(Corners.Poster)))
                     SkeletonLine(width = 110.dp, height = 13.dp, modifier = Modifier.padding(top = 10.dp))

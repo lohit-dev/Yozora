@@ -65,6 +65,7 @@ fun EpisodeRow(
     now: State<Instant>,
     nextUp: State<Long?>,
     reminded: Boolean,
+    reminderPending: Boolean = false,
     onToggleReminder: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -121,7 +122,7 @@ fun EpisodeRow(
         // A sibling of the row, drawn after it, so the row's own tap can never take the bell's touch. Material 3 toggle button: the bell turns into a check with a small pop when the reminder is set.
         FilledIconToggleButton(
             checked = reminded,
-            enabled = upcoming || reminded,
+            enabled = !reminderPending && (upcoming || reminded),
             onCheckedChange = { on ->
                 haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
                 onToggleReminder()

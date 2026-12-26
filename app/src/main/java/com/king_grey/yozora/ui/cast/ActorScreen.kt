@@ -28,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -52,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -86,8 +86,8 @@ fun ActorScreen(
     modifier: Modifier = Modifier,
     viewModel: ActorViewModel = hiltViewModel(),
 ) {
-    val fetch by viewModel.state.collectAsState()
-    val more by viewModel.more.collectAsState()
+    val fetch by viewModel.state.collectAsStateWithLifecycle()
+    val more by viewModel.more.collectAsStateWithLifecycle()
     val c = Yozora.colors
     val data = fetch.value
     val phase = when {

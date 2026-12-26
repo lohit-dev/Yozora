@@ -119,7 +119,7 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
                 AnimeVideo(
                     url = url,
                     quality = resolved.videoTitle.ifBlank { "Unknown quality" },
-                    headers = resolved.headers.toHeaderMap(),
+                    headers = videoRequestHeaders(animeSource, resolved, episodeUrl),
                     subtitles = resolved.subtitleTracks.map { track ->
                         com.king_grey.yozora.data.models.AnimeSubtitle(track.lang, track.url)
                     },
@@ -219,6 +219,22 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
         ?.mapNotNull { (name, values) -> values.firstOrNull()?.let { name to it } }
         ?.toMap()
         .orEmpty()
+
+    private fun videoRequestHeaders(source: AnimeSource, video: Video, referer: String): Map<String, String> {
+        val headers = linkedMapOf<String, String>()
+        fun merge(next: Map<String, String>) {
+            next.forEach { (name, value) ->
+                headers.keys.firstOrNull { it.equals(name, ignoreCase = true) }?.let(headers::remove)
+                headers[name] = value
+            }
+        }
+        if (source is AnimeHttpSource) merge(source.headers.toHeaderMap())
+        merge(video.headers.toHeaderMap())
+        if (headers.keys.none { it.equals("Referer", ignoreCase = true) }) {
+            headers["Referer"] = referer
+        }
+        return headers
+    }
 
     private data class LoadedExtension(
         val apkPath: String,

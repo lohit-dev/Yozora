@@ -60,7 +60,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,6 +108,7 @@ import com.king_grey.yozora.ui.details.components.DetailsSkeleton
 import com.king_grey.yozora.ui.details.components.ListSheet
 import com.king_grey.yozora.ui.details.components.TrailerPlayer
 import androidx.compose.ui.graphics.luminance
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import com.king_grey.yozora.ui.home.components.SectionHeader
 import com.king_grey.yozora.ui.library.label
@@ -145,7 +145,7 @@ fun DetailsScreen(
     modifier: Modifier = Modifier,
     viewModel: DetailsViewModel = hiltViewModel(),
 ) {
-    val ui by viewModel.state.collectAsState()
+    val ui by viewModel.state.collectAsStateWithLifecycle()
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     // Plain remember: a trailer does not resume after rotation or a process death, it just stops.
     var trailerPlaying by remember { mutableStateOf(false) }
@@ -344,12 +344,12 @@ private fun Body(
         // While the trailer plays the list has no stretch layer: a video inside a moving layer can come out black.
         overscrollEffect = if (trailerPlaying) null else overscroll,
     ) {
-        item(key = "hero") { Hero(details, entry, actions.onList, actions.onTrailer, overscroll, page, button, Modifier) }
+        item(key = "hero", contentType = "hero") { Hero(details, entry, actions.onList, actions.onTrailer, overscroll, page, button, Modifier) }
         if (details.synopsis.isNotEmpty()) {
-            item(key = "synopsis") { Synopsis(details.synopsis, Modifier.padding(horizontal = Space.Page)) }
+            item(key = "synopsis", contentType = "synopsis") { Synopsis(details.synopsis, Modifier.padding(horizontal = Space.Page)) }
         }
         if (details.genres.isNotEmpty()) {
-            item(key = "genres") {
+            item(key = "genres", contentType = "genres") {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page).padding(top = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -359,9 +359,9 @@ private fun Body(
                 }
             }
         }
-        item(key = "facts") { Facts(details, friends, Modifier.padding(horizontal = Space.Page).padding(top = 18.dp)) }
+        item(key = "facts", contentType = "facts") { Facts(details, friends, Modifier.padding(horizontal = Space.Page).padding(top = 18.dp)) }
         if (sourceMatches.isNotEmpty() || details.watch.isNotEmpty()) {
-            item(key = "watch") {
+            item(key = "watch", contentType = "watch") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_where_to_watch))
                     WatchLinks(details, sourceMatches, onOpenSourceTitle, Modifier.padding(top = Space.Header))
@@ -369,7 +369,7 @@ private fun Body(
             }
         }
         details.trailer?.let { trailer ->
-            item(key = "trailer") {
+            item(key = "trailer", contentType = "trailer") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_trailer_section))
                     TrailerCard(trailer, trailerPlaying, actions.onTrailer, actions.onStopTrailer, Modifier.padding(horizontal = Space.Page).padding(top = Space.Header))
@@ -377,14 +377,14 @@ private fun Body(
             }
         }
         if (details.episodeList.isNotEmpty()) {
-            item(key = "episodes-title") {
+            item(key = "episodes-title", contentType = "sectionTitle") {
                 SectionHeader(stringResource(R.string.details_episodes_title), Modifier.padding(top = 28.dp))
             }
             items(episodes, key = { "episode-" + it.url }, contentType = { "episode" }) { episode ->
                 EpisodeRow(episode, Modifier.padding(horizontal = Space.Page).padding(top = 12.dp))
             }
             if (details.episodeList.size > CollapsedEpisodes) {
-                item(key = "episodes-pager") {
+                item(key = "episodes-pager", contentType = "episodePager") {
                     Row(Modifier.padding(horizontal = Space.Page - 12.dp).animateItem()) {
                         if (moreEpisodes > 0) {
                             TextButton(onClick = { shownEpisodes += moreEpisodes }) {
@@ -401,7 +401,7 @@ private fun Body(
             }
         }
         if (details.cast.isNotEmpty()) {
-            item(key = "cast") {
+            item(key = "cast", contentType = "shelf") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_cast), actionLabel = stringResource(R.string.home_see_all), onAction = actions.onCast)
                     Cast(details.cast, actions.onCharacter, Modifier.padding(top = 14.dp))
@@ -409,7 +409,7 @@ private fun Body(
             }
         }
         if (details.related.isNotEmpty()) {
-            item(key = "related") {
+            item(key = "related", contentType = "shelf") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_related), actionLabel = stringResource(R.string.home_see_all), onAction = { actions.onSeeAll(TitleList.Related) })
                     PosterShelf(details.related.take(ShelfSize), 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))
@@ -417,7 +417,7 @@ private fun Body(
             }
         }
         if (details.similar.isNotEmpty()) {
-            item(key = "similar") {
+            item(key = "similar", contentType = "shelf") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_similar), actionLabel = stringResource(R.string.home_see_all), onAction = { actions.onSeeAll(TitleList.Similar) })
                     PosterShelf(details.similar.take(ShelfSize), 120.dp, actions.onOpenTitle, Modifier.padding(top = Space.Header))

@@ -62,7 +62,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +90,7 @@ import com.king_grey.yozora.data.models.CatalogSource
 import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import androidx.compose.ui.layout.layout
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.YozoraSearchField
 import com.king_grey.yozora.ui.components.clearFocusOnScroll
@@ -127,7 +127,7 @@ fun SearchScreen(
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val c = Yozora.colors
     val focus = LocalFocusManager.current
     val phase = when {
@@ -281,7 +281,7 @@ private fun StudioList(studios: List<StudioHit>, query: String, onOpen: (StudioH
         return
     }
     LazyColumn(Modifier.contentWidth(max = 900.dp).fillMaxSize(), contentPadding = PaddingValues(horizontal = Space.Page, vertical = 8.dp)) {
-        items(studios, key = { it.id }) { studio ->
+        items(studios, key = { it.id }, contentType = { "studio" }) { studio ->
             Row(
                 Modifier.fillMaxWidth().clickable { onOpen(studio) }.padding(vertical = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,

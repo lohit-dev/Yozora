@@ -169,7 +169,7 @@ fun SourceDetailsScreen(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Space.Page),
                         horizontalArrangement = Arrangement.spacedBy(Space.Gap),
                     ) {
-                        items(source.shows, key = { it.id }) { show ->
+                    items(source.shows, key = { it.id }, contentType = { "show" }) { show ->
                             Column(Modifier.fillParentMaxWidth(0.31f).clickable { onOpenShow(show.id) }) {
                                 Poster(url = show.poster, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f))
                                 Text(

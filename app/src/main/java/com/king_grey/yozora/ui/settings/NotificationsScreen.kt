@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AppNotification
 import com.king_grey.yozora.data.models.NotificationKind
@@ -54,7 +54,7 @@ fun NotificationsScreen(
         R.string.notifications_seasons to NotificationKind.Season,
         R.string.notifications_reminders to NotificationKind.Reminder,
     )
-    val feed by viewModel.feed.collectAsState()
+    val feed by viewModel.feed.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(true) }
     // Checked again on every return, so coming back from the system settings updates the screen.

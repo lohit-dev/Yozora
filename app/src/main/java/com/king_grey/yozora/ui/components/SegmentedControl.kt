@@ -53,8 +53,8 @@ fun SegmentedControl(
     val shown by animateFloatAsState(if (selected != null) 1f else 0f, tween(Motion.Short), label = "segmentShown")
     val thumb = c.bg
     // Concentric either way: the thumb's corner is the tray's minus the padding between them.
-    val trayRadius = if (compact) 10.dp else 14.dp
-    val trayPadding = if (compact) 2.dp else 3.dp
+    val trayRadius = if (compact) 12.dp else 14.dp
+    val trayPadding = 3.dp
     val thumbRadius = trayRadius - trayPadding
     Row(
         modifier.fillMaxWidth()

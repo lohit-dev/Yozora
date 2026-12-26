@@ -90,7 +90,7 @@ fun SourceShowScreen(
                     }
                 }
             }
-            items(show.episodes, key = { it.number }) { episode ->
+            items(show.episodes, key = { it.number }, contentType = { "episode" }) { episode ->
                 Episode(episode, current = episode.number == resume, onPlay = { onPlay(selectedSource, episode) })
             }
         }

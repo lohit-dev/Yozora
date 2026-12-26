@@ -38,6 +38,15 @@ data class SourceUi(
 )
 
 @Immutable
+data class SourceRepositoryUi(
+    val name: String,
+    val indexUrl: String,
+    val extensionCount: Int,
+    val sourceCount: Int,
+    val error: String?,
+)
+
+@Immutable
 data class SourceShowUi(
     val id: String,
     val title: String,

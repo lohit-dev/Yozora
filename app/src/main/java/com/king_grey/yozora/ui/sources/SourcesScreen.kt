@@ -45,6 +45,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
 import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.SurfaceIconButton
@@ -57,6 +59,7 @@ import com.king_grey.yozora.ui.settings.components.YozoraSwitch
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.theme.YozoraTheme
 
 /**
  * Every source: the broken ones first, then the rest in the order they are tried.
@@ -65,11 +68,14 @@ import com.king_grey.yozora.ui.theme.Yozora
 @Composable
 fun SourcesScreen(
     sources: List<SourceUi>,
+    repositories: List<SourceRepositoryUi> = emptyList(),
     onBack: () -> Unit,
     onOpenSource: (String) -> Unit,
     onEnabledChange: (String, Boolean) -> Unit,
     onMove: (from: Int, to: Int) -> Unit,
     onAddCatalog: () -> Unit,
+    onAddJellyfin: () -> Unit = {},
+    onOpenRepository: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
@@ -100,9 +106,51 @@ fun SourcesScreen(
                     height = 48.dp,
                     autoFocus = false,
                 )
+                if (repositories.isNotEmpty()) {
+                    Label(stringResource(R.string.sources_repositories), Modifier.padding(top = 24.dp, bottom = Space.Header))
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.Card)).background(c.surface)) {
+                        repositories.forEachIndexed { index, repository ->
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .clickable { onOpenRepository(repository.indexUrl) }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                            ) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        repository.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = c.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Chevron()
+                                }
+                                Text(
+                                    stringResource(R.string.sources_repository_counts, repository.extensionCount, repository.sourceCount),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.text2,
+                                    modifier = Modifier.padding(top = 3.dp),
+                                )
+                                Text(
+                                    repository.error ?: repository.indexUrl,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (repository.error == null) c.text2 else c.err,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 5.dp),
+                                )
+                            }
+                            if (index < repositories.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = c.line)
+                        }
+                    }
+                }
                 if (sources.isEmpty()) {
                     Text(
-                        stringResource(R.string.sources_empty),
+                        stringResource(
+                            if (repositories.isEmpty()) R.string.sources_empty
+                            else R.string.sources_empty_install,
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.text2,
                         modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
@@ -141,10 +189,17 @@ fun SourcesScreen(
     }
 
     if (adding) {
-        AddSourceSheet(onDismiss = { adding = false }, onCatalog = {
-            adding = false
-            onAddCatalog()
-        })
+        AddSourceSheet(
+            onDismiss = { adding = false },
+            onCatalog = {
+                adding = false
+                onAddCatalog()
+            },
+            onJellyfin = {
+                adding = false
+                onAddJellyfin()
+            },
+        )
     }
 }
 
@@ -215,6 +270,47 @@ private fun ReorderableSources(
     }
 }
 
+@Preview(showBackground = true, backgroundColor = 0xFF0B0B0A, widthDp = 390, heightDp = 844)
+@Composable
+private fun SourcesScreenPreview() {
+    YozoraTheme {
+        SourcesScreen(
+            sources = listOf(
+                SourceUi(
+                    id = "example.english|1",
+                    name = "Ocean Veil",
+                    kind = SourceKind.AnimeExtension,
+                    enabled = true,
+                    health = SourceHealth.Working,
+                    note = "English · 1.4.0",
+                    packageName = "example.english",
+                    sourceKey = 1,
+                ),
+                SourceUi(
+                    id = "example.english|2",
+                    name = "Bilibili TV",
+                    kind = SourceKind.AnimeExtension,
+                    enabled = true,
+                    health = SourceHealth.Working,
+                    note = "English · 1.4.0",
+                    packageName = "example.english",
+                    sourceKey = 2,
+                ),
+            ),
+            repositories = listOf(
+                SourceRepositoryUi("Yuzono", "https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json", 267, 368, null),
+            ),
+            onBack = {},
+            onOpenSource = {},
+            onEnabledChange = { _, _ -> },
+            onMove = { _, _ -> },
+            onAddCatalog = {},
+            onAddJellyfin = {},
+            onOpenRepository = {},
+        )
+    }
+}
+
 @Composable
 private fun SourceRow(
     source: SourceUi,
@@ -248,7 +344,7 @@ private fun SourceRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddSourceSheet(onDismiss: () -> Unit, onCatalog: () -> Unit) {
+private fun AddSourceSheet(onDismiss: () -> Unit, onCatalog: () -> Unit, onJellyfin: () -> Unit) {
     val c = Yozora.colors
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.surface, contentColor = c.text) {
         Column(Modifier.padding(start = Space.Page, end = Space.Page, bottom = 16.dp)) {
@@ -260,6 +356,7 @@ private fun AddSourceSheet(onDismiss: () -> Unit, onCatalog: () -> Unit) {
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             )
             Choice(R.drawable.ic_link, R.string.source_catalog, R.string.source_catalog_note, onCatalog)
+            Choice(R.drawable.ic_server, R.string.source_jellyfin, R.string.source_jellyfin_note, onJellyfin)
         }
     }
 }

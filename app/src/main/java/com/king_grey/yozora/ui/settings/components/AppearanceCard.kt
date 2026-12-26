@@ -64,12 +64,12 @@ internal fun AppearanceRows(
         compact = true,
     )
     RowDivider(afterIcon = true)
-    Line(R.drawable.ic_navbar, stringResource(R.string.appearance_navigation), height = 52.dp, end = 12.dp) {
+    Line(R.drawable.ic_navbar, stringResource(R.string.appearance_navigation), height = 56.dp, end = 16.dp) {
         SegmentedControl(
             labels = NavChoices.map { stringResource(if (it == NavStyle.Material3) R.string.nav_material3 else R.string.nav_flat) },
             selected = NavChoices.indexOf(settings.navStyle),
             onSelect = { onNavStyleChange(NavChoices[it]) },
-            modifier = Modifier.width(144.dp),
+            modifier = Modifier.width(160.dp),
             compact = true,
         )
     }

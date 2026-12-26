@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.SearchFilters
 import com.king_grey.yozora.data.repositories.CatalogRepository
@@ -67,7 +67,7 @@ fun GenresScreen(
     viewModel: GenresViewModel = hiltViewModel(),
 ) {
     val c = Yozora.colors
-    val covers by viewModel.covers.collectAsState()
+    val covers by viewModel.covers.collectAsStateWithLifecycle()
     val grid = rememberLazyGridState()
     Column(modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
         Row(
@@ -91,7 +91,7 @@ fun GenresScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(SearchFilters.AllGenres, key = { it }) { genre ->
+            items(SearchFilters.AllGenres, key = { it }, contentType = { "genre" }) { genre ->
                 GenreTile(genre, covers[genre], { onOpenGenre(genre) })
             }
         }

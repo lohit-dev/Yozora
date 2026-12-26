@@ -39,10 +39,11 @@ fun PillButton(
     height: Dp = 52.dp,
     /** Replaces the plain [label] text, for a label that animates. */
     labelContent: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     val c = Yozora.colors
-    val container = if (filled) c.btn else c.surface2
-    val content = if (filled) c.onBtn else c.text
+    val container = if (enabled && filled) c.btn else c.surface2
+    val content = if (enabled && filled) c.onBtn else if (enabled) c.text else c.text2
 
     val press = rememberPressScale()
 
@@ -53,7 +54,7 @@ fun PillButton(
             .then(press.modifier)
             .clip(CircleShape)
             .background(container)
-            .clickable(interactionSource = press.interactionSource, indication = ripple(), role = Role.Button, onClick = onClick),
+            .clickable(enabled = enabled, interactionSource = press.interactionSource, indication = ripple(), role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
