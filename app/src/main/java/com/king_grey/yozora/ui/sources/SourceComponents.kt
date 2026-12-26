@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 
@@ -43,7 +44,13 @@ internal fun StatusLine(health: SourceHealth, text: String, modifier: Modifier =
     }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = c.text2, maxLines = 1)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = c.text2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

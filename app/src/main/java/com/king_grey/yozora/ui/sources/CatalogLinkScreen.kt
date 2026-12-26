@@ -3,11 +3,13 @@ package com.king_grey.yozora.ui.sources
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -63,23 +65,29 @@ fun CatalogLinkScreen(
     val c = Yozora.colors
     Column(modifier.fillMaxSize().background(c.bg).imePadding()) {
         SettingsTopBar(stringResource(R.string.source_catalog), onBack)
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Column(Modifier.contentWidth().padding(horizontal = Space.Page, vertical = 8.dp)) {
-                LinkField(url, onUrlChange, onCheck)
-                PillButton(
-                    stringResource(R.string.catalog_check),
-                    onCheck,
-                    Modifier.padding(top = 12.dp),
-                    filled = true,
-                    height = 44.dp,
-                )
-                if (busy) CircularProgressIndicator(Modifier.padding(top = 16.dp), color = c.btn)
-                error?.let { Text(it, color = c.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
-                if (preview != null) {
-                    Found(preview, installingPackage, onInstall, Modifier.padding(top = 16.dp))
-                    Label(stringResource(R.string.catalog_checks), Modifier.padding(top = 24.dp, bottom = 4.dp))
-                    preview.checks.forEach { check ->
-                        FlatRow(check.title, if (check.passed) R.drawable.ic_check else R.drawable.ic_close, note = check.note)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val viewportHeight = maxHeight
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Column(
+                    Modifier.contentWidth().heightIn(min = viewportHeight).padding(horizontal = Space.Page, vertical = 8.dp),
+                    verticalArrangement = if (preview == null) Arrangement.Center else Arrangement.Top,
+                ) {
+                    LinkField(url, onUrlChange, onCheck)
+                    PillButton(
+                        stringResource(R.string.catalog_check),
+                        onCheck,
+                        Modifier.padding(top = 12.dp),
+                        filled = true,
+                        height = 44.dp,
+                    )
+                    if (busy) CircularProgressIndicator(Modifier.padding(top = 16.dp), color = c.btn)
+                    error?.let { Text(it, color = c.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
+                    if (preview != null) {
+                        Found(preview, installingPackage, onInstall, Modifier.padding(top = 16.dp))
+                        Label(stringResource(R.string.catalog_checks), Modifier.padding(top = 24.dp, bottom = 4.dp))
+                        preview.checks.forEach { check ->
+                            FlatRow(check.title, if (check.passed) R.drawable.ic_check else R.drawable.ic_close, note = check.note)
+                        }
                     }
                 }
             }
@@ -159,8 +167,10 @@ private fun Found(
                             Text(extension.name, style = MaterialTheme.typography.bodyMedium, color = c.text)
                             Text(
                                 "${extension.version} · ${extension.sources.joinToString().ifBlank { "No anime sources" }}",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 color = c.text2,
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
                         PillButton(

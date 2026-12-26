@@ -125,7 +125,13 @@ fun SourceDetailsScreen(
                         }
                     }
                     if (source.address != null) {
-                        FlatRow(stringResource(R.string.source_address), R.drawable.ic_link, note = source.address)
+                        FlatRow(
+                            stringResource(R.string.source_address),
+                            R.drawable.ic_link,
+                            note = source.address,
+                            noteMaxLines = 2,
+                            noteOverflow = TextOverflow.Ellipsis,
+                        )
                     }
                     FlatRow(
                         stringResource(R.string.source_titles), R.drawable.ic_film,

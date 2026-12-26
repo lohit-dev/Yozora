@@ -171,6 +171,8 @@ internal fun FlatRow(
     @DrawableRes icon: Int,
     modifier: Modifier = Modifier,
     note: String? = null,
+    noteMaxLines: Int = Int.MAX_VALUE,
+    noteOverflow: TextOverflow = TextOverflow.Clip,
     trailing: @Composable () -> Unit = {},
 ) {
     val c = Yozora.colors
@@ -183,7 +185,13 @@ internal fun FlatRow(
             Icon(painterResource(icon), contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, color = c.text)
-                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = c.text2)
+                if (note != null) Text(
+                    note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.text2,
+                    maxLines = noteMaxLines,
+                    overflow = noteOverflow,
+                )
             }
             trailing()
         }

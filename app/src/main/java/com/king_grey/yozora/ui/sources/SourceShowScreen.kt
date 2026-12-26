@@ -128,14 +128,15 @@ private fun Episode(episode: SourceEpisodeUi, current: Boolean, onPlay: () -> Un
         Modifier
             .contentWidth()
             .padding(horizontal = 10.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(if (current) c.surface else Color.Transparent)
             .clickable(onClick = onPlay)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Poster(url = episode.thumbnail, radius = 12.dp, modifier = Modifier.size(width = 124.dp, height = 70.dp)) {
+        // The poster sits 10 dp inside an 18 dp card corner, so its matching inner radius is 8 dp.
+        Poster(url = episode.thumbnail, radius = 8.dp, modifier = Modifier.size(width = 124.dp, height = 70.dp)) {
             if (episode.watched) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
                 Icon(
@@ -157,12 +158,12 @@ private fun Episode(episode: SourceEpisodeUi, current: Boolean, onPlay: () -> Un
         Column(Modifier.weight(1f)) {
             Text(
                 stringResource(R.string.show_episode, episode.number, episode.title),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
                 color = c.text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(note, style = MaterialTheme.typography.bodySmall, color = c.text2)
+            Text(note, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.text2)
         }
         if (current) {
             SurfaceIconButton(R.drawable.ic_play, stringResource(R.string.show_play, episode.number), onPlay)

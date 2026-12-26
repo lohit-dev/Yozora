@@ -51,7 +51,7 @@ fun SourceVideosScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(video.quality, style = MaterialTheme.typography.bodyLarge, color = c.text)
+                        Text(video.quality, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"), color = c.text)
                         Text(
                             video.videoType ?: video.url.substringAfterLast('.', "video"),
                             style = MaterialTheme.typography.bodySmall,
