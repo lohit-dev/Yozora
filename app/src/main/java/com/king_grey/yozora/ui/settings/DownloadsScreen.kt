@@ -53,6 +53,7 @@ import com.king_grey.yozora.ui.settings.components.SettingRow
 import com.king_grey.yozora.ui.settings.components.SettingsGroup
 import com.king_grey.yozora.ui.settings.components.SettingsPage
 import com.king_grey.yozora.ui.settings.components.SettingsSection
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.settings.components.SwitchRow
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
@@ -147,7 +148,7 @@ private fun StorageCard(storage: Storage?) {
     val app = storage?.app ?: 0L
     val free = storage?.free ?: 0L
     val other = (total - free - app).coerceAtLeast(0L)
-    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = c.surface) {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Corners.Card), color = c.surface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                 Text(size(app), style = MaterialTheme.typography.headlineMedium, color = c.text)

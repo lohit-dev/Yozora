@@ -39,6 +39,7 @@ import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.pressable
 import com.king_grey.yozora.ui.theme.Motion
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import com.king_grey.yozora.utils.formatCountdown
@@ -77,7 +78,7 @@ fun EpisodeRow(
             .fillMaxWidth()
             // The poster's 12 dp corner plus the 10 dp around it, so the shape stays concentric with the poster.
             // A whole row is a big target: it presses in like a card and has no ripple.
-            .clip(RoundedCornerShape(22.dp)),
+            .clip(RoundedCornerShape(Corners.Card)),
     ) {
         Row(
             // Only the row is the tap target of the episode; the bell beside it is not inside it.

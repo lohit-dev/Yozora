@@ -67,6 +67,7 @@ import com.king_grey.yozora.ui.details.GlassButton
 import com.king_grey.yozora.ui.details.OnArt
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import java.text.NumberFormat
@@ -244,7 +245,7 @@ private fun Fact(text: String) {
         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
         color = c.text,
         maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(15.dp)).background(c.surface2).padding(horizontal = 12.dp, vertical = 7.dp),
+        modifier = Modifier.clip(RoundedCornerShape(Corners.Control)).background(c.surface2).padding(horizontal = 12.dp, vertical = 7.dp),
     )
 }
 

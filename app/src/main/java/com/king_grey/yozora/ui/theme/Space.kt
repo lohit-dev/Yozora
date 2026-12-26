@@ -19,3 +19,21 @@ object Space {
     /** Padding under the last item of a scrolling screen. */
     val ScreenBottom = 24.dp
 }
+
+/** Shared radii. Nested surfaces use the outer radius minus their inset so their curves stay concentric. */
+object Corners {
+    /** Main cards and sheets. */
+    val Card = 20.dp
+
+    /** Controls and small standalone panels. */
+    val Control = 12.dp
+
+    /** Compact labels and overlays, including 8 dp inset poster badges. */
+    val Compact = 6.dp
+
+    /** Poster frame. */
+    val Poster = 14.dp
+
+    /** Top corners of modal sheets. */
+    val Sheet = 26.dp
+}

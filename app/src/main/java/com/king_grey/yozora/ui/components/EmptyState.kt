@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.theme.Space
 
 /**
  * Centred title and one calm line, for lists with nothing in them.
@@ -34,7 +35,7 @@ fun EmptyState(
 ) {
     val c = Yozora.colors
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = Space.Page),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

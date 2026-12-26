@@ -54,6 +54,7 @@ import com.king_grey.yozora.ui.components.pressable
 import com.king_grey.yozora.ui.components.rememberPressScale
 import com.king_grey.yozora.ui.components.rememberPosterBitmap
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import java.time.Duration
@@ -115,11 +116,11 @@ private fun AiringRow(
         modifier = Modifier
             // Poster corner 12 plus the 8 dp ListItem padding around it keeps the shape concentric.
             // A whole row is a big target, so it presses in like a card and has no ripple.
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(Corners.Card))
             .pressable({ onOpen(episode.titleId) }),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = {
-            Poster(url = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 64.dp, height = 92.dp))
+            Poster(url = episode.cover, radius = Corners.Poster, modifier = Modifier.size(width = 64.dp, height = 92.dp))
         },
         supportingContent = {
             Text(
@@ -175,7 +176,7 @@ fun SeasonBanner(
             .fillMaxWidth()
             .height(170.dp)
             .then(press.modifier),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(Corners.Card),
         colors = CardDefaults.cardColors(containerColor = c.surface),
         interactionSource = press.interactionSource,
     ) {
@@ -228,7 +229,7 @@ fun GenreGrid(
                     Card(
                         onClick = { onOpen(genre) },
                         modifier = Modifier.weight(1f).aspectRatio(2f).then(press.modifier),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(Corners.Poster),
                         colors = CardDefaults.cardColors(containerColor = Yozora.colors.surface),
                         interactionSource = press.interactionSource,
                     ) {

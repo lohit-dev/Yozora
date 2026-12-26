@@ -49,6 +49,7 @@ import com.king_grey.yozora.ui.settings.components.FlatRow
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.settings.components.YozoraSwitch
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 
 /** One source: whether it works, what it holds, and the things you can do with it. */
@@ -102,7 +103,7 @@ fun SourceDetailsScreen(
             Column(Modifier.contentWidth().padding(vertical = 8.dp)) {
                 Column(Modifier.padding(horizontal = Space.Page)) {
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(16.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.Card)).background(c.surface).padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

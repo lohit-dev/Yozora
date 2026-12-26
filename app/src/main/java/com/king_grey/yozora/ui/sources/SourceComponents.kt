@@ -19,6 +19,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.YozoraText
 
 /** The rounded square that holds a source's icon. */
@@ -26,7 +27,7 @@ import com.king_grey.yozora.ui.theme.YozoraText
 internal fun IconTile(@DrawableRes icon: Int, modifier: Modifier = Modifier, size: Int = 44) {
     val c = Yozora.colors
     Box(
-        modifier.size(size.dp).clip(RoundedCornerShape(12.dp)).background(c.surface2),
+        modifier.size(size.dp).clip(RoundedCornerShape(Corners.Control)).background(c.surface2),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))

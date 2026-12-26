@@ -24,6 +24,7 @@ import com.king_grey.yozora.ui.components.ShimmerHost
 import com.king_grey.yozora.ui.components.SkeletonLine
 import com.king_grey.yozora.ui.components.skeleton
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 
 private val ChipWidths = listOf(92.dp, 84.dp, 100.dp, 88.dp)
 
@@ -45,7 +46,7 @@ fun LibrarySkeleton(modifier: Modifier = Modifier) {
             }
             items(List(8) { it }) {
                 Column(Modifier.padding(bottom = 20.dp)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).skeleton(RoundedCornerShape(14.dp)))
+                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).skeleton(RoundedCornerShape(Corners.Poster)))
                     SkeletonLine(width = 110.dp, height = 13.dp, modifier = Modifier.padding(top = 10.dp))
                     SkeletonLine(width = 70.dp, height = 11.dp, modifier = Modifier.padding(top = 6.dp))
                 }

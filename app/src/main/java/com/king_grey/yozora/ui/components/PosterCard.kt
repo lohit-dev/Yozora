@@ -37,6 +37,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.king_grey.yozora.ui.theme.Motion
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 
@@ -114,7 +115,7 @@ fun PosterBadge(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier
             .height(22.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(Corners.Compact))
             .background(Color(0x9E0B0B0A))
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
@@ -127,7 +128,7 @@ fun PosterBadge(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-private val PosterRadius = 14.dp
+private val PosterRadius = Corners.Poster
 
 /**
  * Poster with an optional [badge] bottom left, then a title line and a quieter [meta] line.

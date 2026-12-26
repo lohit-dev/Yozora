@@ -24,6 +24,7 @@ import com.king_grey.yozora.data.models.AnimeVideo
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 
 @Composable
@@ -46,7 +47,7 @@ fun SourceVideosScreen(
         ) {
             items(videos) { video ->
                 Row(
-                    Modifier.contentWidth().clip(RoundedCornerShape(16.dp)).background(c.surface)
+                    Modifier.contentWidth().clip(RoundedCornerShape(Corners.Card)).background(c.surface)
                         .clickable { onSelect(video) }.padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

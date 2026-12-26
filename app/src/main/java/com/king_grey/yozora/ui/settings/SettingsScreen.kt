@@ -52,6 +52,7 @@ import com.king_grey.yozora.ui.settings.components.SettingsSection
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.settings.components.SwitchRow
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.theme.Corners
 import java.util.Locale
 import com.king_grey.yozora.ui.components.rememberAskToNotify
 
@@ -234,7 +235,7 @@ fun SettingsScreen(
 @Composable
 private fun AccountCard(user: Account?, stats: AccountStats?, syncing: Boolean, onSignIn: () -> Unit, onSync: () -> Unit) {
     val c = Yozora.colors
-    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = c.surface) {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Corners.Card), color = c.surface) {
         // TextButton brings 12 dp of its own, so 4 dp here lines its label up with the 16 dp on the left.
         Row(Modifier.padding(start = 16.dp, top = 16.dp, end = 4.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (user?.avatar != null) {
@@ -280,7 +281,7 @@ private fun StatsRow(stats: AccountStats?) {
 @Composable
 private fun Stat(value: Long?, label: String, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    Surface(modifier = modifier, shape = RoundedCornerShape(16.dp), color = c.surface) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(Corners.Card), color = c.surface) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(value?.let(::short) ?: "\u2013", style = MaterialTheme.typography.titleLarge, color = c.text)
             Text(label, style = MaterialTheme.typography.bodySmall, color = c.text2)

@@ -16,19 +16,20 @@ import com.king_grey.yozora.ui.components.SkeletonLine
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.skeleton
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 
 /** The details screen before its data: the artwork block, a title, a few lines of story and the facts card. */
 @Composable
 fun DetailsSkeleton(modifier: Modifier = Modifier) {
     val height = (LocalConfiguration.current.screenHeightDp * 0.6f).coerceIn(400f, 560f).dp
     ShimmerHost {
-        Column(modifier.fillMaxSize().contentWidth(max = 720.dp)) {
+        Column(modifier.fillMaxSize().contentWidth(max = 640.dp)) {
             Box(Modifier.fillMaxWidth().height(height).skeleton(RoundedCornerShape(0.dp)))
             Column(Modifier.padding(horizontal = Space.Page, vertical = 16.dp)) {
                 SkeletonLine(width = 280.dp, height = 14.dp)
                 SkeletonLine(width = 240.dp, height = 14.dp, modifier = Modifier.padding(top = 8.dp))
                 SkeletonLine(width = 160.dp, height = 14.dp, modifier = Modifier.padding(top = 8.dp))
-                Box(Modifier.padding(top = 20.dp).fillMaxWidth().height(110.dp).skeleton(RoundedCornerShape(20.dp)))
+                Box(Modifier.padding(top = 20.dp).fillMaxWidth().height(110.dp).skeleton(RoundedCornerShape(Corners.Card)))
             }
         }
     }

@@ -46,6 +46,7 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 
 /** Round back button, title with an optional line under it, and room for one action at the end. */
@@ -92,7 +93,7 @@ internal fun SettingsTopBar(
 /** The rounded card that holds a section's rows. */
 @Composable
 internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Yozora.colors.surface), content = content)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.Card)).background(Yozora.colors.surface), content = content)
 }
 
 /** A line between two rows of a [SettingsGroup]. After a row with an icon it starts under the text, not the icon. */

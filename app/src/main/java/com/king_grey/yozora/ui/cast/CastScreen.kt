@@ -58,6 +58,7 @@ import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.fadeTop
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import java.text.NumberFormat
@@ -202,12 +203,12 @@ private fun CastList(
 @Composable
 private fun PersonCard(image: String?, name: String, line: String?, tag: String?, onClick: () -> Unit) {
     val c = Yozora.colors
-    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)) {
+    Column(Modifier.clip(RoundedCornerShape(Corners.Poster)).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f)) {
             if (image != null) {
-                Poster(url = image, radius = 14.dp, modifier = Modifier.fillMaxSize())
+                Poster(url = image, radius = Corners.Poster, modifier = Modifier.fillMaxSize())
             } else {
-                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(c.surface2), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(Corners.Poster)).background(c.surface2), contentAlignment = Alignment.Center) {
                     Avatar(null, name, 56.dp)
                 }
             }
@@ -217,7 +218,7 @@ private fun PersonCard(image: String?, name: String, line: String?, tag: String?
                     tag,
                     style = YozoraText.Mono.copy(fontSize = 11.sp),
                     color = Color.White,
-                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(Corners.Compact)).padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
         }

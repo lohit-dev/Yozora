@@ -59,6 +59,7 @@ import com.king_grey.yozora.ui.home.components.SectionHeader
 import com.king_grey.yozora.ui.home.components.PosterShelf
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 
 private val HeroHeight = 470.dp
@@ -210,7 +211,7 @@ private fun VoiceLink(person: Person, language: String, onOpen: (Long) -> Unit) 
 @Composable
 private fun Facts(character: CharacterDetails, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = c.surface) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(Corners.Card), color = c.surface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             character.facts.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

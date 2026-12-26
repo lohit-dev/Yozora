@@ -55,6 +55,7 @@ import com.king_grey.yozora.ui.settings.components.Chevron
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.settings.components.YozoraSwitch
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 
 /**
@@ -109,7 +110,7 @@ fun SourcesScreen(
                 }
                 if (failing.isNotEmpty()) {
                     Label(stringResource(R.string.sources_attention), Modifier.padding(top = 24.dp, bottom = Space.Header))
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.Card)).background(c.surface)) {
                         failing.forEach { source ->
                             SourceRow(source, onOpenSource, onEnabledChange)
                         }
@@ -164,7 +165,7 @@ private fun ReorderableSources(
     val latest by rememberUpdatedState(shown)
     val move by rememberUpdatedState(onMove)
 
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.Card)).background(c.surface)) {
         shown.forEachIndexed { index, source ->
             key(source.id) {
                 val lifted = dragged == source.id

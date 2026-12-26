@@ -25,6 +25,7 @@ import com.king_grey.yozora.data.models.LibrarySort
 import com.king_grey.yozora.ui.components.YozoraTopBar
 import com.king_grey.yozora.ui.library.label
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.theme.Corners
 
 /**
  * Material 3 [TopAppBar]: the title on the left, search and an overflow menu on the right.
@@ -60,7 +61,7 @@ fun LibraryTopBar(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
                     containerColor = c.surface2,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(Corners.Control),
                 ) {
                     LibrarySort.entries.forEach { option ->
                         val check: (@Composable () -> Unit)? = if (option == sort) {

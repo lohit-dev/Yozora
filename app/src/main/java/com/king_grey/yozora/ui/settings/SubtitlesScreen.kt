@@ -40,6 +40,7 @@ import com.king_grey.yozora.ui.settings.components.SettingsGroup
 import com.king_grey.yozora.ui.settings.components.SettingsPage
 import com.king_grey.yozora.ui.settings.components.SettingsSection
 import com.king_grey.yozora.ui.settings.components.SwitchRow
+import com.king_grey.yozora.ui.theme.Corners
 
 /** How subtitles look, with a live preview. */
 @Composable
@@ -91,7 +92,7 @@ private fun Preview(settings: UserSettings) {
     val line = stringResource(R.string.subtitles_sample)
     val base = MaterialTheme.typography.bodyLarge.copy(fontSize = settings.subtitleSize.sp.sp, lineHeight = (settings.subtitleSize.sp + 6).sp)
     val boxed = settings.subtitles == SubtitleStyle.Box || settings.isOn(Toggle.SubtitleBox)
-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp))) {
+    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(Corners.Card))) {
         Image(painterResource(R.drawable.moon_mountain), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
         Box(
             Modifier

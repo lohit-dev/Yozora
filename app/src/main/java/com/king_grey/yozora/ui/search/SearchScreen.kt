@@ -102,6 +102,7 @@ import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.fadeTop
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import java.text.NumberFormat
@@ -304,7 +305,7 @@ private fun SectionRow(title: String, action: String? = null, onAction: () -> Un
                 action,
                 style = MaterialTheme.typography.bodySmall,
                 color = c.text2,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onAction).padding(horizontal = 4.dp, vertical = 4.dp),
+                modifier = Modifier.clip(RoundedCornerShape(Corners.Compact)).clickable(onClick = onAction).padding(horizontal = 4.dp, vertical = 4.dp),
             )
         }
     }
@@ -365,7 +366,7 @@ private fun Idle(
 private fun TrendingRow(title: HomeTitle, onClick: () -> Unit) {
     val c = Yozora.colors
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.Control)).clickable(onClick = onClick).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -381,7 +382,7 @@ private fun TrendingRow(title: HomeTitle, onClick: () -> Unit) {
 @Composable
 internal fun GenreTile(genre: String, cover: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    Surface(onClick = onClick, modifier = modifier.aspectRatio(2f), shape = RoundedCornerShape(14.dp), color = c.surface2) {
+        Surface(onClick = onClick, modifier = modifier.aspectRatio(2f), shape = RoundedCornerShape(Corners.Poster), color = c.surface2) {
         Box {
             if (cover != null) {
                 Poster(url = cover, radius = 0.dp, modifier = Modifier.fillMaxSize())
@@ -530,7 +531,7 @@ private fun SortMenu(sort: CatalogSort?, bestMatch: Boolean, onPick: (CatalogSor
     val shown = if (sort == null && !bestMatch) CatalogSort.Popular else sort
     Box {
         Row(
-            Modifier.clip(RoundedCornerShape(8.dp)).clickable { open = true }.padding(horizontal = 6.dp, vertical = 4.dp),
+            Modifier.clip(RoundedCornerShape(Corners.Compact)).clickable { open = true }.padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

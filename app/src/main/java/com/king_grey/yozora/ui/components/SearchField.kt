@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.theme.Corners
 import kotlinx.coroutines.flow.drop
 
 /**
@@ -101,7 +102,7 @@ fun YozoraSearchField(
     }
     Surface(
         modifier = modifier.fillMaxWidth().height(height),
-        shape = if (bare) RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp),
+        shape = if (bare) RoundedCornerShape(0.dp) else RoundedCornerShape(Corners.Control),
         color = if (bare) Color.Transparent else c.surface,
         border = if (bare) null else BorderStroke(1.dp, c.text.copy(alpha = 0.10f)),
     ) {

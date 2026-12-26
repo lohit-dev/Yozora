@@ -32,6 +32,7 @@ import com.king_grey.yozora.ui.components.SkeletonLine
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.skeleton
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 
 /**
@@ -109,7 +110,7 @@ private fun ShelfSkeleton(cardWidth: Dp, aspect: Float, count: Int) {
     ) {
         items(count) {
             Column(Modifier.width(cardWidth)) {
-                Box(Modifier.fillMaxWidth().aspectRatio(aspect).skeleton(RoundedCornerShape(14.dp)))
+                Box(Modifier.fillMaxWidth().aspectRatio(aspect).skeleton(RoundedCornerShape(Corners.Poster)))
                 SkeletonLine(width = cardWidth * 0.7f, height = 13.dp, modifier = Modifier.padding(top = 10.dp))
                 SkeletonLine(width = cardWidth * 0.45f, height = 11.dp, modifier = Modifier.padding(top = 6.dp))
             }
@@ -123,7 +124,7 @@ private fun AiringSkeleton() {
     Column(Modifier.fillMaxWidth().padding(horizontal = Space.Page)) {
         repeat(3) {
             Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(width = 64.dp, height = 92.dp).skeleton(RoundedCornerShape(12.dp)))
+                Box(Modifier.size(width = 64.dp, height = 92.dp).skeleton(RoundedCornerShape(Corners.Poster)))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SkeletonLine(width = 170.dp, height = 15.dp)
                     SkeletonLine(width = 120.dp, height = 12.dp)

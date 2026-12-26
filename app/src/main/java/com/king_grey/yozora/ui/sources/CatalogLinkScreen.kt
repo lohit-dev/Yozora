@@ -48,6 +48,7 @@ import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.settings.components.FlatRow
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 
 /**
@@ -150,7 +151,7 @@ private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () ->
     }
     Surface(
         modifier = Modifier.fillMaxWidth().height(52.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(Corners.Control),
         color = c.surface,
         border = BorderStroke(1.dp, c.text.copy(alpha = 0.10f)),
     ) {
@@ -192,7 +193,7 @@ private fun Found(
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(16.dp)) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.Card)).background(c.surface).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(preview.name, style = MaterialTheme.typography.titleMedium, color = c.text)

@@ -22,12 +22,12 @@ private const val Tabular = "tnum"
  */
 fun yozoraTypography(family: FontFamily) = Typography(
     // Slots the design does not use are still set to the chosen font, so no stock component falls back to the system's.
-    displayLarge = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontWeight = FontWeight.Medium, fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = (-0.035).em),
-    displayMedium = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontWeight = FontWeight.Medium, fontSize = 45.sp, lineHeight = 52.sp, letterSpacing = (-0.035).em),
-    displaySmall = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = (-0.03).em),
-    headlineSmall = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.025).em),
-    headlineLarge = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-0.035).em),
-    headlineMedium = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.025).em),
+    displayLarge = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontFeatureSettings = Tabular, fontWeight = FontWeight.Medium, fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = (-0.035).em),
+    displayMedium = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontFeatureSettings = Tabular, fontWeight = FontWeight.Medium, fontSize = 45.sp, lineHeight = 52.sp, letterSpacing = (-0.035).em),
+    displaySmall = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontFeatureSettings = Tabular, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = (-0.03).em),
+    headlineSmall = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontFeatureSettings = Tabular, fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.025).em),
+    headlineLarge = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontFeatureSettings = Tabular, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-0.035).em),
+    headlineMedium = TextStyle(fontFamily = family, lineBreak = LineBreak.Heading, fontFeatureSettings = Tabular, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.025).em),
     titleLarge = TextStyle(fontFamily = family, fontFeatureSettings = Tabular, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 22.sp, letterSpacing = (-0.02).em),
     titleMedium = TextStyle(fontFamily = family, fontFeatureSettings = Tabular, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = (-0.015).em),
     titleSmall = TextStyle(fontFamily = family, fontFeatureSettings = Tabular, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = (-0.01).em),

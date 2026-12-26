@@ -55,6 +55,7 @@ import com.king_grey.yozora.ui.components.SegmentedControl
 import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.YozoraText
 import kotlinx.coroutines.delay
 import java.text.NumberFormat
@@ -94,7 +95,7 @@ fun FiltersSheet(
         sheetState = sheetState,
         containerColor = c.surface,
         contentColor = c.text,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        shape = RoundedCornerShape(topStart = Corners.Sheet, topEnd = Corners.Sheet),
         dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 38.dp, height = 4.dp).clip(CircleShape).background(c.text.copy(alpha = 0.18f))) },
     ) {
         Column(

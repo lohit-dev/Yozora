@@ -42,6 +42,7 @@ import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import kotlin.math.roundToInt
 
@@ -128,7 +129,7 @@ private fun Episode(episode: SourceEpisodeUi, current: Boolean, onPlay: () -> Un
         Modifier
             .contentWidth()
             .padding(horizontal = 10.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(Corners.Card))
             .background(if (current) c.surface else Color.Transparent)
             .clickable(onClick = onPlay)
             .padding(horizontal = 10.dp, vertical = 10.dp),

@@ -19,6 +19,7 @@ import com.king_grey.yozora.ui.components.ShimmerHost
 import com.king_grey.yozora.ui.components.SkeletonLine
 import com.king_grey.yozora.ui.components.skeleton
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 
 /** Placeholders for a See all list that is still on its first page: the same poster grid, so the page only fills in. */
 @Composable
@@ -34,7 +35,7 @@ fun SeeAllSkeleton(modifier: Modifier = Modifier) {
         ) {
             items(List(8) { it }) {
                 Column {
-                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).skeleton(RoundedCornerShape(14.dp)))
+                Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).skeleton(RoundedCornerShape(Corners.Poster)))
                     SkeletonLine(width = 110.dp, height = 13.dp, modifier = Modifier.padding(top = 10.dp))
                     SkeletonLine(width = 70.dp, height = 11.dp, modifier = Modifier.padding(top = 6.dp))
                 }

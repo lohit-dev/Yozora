@@ -16,6 +16,7 @@ import com.king_grey.yozora.ui.components.ShimmerHost
 import com.king_grey.yozora.ui.components.SkeletonCircle
 import com.king_grey.yozora.ui.components.SkeletonLine
 import com.king_grey.yozora.ui.components.skeleton
+import com.king_grey.yozora.ui.theme.Corners
 
 /** Placeholder rows for a day that has not loaded: same poster, text lines and bell as [EpisodeRow], same 10 dp inset. */
 @Composable
@@ -28,7 +29,7 @@ fun EpisodeRowsSkeleton(modifier: Modifier = Modifier, rows: Int = 5) {
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    Box(Modifier.size(width = 74.dp, height = 108.dp).skeleton(RoundedCornerShape(14.dp)))
+                    Box(Modifier.size(width = 74.dp, height = 108.dp).skeleton(RoundedCornerShape(Corners.Poster)))
                     Column(Modifier.weight(1f).padding(top = 4.dp)) {
                         SkeletonLine(width = 170.dp, height = 17.dp)
                         SkeletonLine(width = 84.dp, height = 14.dp, modifier = Modifier.padding(top = 8.dp))

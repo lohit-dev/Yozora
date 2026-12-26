@@ -116,6 +116,7 @@ import com.king_grey.yozora.ui.titles.TitleList
 import com.king_grey.yozora.ui.theme.LocalYozoraColors
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
+import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.sources.AnimeSourcesViewModel
 import com.king_grey.yozora.ui.sources.SourceTitleMatch
@@ -338,7 +339,7 @@ private fun Body(
     val moreEpisodes = minOf(EpisodePage, details.episodeList.size - shownEpisodes)
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().contentWidth(max = 720.dp),
+        modifier = Modifier.fillMaxSize().contentWidth(max = 640.dp),
         contentPadding = PaddingValues(bottom = Space.ScreenBottom),
         // While the trailer plays the list has no stretch layer: a video inside a moving layer can come out black.
         overscrollEffect = if (trailerPlaying) null else overscroll,
@@ -469,7 +470,7 @@ private fun TrailerCard(trailer: Trailer, playing: Boolean, onPlay: () -> Unit, 
     Surface(
         onClick = onPlay,
         modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(Corners.Card),
         color = c.surface2,
     ) {
         Box(Modifier.aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
@@ -491,7 +492,7 @@ private fun EpisodeRow(episode: StreamingEpisode, modifier: Modifier = Modifier)
     Surface(
         onClick = { uri.openUri(episode.url) },
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(Corners.Card),
         color = c.surface,
     ) {
         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -735,7 +736,7 @@ private fun Facts(details: TitleDetails, friends: List<Friend>, modifier: Modifi
         rows.forEach { (label, value) -> add { cell -> Fact(label, value, cell) } }
         if (friends.isNotEmpty()) add { cell -> FriendsFact(friends, { friendsOpen = true }, cell) }
     }
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = c.surface) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(Corners.Card), color = c.surface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             cells.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -772,7 +773,7 @@ private fun FriendsFact(friends: List<Friend>, onClick: () -> Unit, modifier: Mo
     val scores = friends.mapNotNull { it.score }
     Column(
         modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(Corners.Compact))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = names },
     ) {
@@ -840,7 +841,7 @@ private fun Cast(cast: List<CastMember>, onOpen: (Long) -> Unit, modifier: Modif
     ) {
         items(cast, key = { it.name }, contentType = { "cast" }) { member ->
             Column(
-                Modifier.width(84.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = member.characterId != 0L) { onOpen(member.characterId) },
+                Modifier.width(84.dp).clip(RoundedCornerShape(Corners.Control)).clickable(enabled = member.characterId != 0L) { onOpen(member.characterId) },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (member.image != null) {
