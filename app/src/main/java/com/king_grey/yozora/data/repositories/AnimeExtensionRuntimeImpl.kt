@@ -124,7 +124,11 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
                     videoType = if (isExtensionProxyUrl(url)) MimeTypes.APPLICATION_M3U8 else null,
                     headers = videoRequestHeaders(animeSource, resolved, episodeUrl),
                     subtitles = resolved.subtitleTracks.map { track ->
-                        com.king_grey.yozora.data.models.AnimeSubtitle(track.lang, playerStreamUrl(track.url))
+                        com.king_grey.yozora.data.models.AnimeSubtitle(
+                            language = track.lang,
+                            url = playerStreamUrl(track.url),
+                            mimeType = subtitleMimeType(track.url),
+                        )
                     },
                     audioLanguages = resolved.audioTracks.map { it.lang }.filter(String::isNotBlank).distinct(),
                 )
@@ -167,6 +171,15 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
     private fun isExtensionProxyUrl(url: String): Boolean {
         val parsed = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return false
         return parsed.host == "localhost" && parsed.port == 1 && parsed.pathSegments.firstOrNull() == "_kp"
+    }
+
+    private fun subtitleMimeType(url: String): String? {
+        val path = runCatching { android.net.Uri.parse(url).path.orEmpty() }.getOrDefault("").lowercase()
+        return when {
+            path.endsWith(".vtt") || isExtensionProxyUrl(url) -> MimeTypes.TEXT_VTT
+            path.endsWith(".srt") -> MimeTypes.APPLICATION_SUBRIP
+            else -> null
+        }
     }
 
     private fun sourceById(id: Long): AnimeSource? = loaded.values

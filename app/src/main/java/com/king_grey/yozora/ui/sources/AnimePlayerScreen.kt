@@ -43,7 +43,7 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
         val defaultSubtitleIndex = video.subtitles.indexOfFirst { it.language.isEnglishSubtitle() }
             .takeIf { it >= 0 } ?: video.subtitles.indices.firstOrNull()
         val subtitles = video.subtitles.mapIndexed { index, subtitle ->
-            val mimeType = if (subtitle.url.substringBefore('?').endsWith(".vtt", ignoreCase = true)) {
+            val mimeType = subtitle.mimeType ?: if (subtitle.url.substringBefore('?').endsWith(".vtt", ignoreCase = true)) {
                 MimeTypes.TEXT_VTT
             } else {
                 MimeTypes.APPLICATION_SUBRIP

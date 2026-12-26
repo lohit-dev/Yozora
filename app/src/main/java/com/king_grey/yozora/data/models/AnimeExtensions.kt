@@ -78,4 +78,8 @@ data class AnimeVideo(
 )
 
 @Serializable
-data class AnimeSubtitle(val language: String, val url: String)
+data class AnimeSubtitle(
+    val language: String,
+    val url: String,
+    val mimeType: String? = null,
+)
