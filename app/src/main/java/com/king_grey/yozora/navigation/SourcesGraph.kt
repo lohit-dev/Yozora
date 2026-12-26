@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -195,10 +196,33 @@ fun NavGraphBuilder.sourcesGraph(
             LaunchedEffect(Unit) { back() }
             return@detail
         }
+        // A download plays on its own: no episode list or other qualities to offer.
+        val online = state.selectedDownloadId == null
+        val show = state.sources.firstOrNull { online && it.id == state.resolvedSourceId }
+            ?.shows?.firstOrNull { show -> show.episodes.any { it.url == state.resolvedEpisode } }
+        var asked by remember { mutableStateOf(false) }
         AnimePlayerScreen(
-            video,
-            state.resolvedTitle ?: "Anime",
+            video = video,
+            title = state.resolvedTitle ?: "Anime",
             onBack = back,
+            showTitle = state.resolvedShowTitle?.takeIf { it != state.resolvedTitle },
+            videos = if (online) state.videos else emptyList(),
+            onSelectVideo = viewModel::selectVideo,
+            episodes = show?.episodes.orEmpty(),
+            currentEpisode = if (online) state.resolvedEpisode else state.selectedDownloadId,
+            onPlayEpisode = { episode ->
+                val sourceId = state.resolvedSourceId ?: return@AnimePlayerScreen
+                asked = true
+                viewModel.loadVideos(sourceId, episode) {
+                    val videos = viewModel.state.value.videos
+                    // Stay on the same server and quality where the next episode has it.
+                    val pick = videos.firstOrNull { it.serverName == video.serverName && it.quality == video.quality }
+                        ?: videos.firstOrNull()
+                    pick?.let(viewModel::selectVideo)
+                }
+            },
+            loadingEpisode = asked && state.busy,
+            episodeError = state.error.takeIf { asked && !state.busy },
             downloadId = state.selectedDownloadId,
         )
     }
