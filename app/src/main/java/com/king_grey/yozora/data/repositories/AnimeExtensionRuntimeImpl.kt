@@ -38,6 +38,10 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
     override suspend fun prepare(extension: InstalledAnimeExtension) {
         withContext(Dispatchers.IO) {
             loaded[extension.packageName] = load(extension)
+            synchronized(this@AnimeExtensionRuntimeImpl) {
+                val proxy = streamProxy ?: ExtensionStreamProxy(::sourceById).also { streamProxy = it }
+                proxy.startIfNeeded()
+            }
         }
     }
 

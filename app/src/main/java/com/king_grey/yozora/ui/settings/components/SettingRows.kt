@@ -48,6 +48,7 @@ import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
+import androidx.compose.ui.unit.sp
 
 /** Round back button, title with an optional line under it, and room for one action at the end. */
 @Composable
@@ -200,6 +201,25 @@ internal fun FlatRow(
     }
 }
 
+/** A small label over a block on the page itself, starting on the page margin. */
+@Composable
+internal fun PageCaption(label: String, modifier: Modifier = Modifier) {
+    Text(
+        label,
+        style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.48.sp),
+        color = Yozora.colors.text2,
+        modifier = modifier.padding(top = 24.dp, bottom = 10.dp).semantics { heading() },
+    )
+}
+
+/** A [FlatRow] whose whole width flips its switch. */
+@Composable
+internal fun FlatSwitchRow(title: String, note: String, @DrawableRes icon: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    FlatRow(title, icon, Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange), note) {
+        YozoraSwitch(checked, onChange = null)
+    }
+}
+
 /** The "this opens something" chevron at the end of a row. */
 @Composable
 internal fun Chevron() {
@@ -208,9 +228,16 @@ internal fun Chevron() {
 
 /** A settings sub-page: top bar, then a scrolling column on the page margins. */
 @Composable
-internal fun SettingsPage(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsPage(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    roundBack: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(modifier.fillMaxSize().background(Yozora.colors.bg)) {
-        SettingsTopBar(title, onBack)
+        // An empty action picks the top bar with the round back button and the large title.
+        SettingsTopBar(title, onBack, action = if (roundBack) ({}) else null)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Column(
                 Modifier.contentWidth().padding(horizontal = 20.dp, vertical = 8.dp),

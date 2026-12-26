@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.exoplayer.offline.Download
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,34 +49,39 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.DownloadQuality
 import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.UserSettings
+import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
 import com.king_grey.yozora.ui.components.SegmentedControl
-import com.king_grey.yozora.ui.settings.components.LinkRow
-import com.king_grey.yozora.ui.settings.components.RowDivider
-import com.king_grey.yozora.ui.settings.components.SettingRow
-import com.king_grey.yozora.ui.settings.components.SettingsGroup
 import com.king_grey.yozora.ui.settings.components.SettingsPage
-import com.king_grey.yozora.ui.settings.components.SettingsSection
 import com.king_grey.yozora.ui.theme.Corners
-import com.king_grey.yozora.ui.settings.components.SwitchRow
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import com.king_grey.yozora.ui.settings.components.FlatRow
+import com.king_grey.yozora.ui.settings.components.FlatSwitchRow
+import com.king_grey.yozora.ui.settings.components.PageCaption
 
 private class Storage(val total: Long, val free: Long, val app: Long, val cache: Long, val downloads: Long)
 
 /** Space used, download options, and removing what has been downloaded. */
 @Composable
-fun DownloadsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun DownloadsScreen(
+    onBack: () -> Unit,
+    onPlay: (AnimeDownloadRecord) -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val saved by viewModel.settings.collectAsStateWithLifecycle()
     val settings = saved ?: UserSettings()
+    val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var storage by remember { mutableStateOf<Storage?>(null) }
     var confirm by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { storage = measure(context) }
+    LaunchedEffect(downloads) { storage = measure(context) }
 
     fun delete(folder: File) {
         scope.launch {
@@ -82,59 +90,82 @@ fun DownloadsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewM
         }
     }
 
-    SettingsPage(stringResource(R.string.downloads_title), onBack) {
-        StorageCard(storage)
-        SettingsSection(stringResource(R.string.downloads_quality)) {
+    SettingsPage(stringResource(R.string.downloads_title), onBack, roundBack = true) {
+        // One child, so the page's own spacing does not add to the captions'.
+        Column {
+            StorageCard(storage)
+            PageCaption(stringResource(R.string.downloads_quality))
             SegmentedControl(
                 labels = DownloadQuality.entries.map { it.label },
                 selected = settings.downloadQuality.ordinal,
                 onSelect = { viewModel.setDownloadQuality(DownloadQuality.entries[it]) },
             )
             Text(
-                settings.downloadQuality.detail,
+                stringResource(R.string.downloads_quality_detail, settings.downloadQuality.label, settings.downloadQuality.detail),
                 style = MaterialTheme.typography.bodySmall,
                 color = Yozora.colors.text2,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
             )
-        }
-        SettingsGroup {
-            SwitchRow(
+            FlatSwitchRow(
                 stringResource(R.string.settings_wifi), stringResource(R.string.settings_wifi_note), R.drawable.ic_wifi,
                 settings.isOn(Toggle.WifiOnly),
             ) { viewModel.setToggle(Toggle.WifiOnly, it) }
-            RowDivider(afterIcon = true)
-            SwitchRow(
+            FlatSwitchRow(
                 stringResource(R.string.downloads_remove_watched), stringResource(R.string.downloads_remove_watched_note), R.drawable.ic_check,
                 settings.isOn(Toggle.RemoveWatched),
             ) { viewModel.setToggle(Toggle.RemoveWatched, it) }
-            RowDivider(afterIcon = true)
-            SwitchRow(
+            FlatSwitchRow(
                 stringResource(R.string.downloads_next), stringResource(R.string.downloads_next_note), R.drawable.ic_download,
                 settings.isOn(Toggle.DownloadNext),
             ) { viewModel.setToggle(Toggle.DownloadNext, it) }
-            RowDivider(afterIcon = true)
-            SettingRow(stringResource(R.string.downloads_location), note = stringResource(R.string.downloads_internal), icon = R.drawable.ic_storage)
-            RowDivider(afterIcon = true)
+            FlatRow(stringResource(R.string.downloads_location), R.drawable.ic_storage, note = stringResource(R.string.downloads_internal))
             val cached = storage?.let { Formatter.formatShortFileSize(context, it.cache) }.orEmpty()
-            LinkRow(
+            FlatRow(
                 stringResource(R.string.downloads_cache),
-                onClick = { delete(context.cacheDir) },
+                R.drawable.ic_trash,
+                Modifier.clickable { delete(context.cacheDir) },
                 note = stringResource(R.string.settings_storage_note, cached),
-                icon = R.drawable.ic_trash,
+            )
+            if (downloads.isNotEmpty()) {
+                PageCaption(stringResource(R.string.downloads_queue))
+                downloads.forEach { item ->
+                    val status = when (item.state) {
+                        Download.STATE_COMPLETED -> stringResource(R.string.downloads_done)
+                        Download.STATE_DOWNLOADING -> stringResource(R.string.downloads_progress, item.percent.toInt().coerceIn(0, 100))
+                        Download.STATE_QUEUED, Download.STATE_RESTARTING -> stringResource(R.string.downloads_queued)
+                        Download.STATE_FAILED -> item.error ?: stringResource(R.string.downloads_failed)
+                        Download.STATE_REMOVING -> stringResource(R.string.downloads_removing)
+                        else -> stringResource(R.string.downloads_paused)
+                    }
+                    FlatRow(
+                        title = "${item.metadata.showTitle} · ${item.metadata.episodeTitle}",
+                        icon = R.drawable.ic_download,
+                        note = "${item.metadata.sourceName} · ${item.metadata.video.quality} · $status",
+                        trailing = {
+                            if (item.completed) {
+                                TextButton(onClick = { onPlay(item) }) { Text(stringResource(R.string.downloads_play)) }
+                            }
+                            TextButton(onClick = { viewModel.removeDownload(item.id) }) {
+                                Text(stringResource(R.string.downloads_remove), color = Yozora.colors.err)
+                            }
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            DangerButton(
+                stringResource(R.string.downloads_remove_all),
+                enabled = downloads.isNotEmpty(),
+                onClick = { confirm = true },
             )
         }
-        DangerButton(
-            stringResource(R.string.downloads_remove_all),
-            enabled = (storage?.downloads ?: 0L) > 0L,
-            onClick = { confirm = true },
-        )
     }
 
     if (confirm) {
         val size = Formatter.formatShortFileSize(context, storage?.downloads ?: 0L)
         ConfirmSheet(size, onDismiss = { confirm = false }) {
             confirm = false
-            delete(File(context.filesDir, "downloads"))
+            viewModel.removeAllDownloads()
         }
     }
 }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,54 +33,52 @@ import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.components.SegmentedControl
 import com.king_grey.yozora.ui.components.YozoraFilterChip
-import com.king_grey.yozora.ui.settings.components.RowDivider
-import com.king_grey.yozora.ui.settings.components.SettingRow
-import com.king_grey.yozora.ui.settings.components.SettingsGroup
 import com.king_grey.yozora.ui.settings.components.SettingsPage
-import com.king_grey.yozora.ui.settings.components.SettingsSection
-import com.king_grey.yozora.ui.settings.components.SwitchRow
-import com.king_grey.yozora.ui.theme.Corners
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.graphics.Brush
+import com.king_grey.yozora.ui.settings.components.FlatRow
+import com.king_grey.yozora.ui.settings.components.FlatSwitchRow
+import com.king_grey.yozora.ui.settings.components.PageCaption
 
 /** How subtitles look, with a live preview. */
 @Composable
 fun SubtitlesScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val saved by viewModel.settings.collectAsStateWithLifecycle()
     val settings = saved ?: UserSettings()
-    SettingsPage(stringResource(R.string.subtitles_title), onBack) {
-        Preview(settings)
-        SettingsSection(stringResource(R.string.subtitles_size)) {
+    SettingsPage(stringResource(R.string.subtitles_title), onBack, roundBack = true) {
+        // One child, so the page's own spacing does not add to the captions'.
+        Column {
+            Preview(settings)
+            PageCaption(stringResource(R.string.subtitles_size))
             SegmentedControl(
                 labels = SubtitleSize.entries.map { it.label },
                 selected = settings.subtitleSize.ordinal,
                 onSelect = { viewModel.setSubtitleSize(SubtitleSize.entries[it]) },
             )
-        }
-        SettingsSection(stringResource(R.string.subtitles_style)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PageCaption(stringResource(R.string.subtitles_style))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SubtitleStyle.entries.forEach { style ->
                     YozoraFilterChip(style.label, style == settings.subtitles, onClick = { viewModel.setSubtitles(style) })
                 }
             }
-        }
-        SettingsSection(stringResource(R.string.subtitles_position)) {
+            PageCaption(stringResource(R.string.subtitles_position))
             SegmentedControl(
                 labels = listOf(stringResource(R.string.subtitles_bottom), stringResource(R.string.subtitles_raised)),
                 selected = if (settings.isOn(Toggle.SubtitleRaised)) 1 else 0,
                 onSelect = { viewModel.setToggle(Toggle.SubtitleRaised, it == 1) },
             )
-        }
-        SettingsGroup {
-            SwitchRow(
-                stringResource(R.string.subtitles_box), stringResource(R.string.subtitles_box_note), R.drawable.ic_subs,
-                settings.isOn(Toggle.SubtitleBox),
-            ) { viewModel.setToggle(Toggle.SubtitleBox, it) }
-            RowDivider(afterIcon = true)
-            SettingRow(stringResource(R.string.subtitles_language), note = stringResource(R.string.subtitles_english), icon = R.drawable.ic_audio)
-            RowDivider(afterIcon = true)
-            SwitchRow(
-                stringResource(R.string.subtitles_always), stringResource(R.string.subtitles_always_note), R.drawable.ic_subs,
-                settings.isOn(Toggle.SubtitlesAlways),
-            ) { viewModel.setToggle(Toggle.SubtitlesAlways, it) }
+            Column(Modifier.padding(top = 14.dp)) {
+                FlatSwitchRow(
+                    stringResource(R.string.subtitles_box), stringResource(R.string.subtitles_box_note), R.drawable.ic_subs,
+                    settings.isOn(Toggle.SubtitleBox),
+                ) { viewModel.setToggle(Toggle.SubtitleBox, it) }
+                FlatRow(stringResource(R.string.subtitles_language), R.drawable.ic_audio, note = stringResource(R.string.subtitles_english))
+                FlatSwitchRow(
+                    stringResource(R.string.subtitles_always), stringResource(R.string.subtitles_always_note), R.drawable.ic_subs,
+                    settings.isOn(Toggle.SubtitlesAlways),
+                ) { viewModel.setToggle(Toggle.SubtitlesAlways, it) }
+            }
         }
     }
 }
@@ -92,8 +89,10 @@ private fun Preview(settings: UserSettings) {
     val line = stringResource(R.string.subtitles_sample)
     val base = MaterialTheme.typography.bodyLarge.copy(fontSize = settings.subtitleSize.sp.sp, lineHeight = (settings.subtitleSize.sp + 6).sp)
     val boxed = settings.subtitles == SubtitleStyle.Box || settings.isOn(Toggle.SubtitleBox)
-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(Corners.Card))) {
+    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp))) {
         Image(painterResource(R.drawable.moon_mountain), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+        // Darker towards the bottom, where the line sits.
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))))
         Box(
             Modifier
                 .align(Alignment.BottomCenter)

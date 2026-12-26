@@ -11,7 +11,7 @@ import java.io.InputStream
 /** Replaces the extension framework's localhost:1 placeholder and delegates stream work to its client. */
 internal class ExtensionStreamProxy(
     private val sourceForId: (Long) -> AnimeSource?,
-) : NanoHTTPD("127.0.0.1", 0) {
+) : NanoHTTPD("127.0.0.1", Port) {
 
     fun startIfNeeded() {
         if (!isAlive) start(SOCKET_READ_TIMEOUT, true)
@@ -128,6 +128,7 @@ internal class ExtensionStreamProxy(
     }
 
     private companion object {
+        const val Port = 18_087
         val HOP_BY_HOP_HEADERS = setOf("connection", "keep-alive", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade")
         val RESPONSE_HEADERS = listOf("Accept-Ranges", "Cache-Control", "Content-Disposition", "Content-Range", "ETag", "Last-Modified")
     }

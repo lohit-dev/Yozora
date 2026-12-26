@@ -36,6 +36,8 @@ fun SourceVideosScreen(
     loading: Boolean,
     error: String?,
     onSelect: (AnimeVideo) -> Unit,
+    onDownload: (AnimeVideo) -> Unit,
+    onExternalDownload: (AnimeVideo) -> Unit,
     onBack: () -> Unit,
 ) {
     val c = Yozora.colors
@@ -75,6 +77,14 @@ fun SourceVideosScreen(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { onDownload(video) }) {
+                                Text("Download", style = MaterialTheme.typography.labelLarge, color = c.btn)
+                            }
+                            TextButton(onClick = { onExternalDownload(video) }) {
+                                Text("External", style = MaterialTheme.typography.labelLarge, color = c.text2)
+                            }
+                        }
                     }
                     TextButton(onClick = { onSelect(video) }) {
                         Text("Play", style = MaterialTheme.typography.labelLarge, color = c.btn)
@@ -105,6 +115,7 @@ private fun AnimeVideo.audioDescription(): String {
         languages.isNotEmpty() && dubMarker -> "Dub audio · ${languages.joinToString(", ")}"
         languages.isNotEmpty() -> "Audio · ${languages.joinToString(", ")}"
         dubMarker -> "Dub audio · language not reported"
+        tags.hasHardSubMarker() -> "Japanese audio · hard-sub source"
         else -> "Audio language not reported by source"
     }
 }

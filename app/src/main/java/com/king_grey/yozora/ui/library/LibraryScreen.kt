@@ -19,6 +19,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -43,9 +52,12 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.exoplayer.offline.Download
 import com.king_grey.yozora.R
+import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
 import com.king_grey.yozora.data.models.LibraryEntry
 import com.king_grey.yozora.data.models.LibrarySort
 import com.king_grey.yozora.data.models.WatchStatus
@@ -89,6 +101,9 @@ fun LibraryScreen(
     onAddAnime: () -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
+    downloads: List<AnimeDownloadRecord> = emptyList(),
+    onPlayDownload: (AnimeDownloadRecord) -> Unit = {},
+    onRemoveDownload: (String) -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -102,6 +117,9 @@ fun LibraryScreen(
         onAddAnime = onAddAnime,
         onSignIn = onSignIn,
         onRefresh = viewModel::refresh,
+        downloads = downloads,
+        onPlayDownload = onPlayDownload,
+        onRemoveDownload = onRemoveDownload,
         modifier = modifier,
     )
 }
@@ -119,6 +137,9 @@ internal fun LibraryContent(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     currentQuery: () -> String = { state.query },
+    downloads: List<AnimeDownloadRecord> = emptyList(),
+    onPlayDownload: (AnimeDownloadRecord) -> Unit = {},
+    onRemoveDownload: (String) -> Unit = {},
 ) {
     val c = Yozora.colors
     val pagerState = rememberPagerState(pageCount = { PageCount })
@@ -225,11 +246,12 @@ internal fun LibraryContent(
                             }
                         }
                     }
-                    else -> EmptyState(
+                    PageHistory -> EmptyState(
                         title = stringResource(R.string.library_nothing_title),
-                        body = stringResource(if (page == PageHistory) R.string.library_history_empty else R.string.library_downloads_empty),
+                        body = stringResource(R.string.library_history_empty),
                         modifier = Modifier.padding(top = 80.dp),
                     )
+                    else -> DownloadsPage(downloads, onPlayDownload, onRemoveDownload)
                 }
             }
         }
@@ -240,6 +262,53 @@ internal fun LibraryContent(
                 onClick = onAddAnime,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun DownloadsPage(
+    downloads: List<AnimeDownloadRecord>,
+    onPlay: (AnimeDownloadRecord) -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    if (downloads.isEmpty()) {
+        EmptyState(
+            title = stringResource(R.string.library_nothing_title),
+            body = stringResource(R.string.library_downloads_empty),
+            modifier = Modifier.padding(top = 80.dp),
+        )
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items(downloads, key = AnimeDownloadRecord::id) { item ->
+            val status = when (item.state) {
+                Download.STATE_COMPLETED -> stringResource(R.string.downloads_done)
+                Download.STATE_DOWNLOADING -> stringResource(R.string.downloads_progress, item.percent.toInt().coerceIn(0, 100))
+                Download.STATE_QUEUED, Download.STATE_RESTARTING -> stringResource(R.string.downloads_queued)
+                Download.STATE_FAILED -> item.error ?: stringResource(R.string.downloads_failed)
+                else -> stringResource(R.string.downloads_paused)
+            }
+            Surface(
+                onClick = { if (item.completed) onPlay(item) },
+                enabled = item.completed,
+                color = com.king_grey.yozora.ui.theme.Yozora.colors.surface,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${item.metadata.showTitle} · ${item.metadata.episodeTitle}", color = com.king_grey.yozora.ui.theme.Yozora.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${item.metadata.sourceName} · ${item.metadata.video.quality} · $status", style = MaterialTheme.typography.bodySmall, color = com.king_grey.yozora.ui.theme.Yozora.colors.text2)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    if (item.completed) TextButton(onClick = { onPlay(item) }) { Text(stringResource(R.string.downloads_play)) }
+                    TextButton(onClick = { onRemove(item.id) }) { Text(stringResource(R.string.downloads_remove), color = com.king_grey.yozora.ui.theme.Yozora.colors.err) }
+                }
+            }
         }
     }
 }

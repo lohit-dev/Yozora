@@ -31,7 +31,7 @@ class AnimeExtensionRuntimeLiveTest {
                 .readTimeout(45, TimeUnit.SECONDS)
                 .build(),
             json = Json { ignoreUnknownKeys = true; explicitNulls = false },
-            runtime = AnimeExtensionRuntimeImpl(context),
+            runtime = sharedRuntime,
         )
         val initiallyInstalled = repository.installed().map { it.packageName }.toSet()
 
@@ -61,7 +61,7 @@ class AnimeExtensionRuntimeLiveTest {
             context = context,
             http = http,
             json = Json { ignoreUnknownKeys = true; explicitNulls = false },
-            runtime = runtime,
+            runtime = sharedRuntime,
         )
         var installed: InstalledAnimeExtension? = null
         val repositoryUrl = "https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json"
@@ -106,6 +106,9 @@ class AnimeExtensionRuntimeLiveTest {
     @Test
     fun resolvesOnePieceEpisodeOneFromAnimeSogo() = runBlocking { resolveEpisodeOneFromAnimeSogo("One Piece") }
 
+    @Test
+    fun resolvesOnePieceEpisodeOneFromGotaku() = runBlocking { resolveEpisodeOneFromSource("Gotaku", "One Piece") }
+
     private suspend fun resolveEpisodeOneFromAnimeSogo(animeTitle: String) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val repositoryUrl = "https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json"
@@ -116,7 +119,7 @@ class AnimeExtensionRuntimeLiveTest {
                 .readTimeout(45, TimeUnit.SECONDS)
                 .build(),
             json = Json { ignoreUnknownKeys = true; explicitNulls = false },
-            runtime = AnimeExtensionRuntimeImpl(context),
+            runtime = sharedRuntime,
         )
         var installed: InstalledAnimeExtension? = null
 
@@ -154,6 +157,53 @@ class AnimeExtensionRuntimeLiveTest {
         }
     }
 
+    private suspend fun resolveEpisodeOneFromSource(sourceName: String, animeTitle: String) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val repositoryUrl = "https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json"
+        val repository = AnimeExtensionRepositoryImpl(
+            context = context,
+            http = OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(45, TimeUnit.SECONDS)
+                .build(),
+            json = Json { ignoreUnknownKeys = true; explicitNulls = false },
+            runtime = sharedRuntime,
+        )
+        var installed: InstalledAnimeExtension? = null
+
+        try {
+            val state = repository.addRepository(repositoryUrl)
+            assertNull("Repository failed: ${state.error}", state.error)
+            val extension = repository.extensions().firstOrNull { item ->
+                item.sources.any { it.name.equals(sourceName, ignoreCase = true) }
+            }
+            val publishedSources = repository.extensions().flatMap { it.sources }.map { it.name }
+            assertNotNull("$sourceName source is missing from the sample repository. Published sources: $publishedSources", extension)
+            val selected = requireNotNull(extension)
+            val source = selected.sources.first { it.name.equals(sourceName, ignoreCase = true) }
+            val activeExtension = repository.install(selected)
+            installed = activeExtension
+
+            val searchResults = repository.search(activeExtension, source, animeTitle)
+            val anime = searchResults.firstOrNull { it.title.contains(animeTitle, ignoreCase = true) }
+            assertNotNull("$animeTitle was not returned by $sourceName search", anime)
+            val episodes = repository.episodes(activeExtension, source, requireNotNull(anime).url)
+            val episodeOnePattern = Regex("(?i)\\b(?:episode|ep\\.?)\\s*0*1\\b")
+            val episodeOne = episodes.firstOrNull {
+                episodeOnePattern.containsMatchIn(it.name) || it.name.trim() == "1"
+            }
+            assertNotNull("$sourceName $animeTitle episode 1 was not listed. Available: ${episodes.take(10).map { it.name }}", episodeOne)
+            val videos = repository.videos(activeExtension, source, requireNotNull(episodeOne).url)
+            assertFalse("$sourceName $animeTitle returned no video links", videos.isEmpty())
+            videos.forEach { video ->
+                Log.i(TestTag, "$sourceName $animeTitle ${episodeOne.name}: ${video.quality} ${video.url}")
+            }
+        } finally {
+            installed?.let { repository.uninstall(it.packageName) }
+            repository.removeRepository(repositoryUrl)
+        }
+    }
+
     @Test
     fun loadsAnExtensionApi17ApkFromAProtobufRepository() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -163,7 +213,7 @@ class AnimeExtensionRuntimeLiveTest {
             context = context,
             http = http,
             json = Json { ignoreUnknownKeys = true; explicitNulls = false },
-            runtime = AnimeExtensionRuntimeImpl(context),
+            runtime = sharedRuntime,
         )
         var installed: InstalledAnimeExtension? = null
 
@@ -187,5 +237,8 @@ class AnimeExtensionRuntimeLiveTest {
 
     private companion object {
         const val TestTag = "AnimeExtensionRuntimeLiveTest"
+        val sharedRuntime by lazy {
+            AnimeExtensionRuntimeImpl(InstrumentationRegistry.getInstrumentation().targetContext)
+        }
     }
 }

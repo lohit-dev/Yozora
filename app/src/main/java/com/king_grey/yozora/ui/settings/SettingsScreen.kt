@@ -56,10 +56,7 @@ import com.king_grey.yozora.ui.theme.Corners
 import java.util.Locale
 import com.king_grey.yozora.ui.components.rememberAskToNotify
 
-/**
- * Playback and download settings only mean something once there is a source that can play video.
- * Until then they are hidden; turn this on when one is added.
- */
+/** Autoplay, intro skipping and audio stay hidden until the player supports them; turn this on when it does. */
 private const val HasPlayableSource = false
 
 /** Everything in one place: the account and its totals, then appearance, playback, downloads, notifications, accessibility and about. */
@@ -154,9 +151,10 @@ fun SettingsScreen(
                     }
                 }
 
-                if (HasPlayableSource) {
-                    SettingsSection(stringResource(R.string.settings_playback)) {
-                        SettingsGroup {
+                SettingsSection(stringResource(R.string.settings_playback)) {
+                    SettingsGroup {
+                        // These need the player to act on them.
+                        if (HasPlayableSource) {
                             SwitchRow(
                                 stringResource(R.string.settings_autoplay), stringResource(R.string.settings_autoplay_note), R.drawable.ic_play,
                                 settings.isOn(Toggle.Autoplay),
@@ -169,21 +167,21 @@ fun SettingsScreen(
                             RowDivider(afterIcon = true)
                             LinkRow(stringResource(R.string.settings_audio), onOpenAudio, settings.audio.label, R.drawable.ic_audio)
                             RowDivider(afterIcon = true)
-                            LinkRow(stringResource(R.string.settings_subtitles), onOpenSubtitles, "English \u00B7 " + settings.subtitles.label, R.drawable.ic_subs)
                         }
+                        LinkRow(stringResource(R.string.settings_subtitles), onOpenSubtitles, "English \u00B7 " + settings.subtitles.label, R.drawable.ic_subs)
                     }
+                }
 
-                    SettingsSection(stringResource(R.string.settings_downloads)) {
-                        SettingsGroup {
-                            LinkRow(stringResource(R.string.settings_quality), onOpenDownloads, settings.downloadQuality.label, R.drawable.ic_download)
-                            RowDivider(afterIcon = true)
-                            SwitchRow(
-                                stringResource(R.string.settings_wifi), stringResource(R.string.settings_wifi_note), R.drawable.ic_wifi,
-                                settings.isOn(Toggle.WifiOnly),
-                            ) { settingsViewModel.setToggle(Toggle.WifiOnly, it) }
-                            RowDivider(afterIcon = true)
-                            LinkRow(stringResource(R.string.settings_storage), onOpenDownloads, stringResource(R.string.settings_storage_open), R.drawable.ic_storage)
-                        }
+                SettingsSection(stringResource(R.string.settings_downloads)) {
+                    SettingsGroup {
+                        LinkRow(stringResource(R.string.settings_quality), onOpenDownloads, settings.downloadQuality.label, R.drawable.ic_download)
+                        RowDivider(afterIcon = true)
+                        SwitchRow(
+                            stringResource(R.string.settings_wifi), stringResource(R.string.settings_wifi_note), R.drawable.ic_wifi,
+                            settings.isOn(Toggle.WifiOnly),
+                        ) { settingsViewModel.setToggle(Toggle.WifiOnly, it) }
+                        RowDivider(afterIcon = true)
+                        LinkRow(stringResource(R.string.settings_storage), onOpenDownloads, stringResource(R.string.settings_storage_open), R.drawable.ic_storage)
                     }
                 }
 

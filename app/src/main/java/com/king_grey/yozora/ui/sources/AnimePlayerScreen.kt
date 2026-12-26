@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.graphics.Color as AndroidColor
 import android.net.Uri
+import android.util.TypedValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -47,20 +49,32 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.SubtitleView
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.king_grey.yozora.data.downloads.AnimeDownloadsViewModel
 import com.king_grey.yozora.data.models.AnimeVideo
+import com.king_grey.yozora.data.models.SubtitleStyle
+import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.ui.theme.Yozora
 
 @Composable
-fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
+fun AnimePlayerScreen(
+    video: AnimeVideo,
+    title: String,
+    onBack: () -> Unit,
+    downloadId: String? = null,
+    downloadsViewModel: AnimeDownloadsViewModel = hiltViewModel(),
+) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val c = Yozora.colors
+    val playerSettings by downloadsViewModel.settings.collectAsStateWithLifecycle()
+    val subtitlesAlways = playerSettings.isOn(Toggle.SubtitlesAlways)
+    val textTracksDisabledByDefault = video.isDubVariant() || !subtitlesAlways
     DisposableEffect(activity) {
         val previousOrientation = activity?.requestedOrientation
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -69,10 +83,8 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
         }
     }
     val player = remember(video.url) {
-        val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(video.headers)
-        val dataSource = DefaultDataSource.Factory(context, http)
         ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(downloadsViewModel.cacheDataSourceFactory(video)))
             .build()
     }
     var isPlaying by remember(player) { mutableStateOf(false) }
@@ -84,10 +96,10 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
         mutableStateOf(C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes)
     }
     var trackPicker by remember(player) { mutableStateOf<TrackPickerType?>(null) }
-    val mediaItem = remember(video) {
+    val mediaItem = remember(video, subtitlesAlways) {
         // A dubbed hoster can still expose optional soft-sub tracks. Keep those available
         // in the picker, but do not make them part of the default dubbed playback.
-        val defaultSubtitleIndex = if (video.isDubVariant()) {
+        val defaultSubtitleIndex = if (textTracksDisabledByDefault) {
             null
         } else {
             video.subtitles.indexOfFirst { it.language.isEnglishSubtitle() }
@@ -115,15 +127,15 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
     LaunchedEffect(player, mediaItem) {
         player.setMediaItem(mediaItem)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
-            setTrackTypeDisabled(C.TRACK_TYPE_TEXT, video.isDubVariant())
+            setTrackTypeDisabled(C.TRACK_TYPE_TEXT, textTracksDisabledByDefault)
             clearOverridesOfType(C.TRACK_TYPE_TEXT)
-            if (video.isDubVariant()) {
+            if (textTracksDisabledByDefault) {
                 setPreferredTextLanguage(null)
             } else {
                 setPreferredTextLanguage("en")
             }
         }.build()
-        textTracksDisabled = video.isDubVariant()
+        textTracksDisabled = textTracksDisabledByDefault
         player.prepare()
         player.playWhenReady = true
     }
@@ -132,6 +144,10 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
     }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) downloadsViewModel.onPlaybackCompleted(downloadId)
+            }
+
             override fun onIsPlayingChanged(isPlayingNow: Boolean) {
                 isPlaying = isPlayingNow
             }
@@ -168,22 +184,15 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
                                 subtitleView?.apply {
                                     setApplyEmbeddedStyles(false)
                                     setApplyEmbeddedFontSizes(false)
-                                    setStyle(
-                                        CaptionStyleCompat(
-                                            AndroidColor.WHITE,
-                                            AndroidColor.TRANSPARENT,
-                                            AndroidColor.TRANSPARENT,
-                                            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                                            AndroidColor.BLACK,
-                                            null,
-                                        ),
-                                    )
-                                    setBottomPaddingFraction(0.08f)
-                                    translationY = -44f * resources.displayMetrics.density
+                                    applySubtitleSettings(playerSettings)
                                 }
                             }
                         },
-                        update = { it.player = player; it.useController = false },
+                        update = {
+                            it.player = player
+                            it.useController = false
+                            it.subtitleView?.applySubtitleSettings(playerSettings)
+                        },
                     )
                     Column(
                         Modifier.fillMaxSize()
@@ -384,6 +393,28 @@ private fun String.toMediaMimeType(): String = when {
     else -> MimeTypes.VIDEO_UNKNOWN
 }
 
+private fun SubtitleView.applySubtitleSettings(settings: com.king_grey.yozora.data.models.UserSettings) {
+    val style = settings.subtitles
+    val edgeType = when (style) {
+        SubtitleStyle.Outline -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
+        SubtitleStyle.Shadow -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+        SubtitleStyle.Plain, SubtitleStyle.Box -> CaptionStyleCompat.EDGE_TYPE_NONE
+    }
+    val hasBox = style == SubtitleStyle.Box || settings.isOn(Toggle.SubtitleBox)
+    setStyle(
+        CaptionStyleCompat(
+            AndroidColor.WHITE,
+            if (hasBox) AndroidColor.BLACK else AndroidColor.TRANSPARENT,
+            AndroidColor.TRANSPARENT,
+            edgeType,
+            AndroidColor.BLACK,
+            null,
+        ),
+    )
+    setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, settings.subtitleSize.sp.toFloat())
+    setBottomPaddingFraction(if (settings.isOn(Toggle.SubtitleRaised)) 0.15f else 0.08f)
+}
+
 private fun String.isEnglishSubtitle(): Boolean {
     val language = trim().lowercase().replace('_', '-')
     return language == "en" || language == "eng" || language == "english" || language.startsWith("en-")
@@ -415,6 +446,7 @@ private fun AnimeVideo.playerAudioSummary(): String {
         languages.isNotEmpty() && isDub -> "Dub audio · ${languages.joinToString()}"
         languages.isNotEmpty() -> "Audio · ${languages.joinToString()}"
         isDub -> "Dub · audio language not reported"
+        tags.hasHardSubMarker() -> "Japanese audio · hard-sub source"
         else -> "Audio language not reported by source"
     }
 }

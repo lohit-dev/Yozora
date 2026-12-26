@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -22,6 +23,7 @@ import com.king_grey.yozora.ui.sources.SourceDetailsScreen
 import com.king_grey.yozora.ui.sources.SourceShowScreen
 import com.king_grey.yozora.ui.sources.SourceVideosScreen
 import com.king_grey.yozora.ui.sources.SourcesScreen
+import com.king_grey.yozora.ui.sources.sendToExternalDownloader
 
 /** The sources screens, backed by installed anime extensions and configured extension repositories. */
 fun NavGraphBuilder.sourcesGraph(
@@ -169,12 +171,17 @@ fun NavGraphBuilder.sourcesGraph(
     }
     detail(Routes.SourceVideos) {
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val context = LocalContext.current
         SourceVideosScreen(
             title = state.resolvedTitle ?: "Video sources",
             videos = state.videos,
             loading = state.busy,
             error = state.error,
             onBack = back,
+            onDownload = viewModel::downloadVideo,
+            onExternalDownload = { video ->
+                sendToExternalDownloader(context, state.resolvedTitle ?: "Anime", video)
+            },
             onSelect = { video ->
                 viewModel.selectVideo(video)
                 go(Routes.AnimePlayer)
@@ -188,7 +195,12 @@ fun NavGraphBuilder.sourcesGraph(
             LaunchedEffect(Unit) { back() }
             return@detail
         }
-        AnimePlayerScreen(video, state.resolvedTitle ?: "Anime", onBack = back)
+        AnimePlayerScreen(
+            video,
+            state.resolvedTitle ?: "Anime",
+            onBack = back,
+            downloadId = state.selectedDownloadId,
+        )
     }
 }
 

@@ -411,4 +411,18 @@
     <string name="show_watched">%1$d min · watched</string>
     <string name="show_resume">%1$dm left · resume</string>
     <string name="show_play">Play episode %1$d</string>
+    <string name="downloads_quality_detail">%1$s is %2$s.</string>
+    <string name="download_notification_channel">Anime downloads</string>
+    <string name="download_notification_description">Progress for anime episodes downloaded for offline playback.</string>
+    <string name="download_notification_title">Downloading anime</string>
+    <string name="downloads_queue">Your downloads</string>
+    <string name="downloads_done">Ready offline</string>
+    <string name="downloads_progress">Downloading · %1$d%%</string>
+    <string name="downloads_queued">Queued</string>
+    <string name="downloads_failed">Failed</string>
+    <string name="downloads_removing">Removing</string>
+    <string name="downloads_paused">Waiting for network</string>
+    <string name="downloads_play">Play</string>
+    <string name="downloads_remove">Remove</string>
+    <string name="download_queued">Episode added to downloads</string>
 </resources>

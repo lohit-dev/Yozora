@@ -60,6 +60,7 @@ import com.king_grey.yozora.ui.titles.TitleList
 import com.king_grey.yozora.ui.titles.TitleListScreen
 import com.king_grey.yozora.ui.seeall.SeeAllScreen
 import com.king_grey.yozora.ui.sources.AnimeSourcesViewModel
+import com.king_grey.yozora.data.downloads.AnimeDownloadsViewModel
 import com.king_grey.yozora.ui.sources.SourceHealth
 import com.king_grey.yozora.ui.theme.Yozora
 
@@ -86,6 +87,8 @@ fun AppNavigation(
     val posterTransition = remember { PosterTransition() }
     val sourcesViewModel: AnimeSourcesViewModel = hiltViewModel()
     val sources by sourcesViewModel.state.collectAsStateWithLifecycle()
+    val downloadsViewModel: AnimeDownloadsViewModel = hiltViewModel()
+    val downloads by downloadsViewModel.downloads.collectAsStateWithLifecycle()
 
     fun enterApp() {
         onOnboarded()
@@ -360,7 +363,13 @@ fun AppNavigation(
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
-                DownloadsScreen(onBack = ::back)
+                DownloadsScreen(
+                    onBack = ::back,
+                    onPlay = { download ->
+                        sourcesViewModel.playDownloaded(download)
+                        go(Routes.AnimePlayer)
+                    },
+                )
             }
             composable(
                 route = Routes.Notifications,
@@ -396,6 +405,12 @@ fun AppNavigation(
                     onOpenTitle = ::openTitle,
                     onAddAnime = { openTab(Tab.Search) },
                     onSignIn = signIn,
+                    downloads = downloads,
+                    onPlayDownload = { download ->
+                        sourcesViewModel.playDownloaded(download)
+                        go(Routes.AnimePlayer)
+                    },
+                    onRemoveDownload = downloadsViewModel::removeDownload,
                     modifier = tabModifier,
                 )
             }

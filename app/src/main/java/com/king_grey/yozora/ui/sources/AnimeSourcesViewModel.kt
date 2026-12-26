@@ -14,7 +14,12 @@ import com.king_grey.yozora.data.models.AnimeExtensionRepoState
 import com.king_grey.yozora.data.models.AnimeExtensionSource
 import com.king_grey.yozora.data.models.AnimeSourceTitle
 import com.king_grey.yozora.data.models.AnimeVideo
+import com.king_grey.yozora.data.models.DownloadQuality
 import com.king_grey.yozora.data.models.InstalledAnimeExtension
+import com.king_grey.yozora.data.models.Toggle
+import com.king_grey.yozora.data.downloads.AnimeDownloadRepository
+import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
+import com.king_grey.yozora.data.repositories.SettingsRepository
 import com.king_grey.yozora.data.repositories.AnimeExtensionRepository
 import com.king_grey.yozora.data.repositories.AnimeExtensionRuntime
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -48,8 +53,11 @@ data class AnimeSourcesUiState(
     val error: String? = null,
     val resolvedEpisode: String? = null,
     val resolvedTitle: String? = null,
+    val resolvedShowTitle: String? = null,
+    val resolvedSourceId: String? = null,
     val videos: List<AnimeVideo> = emptyList(),
     val selectedVideo: AnimeVideo? = null,
+    val selectedDownloadId: String? = null,
 )
 
 data class SourceTitleMatch(val sourceId: String, val sourceName: String, val titleUrl: String, val query: String)
@@ -58,6 +66,8 @@ data class SourceTitleMatch(val sourceId: String, val sourceName: String, val ti
 class AnimeSourcesViewModel @Inject constructor(
     private val repository: AnimeExtensionRepository,
     private val runtime: AnimeExtensionRuntime,
+    private val downloadRepository: AnimeDownloadRepository,
+    private val settingsRepository: SettingsRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AnimeSourcesUiState(busy = true))
@@ -158,7 +168,19 @@ class AnimeSourcesViewModel @Inject constructor(
     }
 
     fun selectVideo(video: AnimeVideo) {
-        mutableState.value = mutableState.value.copy(selectedVideo = video)
+        mutableState.value = mutableState.value.copy(selectedVideo = video, selectedDownloadId = null)
+    }
+
+    fun playDownloaded(download: AnimeDownloadRecord) {
+        if (!download.completed) return
+        mutableState.value = mutableState.value.copy(
+            // Extension subtitle URLs may be a process-local proxy. Offline playback uses
+            // the downloaded HLS/text tracks and must not retain those external URLs.
+            selectedVideo = download.metadata.video.copy(subtitles = emptyList()),
+            selectedDownloadId = download.id,
+            resolvedTitle = download.metadata.episodeTitle,
+            resolvedShowTitle = download.metadata.showTitle,
+        )
     }
 
     fun setEnabled(id: String, enabled: Boolean) {
@@ -432,6 +454,10 @@ class AnimeSourcesViewModel @Inject constructor(
                 busy = false,
                 resolvedEpisode = episode.url,
                 resolvedTitle = episode.title,
+                resolvedShowTitle = searches[sourceId]?.firstOrNull { candidate ->
+                    episodes[sourceId to candidate.url]?.any { it.url == episode.url } == true
+                }?.title ?: episode.title,
+                resolvedSourceId = sourceId,
                 videos = cached,
                 error = null,
             )
@@ -448,6 +474,10 @@ class AnimeSourcesViewModel @Inject constructor(
                     busy = false,
                     resolvedEpisode = episode.url,
                     resolvedTitle = episode.title,
+                    resolvedShowTitle = searches[sourceId]?.firstOrNull { candidate ->
+                        episodes[sourceId to candidate.url]?.any { it.url == episode.url } == true
+                    }?.title ?: episode.title,
+                    resolvedSourceId = sourceId,
                     videos = result,
                 )
                 onLoaded()
@@ -466,6 +496,67 @@ class AnimeSourcesViewModel @Inject constructor(
         mediaFetchJob = job
         mediaFetchKey = key
         job.start()
+    }
+
+    fun downloadVideo(video: AnimeVideo) {
+        val state = mutableState.value
+        val sourceId = state.resolvedSourceId
+        val source = sourceId?.let(::source)
+        viewModelScope.launch {
+            try {
+                downloadRepository.enqueue(
+                    showTitle = state.resolvedShowTitle ?: state.resolvedTitle ?: "Anime",
+                    episodeTitle = state.resolvedTitle ?: "Episode",
+                    sourceName = source?.name ?: "Anime source",
+                    video = video,
+                    sourcePackage = source?.packageName,
+                    sourceKey = source?.sourceKey,
+                    sourceEpisodeUrl = state.resolvedEpisode,
+                )
+                val settings = settingsRepository.settings.first()
+                if (settings.isOn(Toggle.DownloadNext) && sourceId != null) {
+                    enqueueNextEpisodeDownload(state, sourceId, source?.name ?: "Anime source", settings.downloadQuality)
+                }
+                android.widget.Toast.makeText(context, R.string.download_queued, android.widget.Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                mutableState.value = mutableState.value.copy(error = error.message ?: "Could not queue download")
+            }
+        }
+    }
+
+    private suspend fun enqueueNextEpisodeDownload(
+        state: AnimeSourcesUiState,
+        sourceId: String,
+        sourceName: String,
+        quality: DownloadQuality,
+    ) {
+        val currentUrl = state.resolvedEpisode ?: return
+        val episodeList = episodes.entries.firstOrNull { (key, values) ->
+            key.first == sourceId && values.any { it.url == currentUrl }
+        }?.value ?: return
+        val nextIndex = episodeList.indexOfFirst { it.url == currentUrl } + 1
+        val next = episodeList.getOrNull(nextIndex) ?: return
+        val target = resolveSource(sourceId) ?: return
+        val videos = withContext(Dispatchers.IO) { repository.videos(target.first, target.second, next.url) }
+        val preferred = videos.minByOrNull { video ->
+            val targetHeight = when (quality) {
+                DownloadQuality.Standard -> 480
+                DownloadQuality.High -> 720
+                DownloadQuality.Best -> 1080
+            }
+            val height = Regex("(?<!\\d)(\\d{3,4})p", RegexOption.IGNORE_CASE)
+                .find(video.quality)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            if (height == null) Int.MAX_VALUE else kotlin.math.abs(height - targetHeight)
+        } ?: return
+        downloadRepository.enqueue(
+            showTitle = state.resolvedShowTitle ?: "Anime",
+            episodeTitle = next.name,
+            sourceName = sourceName,
+            video = preferred,
+            sourcePackage = sourceId.substringBefore('|'),
+            sourceKey = sourceId.substringAfter('|').toLongOrNull(),
+            sourceEpisodeUrl = next.url,
+        )
     }
 
     private suspend fun reload() {

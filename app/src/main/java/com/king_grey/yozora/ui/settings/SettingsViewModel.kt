@@ -9,6 +9,8 @@ import com.king_grey.yozora.data.models.SubtitleStyle
 import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
+import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
+import com.king_grey.yozora.data.downloads.AnimeDownloadRepository
 import com.king_grey.yozora.data.repositories.SettingsRepository
 import com.king_grey.yozora.ui.theme.AppFont
 import com.king_grey.yozora.ui.theme.AppTheme
@@ -22,12 +24,19 @@ import kotlinx.coroutines.launch
 /** Exposes the saved settings and saves changes. Survives rotation, so the theme never flashes. */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val repository: SettingsRepository
+    private val repository: SettingsRepository,
+    private val downloadRepository: AnimeDownloadRepository,
 ) : ViewModel() {
 
     /** Null until the saved settings are read, so the first frame already has the right theme. */
     val settings: StateFlow<UserSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val downloads: StateFlow<List<AnimeDownloadRecord>> = downloadRepository.downloads
+
+    fun removeDownload(id: String) = downloadRepository.remove(id)
+
+    fun removeAllDownloads() = downloadRepository.removeAll()
 
     fun setTheme(theme: AppTheme) {
         viewModelScope.launch { repository.setTheme(theme) }
@@ -46,7 +55,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setToggle(toggle: Toggle, on: Boolean) {
-        viewModelScope.launch { repository.setToggle(toggle, on) }
+        viewModelScope.launch {
+            repository.setToggle(toggle, on)
+            if (toggle == Toggle.WifiOnly) downloadRepository.setWifiOnly(on)
+        }
     }
 
     fun setAudio(audio: AudioLanguage) {
