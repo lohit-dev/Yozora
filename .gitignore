@@ -10,8 +10,9 @@ out/
 
 # Gradle files
 .gradle/
+build/
 /build/
-/anime-extension-api/build/
+**/build/
 
 # Local configuration file (sdk path, etc.)
 local.properties
@@ -21,6 +22,7 @@ local.properties
 *.iml
 *.iws
 *.ipr
+.navigation/
 
 # OS generated files
 .DS_Store
@@ -42,5 +44,9 @@ keystore.properties
 .cxx/
 .externalNativeBuild/
 
-# Captures
+# Captures & Artifacts
 /captures/
+.artifacts/
+
+# Release outputs / mapping files
+app/release/
