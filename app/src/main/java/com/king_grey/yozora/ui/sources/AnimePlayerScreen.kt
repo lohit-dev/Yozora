@@ -80,6 +80,9 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
     var positionMs by remember(player) { mutableStateOf(0L) }
     var durationMs by remember(player) { mutableStateOf(0L) }
     var currentTracks by remember(player) { mutableStateOf(player.currentTracks) }
+    var textTracksDisabled by remember(player) {
+        mutableStateOf(C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes)
+    }
     var trackPicker by remember(player) { mutableStateOf<TrackPickerType?>(null) }
     val mediaItem = remember(video) {
         // A dubbed hoster can still expose optional soft-sub tracks. Keep those available
@@ -112,12 +115,15 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
     LaunchedEffect(player, mediaItem) {
         player.setMediaItem(mediaItem)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
+            setTrackTypeDisabled(C.TRACK_TYPE_TEXT, video.isDubVariant())
+            clearOverridesOfType(C.TRACK_TYPE_TEXT)
             if (video.isDubVariant()) {
-                setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                setPreferredTextLanguage(null)
             } else {
                 setPreferredTextLanguage("en")
             }
         }.build()
+        textTracksDisabled = video.isDubVariant()
         player.prepare()
         player.playWhenReady = true
     }
@@ -276,11 +282,13 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
         TrackPickerDialog(
             type = type,
             tracks = currentTracks,
+            offSelected = type == TrackPickerType.Subtitles && textTracksDisabled,
             onSelect = { choice ->
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(type.trackType, false)
                     .setOverrideForType(TrackSelectionOverride(choice.group.mediaTrackGroup, choice.trackIndex))
                     .build()
+                if (type == TrackPickerType.Subtitles) textTracksDisabled = false
                 trackPicker = null
             },
             onAutomatic = {
@@ -288,12 +296,14 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
                     .setTrackTypeDisabled(type.trackType, false)
                     .clearOverridesOfType(type.trackType)
                     .build()
+                if (type == TrackPickerType.Subtitles) textTracksDisabled = false
                 trackPicker = null
             },
             onOff = {
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                     .build()
+                textTracksDisabled = true
                 trackPicker = null
             },
             onDismiss = { trackPicker = null },
@@ -317,6 +327,7 @@ private data class PlayerTrackChoice(
 private fun TrackPickerDialog(
     type: TrackPickerType,
     tracks: Tracks,
+    offSelected: Boolean,
     onSelect: (PlayerTrackChoice) -> Unit,
     onAutomatic: () -> Unit,
     onOff: () -> Unit,
@@ -335,14 +346,14 @@ private fun TrackPickerDialog(
             )
         }
     }
-    val automaticSelected = choices.none(PlayerTrackChoice::selected)
+    val automaticSelected = !offSelected && choices.none(PlayerTrackChoice::selected)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(type.title) },
         text = {
             Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                 TrackPickerOption("Automatic", automaticSelected, onAutomatic)
-                if (type == TrackPickerType.Subtitles) TrackPickerOption("Off", false, onOff)
+                if (type == TrackPickerType.Subtitles) TrackPickerOption("Off", offSelected, onOff)
                 if (choices.isEmpty()) {
                     Text("No selectable tracks were reported by this video.")
                 } else {
