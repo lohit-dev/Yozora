@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 interface AnimeExtensionRepository {
     val repositories: Flow<List<AnimeExtensionRepoState>>
 
+    suspend fun saveRepository(indexUrl: String)
     suspend fun addRepository(indexUrl: String): AnimeExtensionRepoState
     suspend fun removeRepository(indexUrl: String)
     suspend fun refreshRepository(indexUrl: String): AnimeExtensionRepoState

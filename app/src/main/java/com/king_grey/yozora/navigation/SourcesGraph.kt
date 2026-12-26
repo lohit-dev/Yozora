@@ -64,7 +64,7 @@ fun NavGraphBuilder.sourcesGraph(
         CatalogLinkScreen(
             url = url,
             preview = preview,
-            busy = state.busy,
+            busy = state.catalogBusy,
             installingPackage = state.installingPackage,
             error = state.error,
             onUrlChange = {
@@ -73,7 +73,7 @@ fun NavGraphBuilder.sourcesGraph(
             },
             onCheck = { viewModel.checkRepository(url) },
             onInstall = viewModel::install,
-            onAdd = back,
+            onAdd = { viewModel.addCheckedRepository(back) },
             onBack = back,
         )
     }

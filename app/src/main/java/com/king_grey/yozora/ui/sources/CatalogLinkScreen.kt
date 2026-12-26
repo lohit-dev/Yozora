@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -63,6 +64,13 @@ fun CatalogLinkScreen(
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
+    val focusManager = LocalFocusManager.current
+    val check = {
+        if (!busy) {
+            focusManager.clearFocus()
+            onCheck()
+        }
+    }
     Column(modifier.fillMaxSize().background(c.bg).imePadding()) {
         SettingsTopBar(stringResource(R.string.source_catalog), onBack)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -72,15 +80,29 @@ fun CatalogLinkScreen(
                     Modifier.contentWidth().heightIn(min = viewportHeight).padding(horizontal = Space.Page, vertical = 8.dp),
                     verticalArrangement = if (preview == null) Arrangement.Center else Arrangement.Top,
                 ) {
-                    LinkField(url, onUrlChange, onCheck)
+                    LinkField(url, onUrlChange, check, enabled = !busy)
                     PillButton(
-                        stringResource(R.string.catalog_check),
-                        onCheck,
+                        stringResource(if (busy && preview == null) R.string.catalog_checking else R.string.catalog_check),
+                        check,
                         Modifier.padding(top = 12.dp),
                         filled = true,
                         height = 44.dp,
                     )
-                    if (busy) CircularProgressIndicator(Modifier.padding(top = 16.dp), color = c.btn)
+                    if (busy) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 20.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(Modifier.size(20.dp), color = c.btn, strokeWidth = 2.dp)
+                            Text(
+                                stringResource(if (preview == null) R.string.catalog_checking else R.string.catalog_adding_repository),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.text2,
+                                modifier = Modifier.padding(start = 10.dp),
+                            )
+                        }
+                    }
                     error?.let { Text(it, color = c.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
                     if (preview != null) {
                         Found(preview, installingPackage, onInstall, Modifier.padding(top = 16.dp))
@@ -94,8 +116,8 @@ fun CatalogLinkScreen(
         }
         if (preview != null) {
             PillButton(
-                stringResource(R.string.catalog_done),
-                onAdd,
+                stringResource(if (busy) R.string.catalog_adding_repository else R.string.catalog_add_repository),
+                { if (!busy) onAdd() },
                 Modifier.navigationBarsPadding().contentWidth().padding(horizontal = Space.Page, vertical = 16.dp),
                 filled = true,
                 height = 48.dp,
@@ -105,7 +127,7 @@ fun CatalogLinkScreen(
 }
 
 @Composable
-private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () -> Unit) {
+private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () -> Unit, enabled: Boolean) {
     val c = Yozora.colors
     Surface(
         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -119,6 +141,7 @@ private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () ->
                 value = url,
                 onValueChange = onUrlChange,
                 modifier = Modifier.weight(1f),
+                enabled = enabled,
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.text),
                 cursorBrush = SolidColor(c.text),
@@ -129,7 +152,7 @@ private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () ->
                     field()
                 },
             )
-            if (url.isNotEmpty()) {
+            if (url.isNotEmpty() && enabled) {
                 IconButton(onClick = { onUrlChange("") }) {
                     Icon(painterResource(R.drawable.ic_close), stringResource(R.string.library_search_clear), tint = c.text2, modifier = Modifier.size(20.dp))
                 }
@@ -160,6 +183,12 @@ private fun Found(
             StatusLine(SourceHealth.Working, stringResource(R.string.catalog_found))
         }
         if (preview.extensions.isNotEmpty()) {
+            Text(
+                stringResource(R.string.catalog_install_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.text2,
+                modifier = Modifier.padding(top = 12.dp),
+            )
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 preview.extensions.forEach { extension ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

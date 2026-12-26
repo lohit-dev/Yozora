@@ -5,9 +5,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import android.util.Log
 import com.king_grey.yozora.data.models.InstalledAnimeExtension
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -18,6 +20,35 @@ import java.util.concurrent.TimeUnit
 /** Live device smoke test: repository -> APK -> source search -> episodes -> playable links. */
 @RunWith(AndroidJUnit4::class)
 class AnimeExtensionRuntimeLiveTest {
+    @Test
+    fun checkingRepositoryOnlyPreviewsUntilExplicitlySaved() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val repositoryUrl = "https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json"
+        val repository = AnimeExtensionRepositoryImpl(
+            context = context,
+            http = OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(45, TimeUnit.SECONDS)
+                .build(),
+            json = Json { ignoreUnknownKeys = true; explicitNulls = false },
+            runtime = AnimeExtensionRuntimeImpl(context),
+        )
+        val initiallyInstalled = repository.installed().map { it.packageName }.toSet()
+
+        try {
+            val preview = repository.refreshRepository(repositoryUrl)
+            assertNull("Repository check failed: ${preview.error}", preview.error)
+            assertTrue(repository.repositories.first().none { it.indexUrl == repositoryUrl })
+            assertEquals(initiallyInstalled, repository.installed().map { it.packageName }.toSet())
+
+            repository.saveRepository(repositoryUrl)
+            assertTrue(repository.repositories.first().any { it.indexUrl == repositoryUrl })
+            assertEquals(initiallyInstalled, repository.installed().map { it.packageName }.toSet())
+        } finally {
+            repository.removeRepository(repositoryUrl)
+        }
+    }
+
     @Test
     fun installsSearchesLoadsEpisodesAndResolvesVideosFromLiveRepository() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

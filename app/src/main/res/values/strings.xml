@@ -368,6 +368,10 @@
     <string name="catalog_checks">CHECKS</string>
     <string name="catalog_check">Check repository</string>
     <string name="catalog_done">Done</string>
+    <string name="catalog_add_repository">Add repository</string>
+    <string name="catalog_checking">Checking repository…</string>
+    <string name="catalog_adding_repository">Adding repository…</string>
+    <string name="catalog_install_note">Extensions are installed only when you tap Install on that extension.</string>
     <string name="catalog_extension_counts">%1$d extensions · %2$d anime sources</string>
     <string name="catalog_install">Install</string>
     <string name="catalog_installing">Installing…</string>

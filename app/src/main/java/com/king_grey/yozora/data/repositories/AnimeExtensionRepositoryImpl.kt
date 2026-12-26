@@ -78,11 +78,19 @@ class AnimeExtensionRepositoryImpl @Inject constructor(
 
     override suspend fun addRepository(indexUrl: String): AnimeExtensionRepoState {
         val normalized = normalizeIndexUrl(indexUrl)
+        saveRepositoryUrl(normalized)
+        return refreshRepository(normalized)
+    }
+
+    override suspend fun saveRepository(indexUrl: String) {
+        saveRepositoryUrl(normalizeIndexUrl(indexUrl))
+    }
+
+    private suspend fun saveRepositoryUrl(normalized: String) {
         dataStore.edit { prefs ->
             val urls = prefs[RepositoryUrls].orEmpty().split('\n').filter(String::isNotBlank)
             prefs[RepositoryUrls] = (urls + normalized).distinct().joinToString("\n")
         }
-        return refreshRepository(normalized)
     }
 
     override suspend fun removeRepository(indexUrl: String) {

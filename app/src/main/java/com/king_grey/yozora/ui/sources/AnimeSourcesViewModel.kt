@@ -36,6 +36,7 @@ data class AnimeSourcesUiState(
     val repositories: List<AnimeExtensionRepoState> = emptyList(),
     val catalogPreview: CatalogPreviewUi? = null,
     val catalogPreviewUrl: String? = null,
+    val catalogBusy: Boolean = false,
     val busy: Boolean = false,
     val installingPackage: String? = null,
     val error: String? = null,
@@ -59,6 +60,7 @@ class AnimeSourcesViewModel @Inject constructor(
     private var failedPackages: Set<String> = emptySet()
     private var disabledSources: Set<String> = emptySet()
     private var sourceOrder: List<String> = emptyList()
+    private var previewRepository: AnimeExtensionRepoState? = null
     private val searches = mutableMapOf<String, List<AnimeSourceTitle>>()
     private val searchingSources = mutableSetOf<String>()
     private val episodes = mutableMapOf<Pair<String, String>, List<AnimeEpisode>>()
@@ -86,6 +88,7 @@ class AnimeSourcesViewModel @Inject constructor(
 
     fun clearCatalogPreview() {
         previewUrl = null
+        previewRepository = null
         mutableState.value = mutableState.value.copy(catalogPreview = null, catalogPreviewUrl = null, error = null)
     }
 
@@ -110,12 +113,17 @@ class AnimeSourcesViewModel @Inject constructor(
     }
 
     fun checkRepository(url: String) {
+        val requestedUrl = url.trim()
+        if (requestedUrl.isBlank() || mutableState.value.catalogBusy) return
         viewModelScope.launch {
-            mutableState.value = mutableState.value.copy(busy = true, error = null, catalogPreview = null)
+            previewRepository = null
+            previewUrl = null
+            mutableState.value = mutableState.value.copy(catalogBusy = true, error = null, catalogPreview = null, catalogPreviewUrl = null)
             try {
-                val result = repository.addRepository(url.trim())
-                repoStates = readRepositories()
-                previewUrl = url.trim()
+                val result = repository.refreshRepository(requestedUrl)
+                if (result.error != null) throw IOException(result.error)
+                previewRepository = result
+                previewUrl = requestedUrl
                 val extensions = result.extensions
                 val available = extensions.map { extension ->
                     CatalogExtensionUi(
@@ -126,10 +134,9 @@ class AnimeSourcesViewModel @Inject constructor(
                         installed = installed.any { it.packageName == extension.packageName },
                     )
                 }
-                val failure = result.error
                 mutableState.value = mutableState.value.copy(
-                    catalogPreview = if (failure == null) CatalogPreviewUi(
-                        name = url.substringAfterLast('/').ifBlank { "Anime repository" },
+                    catalogPreview = CatalogPreviewUi(
+                        name = requestedUrl.substringAfterLast('/').ifBlank { "Anime repository" },
                         titleCount = extensions.size,
                         episodeCount = extensions.sumOf { it.sources.size },
                         posters = emptyList(),
@@ -139,20 +146,45 @@ class AnimeSourcesViewModel @Inject constructor(
                             CatalogCheckUi("Anime sources", "${extensions.sumOf { it.sources.size }} published"),
                         ),
                         extensions = available,
-                    ) else null,
-                    catalogPreviewUrl = if (failure == null) previewUrl else null,
-                    busy = false,
-                    error = failure,
+                    ),
+                    catalogPreviewUrl = previewUrl,
+                    catalogBusy = false,
+                    error = null,
                 )
                 publish()
             } catch (error: Exception) {
-                mutableState.value = mutableState.value.copy(busy = false, error = error.message ?: "Could not load repository")
+                mutableState.value = mutableState.value.copy(catalogBusy = false, error = error.message ?: "Could not load repository")
+            }
+        }
+    }
+
+    fun addCheckedRepository(onAdded: () -> Unit) {
+        val checked = previewRepository ?: return
+        if (mutableState.value.catalogBusy) return
+        viewModelScope.launch {
+            mutableState.value = mutableState.value.copy(catalogBusy = true, error = null)
+            try {
+                repository.saveRepository(checked.indexUrl)
+                repoStates = readRepositories()
+                previewUrl = checked.indexUrl
+                mutableState.value = mutableState.value.copy(
+                    catalogBusy = false,
+                    catalogPreviewUrl = checked.indexUrl,
+                )
+                publish()
+                onAdded()
+            } catch (error: Exception) {
+                mutableState.value = mutableState.value.copy(
+                    catalogBusy = false,
+                    error = error.message ?: "Could not add repository",
+                )
             }
         }
     }
 
     fun install(packageName: String) {
-        val extension = repoStates.asSequence().flatMap { it.extensions.asSequence() }
+        val extension = (repoStates.asSequence().flatMap { it.extensions.asSequence() } +
+            previewRepository?.extensions.orEmpty().asSequence())
             .firstOrNull { it.packageName == packageName } ?: return
         viewModelScope.launch {
             mutableState.value = mutableState.value.copy(installingPackage = packageName, error = null)
@@ -284,7 +316,9 @@ class AnimeSourcesViewModel @Inject constructor(
 
     private fun refreshPreview() {
         val url = previewUrl ?: return
-        val repo = repoStates.firstOrNull { it.indexUrl == url } ?: return
+        val repo = repoStates.firstOrNull { it.indexUrl == url }
+            ?: previewRepository?.takeIf { it.indexUrl == url }
+            ?: return
         val extensions = repo.extensions
         mutableState.value = mutableState.value.copy(
             catalogPreview = mutableState.value.catalogPreview?.copy(
