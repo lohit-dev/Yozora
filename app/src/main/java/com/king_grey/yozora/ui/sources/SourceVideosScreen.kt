@@ -63,7 +63,7 @@ fun SourceVideosScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = c.text2,
                             )
-                            video.subtitleKindLabel()?.let { label ->
+                            video.playbackLabels().forEach { label ->
                                 Text(
                                     label,
                                     modifier = Modifier.clip(RoundedCornerShape(8.dp))
@@ -83,17 +83,26 @@ fun SourceVideosScreen(
     }
 }
 
-private fun AnimeVideo.subtitleKindLabel(): String? {
-    if (subtitles.isNotEmpty()) {
-        val languages = subtitles.mapNotNull { subtitle ->
-            subtitle.language.takeIf(String::isNotBlank)?.let(::subtitleLanguageName)
-        }.distinct().take(2)
-        return if (languages.isEmpty()) "Soft-sub" else "Soft-sub · ${languages.joinToString(", ")}"
+private fun AnimeVideo.playbackLabels(): List<String> = buildList {
+    val languages = audioLanguages.map(::subtitleLanguageName).distinct().take(2)
+    if (languages.isNotEmpty()) {
+        languages.forEach { language -> add(if (language == "English") "English dub" else "$language audio") }
+    } else if (Regex("\\bdub(?:bed)?\\b", RegexOption.IGNORE_CASE).containsMatchIn(quality)) {
+        add("Dub")
+    } else {
+        add("Audio unknown")
     }
 
-    val markedAsSubbed = Regex("\\b(hard[ -]?sub(?:bed)?|sub(?:bed|titles?)?)\\b", RegexOption.IGNORE_CASE)
+    val subtitleLanguages = subtitles.mapNotNull { subtitle ->
+        subtitle.language.takeIf(String::isNotBlank)?.let(::subtitleLanguageName)
+    }.distinct().take(2)
+    if (subtitleLanguages.isNotEmpty()) {
+        add("Soft-sub · ${subtitleLanguages.joinToString(", ")}")
+    }
+    val markedAsHardSub = Regex("\\bhard[ -]?sub(?:bed)?\\b", RegexOption.IGNORE_CASE)
         .containsMatchIn(quality)
-    return if (markedAsSubbed) "Hard-sub" else null
+    if (markedAsHardSub) add("Hard-sub")
+    else if (subtitleLanguages.isEmpty()) add("No soft-sub track")
 }
 
 private fun subtitleLanguageName(language: String): String = when (language.trim().lowercase().replace('_', '-')) {

@@ -63,18 +63,31 @@ internal class ExtensionStreamProxy(
                 "Extension client returned HTTP ${upstream.code} ${upstream.message}; contentType=${upstream.body.contentType()}; path=${upstream.request.url.encodedPath}",
             )
             val body = upstream.body
+            val contentType = body.contentType()?.toString() ?: "application/octet-stream"
+            if (contentType.contains("mpegurl", ignoreCase = true) && session.method != Method.HEAD) {
+                val localHost = "127.0.0.1:$listeningPort"
+                val playlist = body.string().replace("localhost:1", localHost)
+                return newFixedLengthResponse(
+                    Response.Status.lookup(upstream.code),
+                    contentType,
+                    playlist,
+                ).also { result ->
+                    RESPONSE_HEADERS.forEach { name -> upstream.header(name)?.let { result.addHeader(name, it) } }
+                    upstream.close()
+                }
+            }
             val stream = ResponseBodyInputStream(body.byteStream(), upstream)
             val result = if (body.contentLength() >= 0L) {
                 newFixedLengthResponse(
                     Response.Status.lookup(upstream.code),
-                    body.contentType()?.toString() ?: "application/octet-stream",
+                    contentType,
                     stream,
                     body.contentLength(),
                 )
             } else {
                 newChunkedResponse(
                     Response.Status.lookup(upstream.code),
-                    body.contentType()?.toString() ?: "application/octet-stream",
+                    contentType,
                     stream,
                 )
             }

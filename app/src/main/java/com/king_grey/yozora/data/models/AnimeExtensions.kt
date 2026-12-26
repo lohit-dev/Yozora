@@ -74,6 +74,7 @@ data class AnimeVideo(
     val videoType: String? = null,
     val headers: Map<String, String> = emptyMap(),
     val subtitles: List<AnimeSubtitle> = emptyList(),
+    val audioLanguages: List<String> = emptyList(),
 )
 
 @Serializable

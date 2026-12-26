@@ -126,6 +126,7 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
                     subtitles = resolved.subtitleTracks.map { track ->
                         com.king_grey.yozora.data.models.AnimeSubtitle(track.lang, playerStreamUrl(track.url))
                     },
+                    audioLanguages = resolved.audioTracks.map { it.lang }.filter(String::isNotBlank).distinct(),
                 )
             }
         }
