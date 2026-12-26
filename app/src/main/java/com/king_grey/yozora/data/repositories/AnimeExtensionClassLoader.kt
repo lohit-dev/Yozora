@@ -6,19 +6,18 @@ import java.io.InputStream
 import java.net.URL
 import java.util.Enumeration
 
-/** Loads platform classes first, then extension classes, then Yozora's shared extension API. */
+/** Loads parent classes first, then extension classes. */
 internal class AnimeExtensionClassLoader(
     dexPath: String,
     optimizedDirectory: String,
     librarySearchPath: String?,
     parent: ClassLoader,
 ) : DexClassLoader(dexPath, optimizedDirectory, librarySearchPath, parent) {
-    private val platformClassLoader = ClassLoader.getSystemClassLoader()
 
     override fun loadClass(name: String, resolve: Boolean): Class<*> {
         var loaded = findLoadedClass(name)
         if (loaded == null) {
-            loaded = platformClassLoader?.loadOrNull(name)
+            loaded = parent?.loadOrNull(name)
                 ?: findClassOrNull(name)
                 ?: super.loadClass(name, resolve)
         }
@@ -27,16 +26,14 @@ internal class AnimeExtensionClassLoader(
     }
 
     override fun getResource(name: String?): URL? =
-        platformClassLoader?.getResource(name) ?: findResource(name) ?: super.getResource(name)
+        parent?.getResource(name) ?: findResource(name) ?: super.getResource(name)
 
     override fun getResources(name: String?): Enumeration<URL> {
-        val platform = platformClassLoader?.getResources(name)
-        val local = findResources(name)
         val parentResources = parent?.getResources(name)
+        val local = findResources(name)
         val resources = buildList {
-            while (platform?.hasMoreElements() == true) add(platform.nextElement())
-            while (local.hasMoreElements()) add(local.nextElement())
             while (parentResources?.hasMoreElements() == true) add(parentResources.nextElement())
+            while (local.hasMoreElements()) add(local.nextElement())
         }
         val iterator = resources.iterator()
         return object : Enumeration<URL> {

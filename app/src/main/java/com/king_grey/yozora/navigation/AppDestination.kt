@@ -68,7 +68,6 @@ object Routes {
     const val JellyfinSetup = "jellyfin-setup"
     const val SourceShow = "settings/sources/{source}/show/{show}"
     const val ShowArg = "show"
-    const val SourceVideos = "settings/sources/videos"
     const val AnimePlayer = "settings/sources/player"
 
     fun sourceDetails(source: String): String = "settings/sources/${Uri.encode(source)}"
@@ -84,7 +83,7 @@ object Routes {
     /** True for the screens that open over a tab with the detail motion instead of a tab switch. */
     fun isDetail(route: String?): Boolean = route == SeeAll || route == Genres || route == Titles || route == Title || route == Cast || route == Character || route == Actor || route == Settings || route == Privacy ||
         route == Audio || route == Subtitles || route == Downloads || route == Notifications || route == License ||
-        route == Sources || route == SourceDetails || route == CatalogLink || route == CatalogInstall || route == JellyfinSetup || route == SourceShow || route == SourceVideos || route == AnimePlayer
+        route == Sources || route == SourceDetails || route == CatalogLink || route == CatalogInstall || route == JellyfinSetup || route == SourceShow || route == AnimePlayer
 }
 
 /** The four tabs in the bottom bar. Detail screens (title, player) are not tabs and hide the bar. */

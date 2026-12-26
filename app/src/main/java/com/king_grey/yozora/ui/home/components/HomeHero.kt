@@ -31,7 +31,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -47,9 +46,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -74,6 +73,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Light text for anything sitting on the artwork: it is dark under the scrim in every theme. */
 internal val OnArt = Color(0xFFF4F4F1)
@@ -85,9 +85,12 @@ internal val OnArtQuiet = Color(0xFFC9C9C4)
  */
 @Composable
 fun heroHeight(): Dp {
-    val configuration = LocalConfiguration.current
-    val byHeight = configuration.screenHeightDp * 0.675f
-    val byWidth = min(configuration.screenWidthDp, MaxHeroWidth) * 1.35f
+    val density = LocalDensity.current
+    val windowInfo = LocalWindowInfo.current
+    val containerWidthDp = with(density) { windowInfo.containerSize.width.toDp().value }
+    val containerHeightDp = with(density) { windowInfo.containerSize.height.toDp().value }
+    val byHeight = containerHeightDp * 0.675f
+    val byWidth = min(containerWidthDp, MaxHeroWidth.toFloat()) * 1.35f
     return min(byHeight, byWidth).coerceIn(440f, 640f).dp
 }
 
@@ -130,7 +133,7 @@ fun HomeHero(
         if (!loops || !autoAdvance) return@LaunchedEffect
         while (currentCoroutineContext().isActive) {
             snapshotFlow { pagerState.isScrollInProgress }.first { !it }
-            delay(AdvanceMillis)
+            delay(AdvanceMillis.milliseconds)
             if (!pagerState.isScrollInProgress) {
                 try {
                     pagerState.animateScrollToPage(

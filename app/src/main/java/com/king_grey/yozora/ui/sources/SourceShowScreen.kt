@@ -8,25 +8,37 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,19 +46,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.Poster
-import com.king_grey.yozora.ui.components.SurfaceIconButton
+import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
-import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Corners
+import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
-import kotlin.math.roundToInt
+import com.king_grey.yozora.ui.theme.YozoraText
 
-/** A show's episodes, with the source they play from picked at the top. */
+private const val RangeSize = 50
+
+/** A show's episodes: as rows with pictures, rows with numbers when there are none, or a grid of numbers. */
 @Composable
 fun SourceShowScreen(
     show: SourceShowUi,
@@ -54,44 +69,115 @@ fun SourceShowScreen(
     selectedSource: String,
     loading: Boolean,
     error: String?,
+    loadingEpisode: SourceEpisodeUi?,
     onSelectSource: (String) -> Unit,
     onPlay: (String, SourceEpisodeUi) -> Unit,
+    onChoose: (String, SourceEpisodeUi) -> Unit,
+    onCancel: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
-    // The first episode that was started and not finished gets the card and the play button.
-    val resume = show.episodes.firstOrNull { !it.watched && it.progress > 0f }?.number
+    // Sources disagree on order; the screen always starts from episode one.
+    val ordered = show.episodes.sortedBy { it.number }
+    val ranges = ordered.chunked(RangeSize)
+    // The first episode not watched yet is the one the screen opens on.
+    val next = ordered.firstOrNull { !it.watched }
+    val nextRange = ranges.indexOfFirst { range -> range.any { it.url == next?.url } }.coerceAtLeast(0)
+    var range by rememberSaveable(show.id) { mutableIntStateOf(nextRange) }
+    var reversed by rememberSaveable { mutableStateOf(false) }
+    var numbers by rememberSaveable { mutableStateOf(false) }
+    val inRange = ranges.getOrElse(range) { emptyList() }
+    val shown = if (reversed) inRange.asReversed() else inRange
+    val pictures = ordered.any { it.thumbnail.isNotEmpty() }
+    val grid = rememberLazyGridState()
+
+    LaunchedEffect(show.id, range, reversed, numbers) {
+        val target = shown.indexOfFirst { it.url == next?.url }
+        // One watched episode stays visible above, so it reads as a list that goes on.
+        grid.scrollToItem(if (target > 0 && !numbers) target - 1 else 0)
+    }
 
     Column(modifier.fillMaxSize().background(c.bg)) {
         SettingsTopBar(
             show.title,
             onBack,
-            subtitle = stringResource(R.string.show_counts, show.episodeCount, show.episodes.count { it.watched }),
+            subtitle = stringResource(R.string.show_counts, show.episodeCount, ordered.count { it.watched }),
+            action = {
+                Row {
+                    IconButton(onClick = { reversed = !reversed }) {
+                        Icon(painterResource(R.drawable.ic_sort), stringResource(R.string.show_reverse), tint = c.text, modifier = Modifier.size(22.dp))
+                    }
+                    IconButton(onClick = { numbers = !numbers }) {
+                        Icon(
+                            painterResource(if (numbers) R.drawable.ic_episodes else R.drawable.ic_grid),
+                            stringResource(if (numbers) R.string.show_as_list else R.string.show_as_grid),
+                            tint = c.text,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            },
         )
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
-            contentPadding = PaddingValues(top = 8.dp, bottom = Space.ScreenBottom),
-        ) {
-            if (loading) item { CircularProgressIndicator(Modifier.padding(horizontal = Space.Page, vertical = 12.dp), color = c.btn) }
-            error?.let { message ->
-                item { Text(message, color = c.err, modifier = Modifier.contentWidth().padding(horizontal = Space.Page, vertical = 8.dp)) }
-            }
-            item {
-                Column(Modifier.contentWidth()) {
-                    Label(stringResource(R.string.show_playing_from), Modifier.padding(start = Space.Page, bottom = Space.Header))
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page).selectableGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        sources.forEach { source ->
-                            SourceChip(source, source.id == selectedSource, enabled = !loading, onClick = { onSelectSource(source.id) })
-                        }
+        Column(Modifier.contentWidth()) {
+            if (sources.size > 1) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page, vertical = 4.dp).selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    sources.forEach { source ->
+                        SourceChip(source, source.id == selectedSource, enabled = !loading, onClick = { onSelectSource(source.id) })
                     }
                 }
             }
-            items(show.episodes, key = { it.number }, contentType = { "episode" }) { episode ->
-                Episode(episode, current = episode.number == resume, enabled = !loading, onPlay = { onPlay(selectedSource, episode) })
+            if (ranges.size > 1) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ranges.forEachIndexed { index, episodes ->
+                        YozoraFilterChip(
+                            label = "${episodes.first().number}–${episodes.last().number}",
+                            selected = index == range,
+                            onClick = { range = index },
+                        )
+                    }
+                }
+            }
+        }
+        if (error != null) {
+            Text(error, color = c.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.contentWidth().padding(horizontal = Space.Page, vertical = 8.dp))
+        }
+        LazyVerticalGrid(
+            columns = if (numbers) GridCells.Adaptive(60.dp) else GridCells.Fixed(1),
+            state = grid,
+            modifier = Modifier.weight(1f).contentWidth().navigationBarsPadding(),
+            contentPadding = PaddingValues(
+                start = if (numbers) Space.Page else 8.dp,
+                end = if (numbers) Space.Page else 8.dp,
+                top = 8.dp,
+                bottom = Space.ScreenBottom,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (numbers) 8.dp else 2.dp),
+        ) {
+            items(shown, key = { it.url }) { episode ->
+                val busy = loadingEpisode?.url == episode.url
+                val current = episode.url == next?.url
+                val play = { if (busy) onCancel() else onPlay(selectedSource, episode) }
+                if (numbers) {
+                    NumberCell(episode, current, busy, enabled = !loading || busy, onClick = play)
+                } else {
+                    EpisodeRow(
+                        episode = episode,
+                        pictures = pictures,
+                        current = current,
+                        busy = busy,
+                        enabled = !loading || busy,
+                        onClick = play,
+                        onStreams = { onChoose(selectedSource, episode) },
+                    )
+                }
             }
         }
     }
@@ -107,7 +193,7 @@ private fun SourceChip(source: SourceUi, selected: Boolean, enabled: Boolean, on
             .clip(CircleShape)
             .background(if (selected) c.btn else c.surface2)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(start = 10.dp, end = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -121,57 +207,104 @@ private fun SourceChip(source: SourceUi, selected: Boolean, enabled: Boolean, on
 }
 
 @Composable
-private fun Episode(episode: SourceEpisodeUi, current: Boolean, enabled: Boolean, onPlay: () -> Unit) {
+private fun EpisodeRow(
+    episode: SourceEpisodeUi,
+    pictures: Boolean,
+    current: Boolean,
+    busy: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onStreams: () -> Unit,
+) {
     val c = Yozora.colors
+    val color = if (episode.watched) c.text2 else c.text
     val note = when {
+        busy -> stringResource(R.string.details_finding)
         episode.watched -> stringResource(R.string.show_watched, episode.minutes)
-        current -> stringResource(R.string.show_resume, (episode.minutes * (1f - episode.progress)).roundToInt())
         else -> stringResource(R.string.show_minutes, episode.minutes)
     }
-    // 10 dp outside and 10 dp inside: the highlighted card is wider than the page margin, its picture is not.
+    // The card's corner is the poster's 12 dp plus the 8 dp around it, so the two stay concentric.
     Row(
         Modifier
-            .contentWidth()
-            .padding(horizontal = 10.dp, vertical = 2.dp)
+            .fillMaxWidth()
             .clip(RoundedCornerShape(Corners.Card))
             .background(if (current) c.surface else Color.Transparent)
-            .clickable(enabled = enabled, onClick = onPlay)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(start = if (pictures) 8.dp else 12.dp, top = 8.dp, bottom = 8.dp, end = 0.dp)
+            .heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The poster sits 10 dp inside an 18 dp card corner, so its matching inner radius is 8 dp.
-        Poster(url = episode.thumbnail, radius = 8.dp, modifier = Modifier.size(width = 124.dp, height = 70.dp)) {
-            if (episode.watched) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
-                Icon(
-                    painterResource(R.drawable.ic_check),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).size(16.dp),
-                )
-            }
-            if (current) {
-                Box(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)
-                        .height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f)),
-                ) {
-                    Box(Modifier.fillMaxWidth(episode.progress.coerceIn(0f, 1f)).fillMaxHeight().background(Color.White))
+        if (pictures) {
+            Poster(url = episode.thumbnail, radius = Corners.Control, modifier = Modifier.width(128.dp).aspectRatio(16f / 9f)) {
+                if (episode.thumbnail.isEmpty()) {
+                    Text(episode.number.toString(), style = YozoraText.Mono, color = c.text2, modifier = Modifier.align(Alignment.Center))
+                }
+                if (episode.progress > 0f && !episode.watched) {
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
+                            .height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f)),
+                    ) {
+                        Box(Modifier.fillMaxWidth(episode.progress.coerceIn(0f, 1f)).fillMaxHeight().background(Color.White))
+                    }
                 }
             }
+        } else {
+            // Right aligned in a fixed column, so 9, 10 and 100 line up.
+            Text(
+                episode.number.toString(),
+                style = YozoraText.Mono.copy(fontSize = MaterialTheme.typography.titleLarge.fontSize),
+                color = color,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(44.dp),
+            )
         }
         Column(Modifier.weight(1f)) {
             Text(
-                stringResource(R.string.show_episode, episode.number, episode.title),
-                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-                color = c.text,
+                if (pictures) episodeLabel(episode) else episodeName(episode) ?: stringResource(R.string.show_number, episode.number),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                color = color,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(note, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.text2)
         }
-        if (current && enabled) {
-            SurfaceIconButton(R.drawable.ic_play, stringResource(R.string.show_play, episode.number), onPlay)
+        if (busy) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(20.dp), color = c.btn, strokeWidth = 2.dp)
+            }
+        } else {
+            IconButton(onClick = onStreams, enabled = enabled) {
+                Icon(
+                    painterResource(R.drawable.ic_download),
+                    stringResource(R.string.show_streams, episode.number),
+                    tint = c.text2,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumberCell(episode: SourceEpisodeUi, current: Boolean, busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val c = Yozora.colors
+    Box(
+        Modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(Corners.Control))
+            .background(if (current) c.btn else if (episode.watched) Color.Transparent else c.surface)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(20.dp), color = if (current) c.onBtn else c.btn, strokeWidth = 2.dp)
+        } else {
+            Text(
+                episode.number.toString(),
+                style = YozoraText.Mono,
+                color = if (current) c.onBtn else if (episode.watched) c.text2 else c.text,
+            )
         }
     }
 }

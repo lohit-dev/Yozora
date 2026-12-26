@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,14 +33,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,13 +58,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.PictureInPictureModeChangedInfo
@@ -96,7 +101,6 @@ import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.player.BareIcon
 import com.king_grey.yozora.ui.player.EpisodeList
-import com.king_grey.yozora.ui.player.HoldToUnlock
 import com.king_grey.yozora.ui.player.OnVideo
 import com.king_grey.yozora.ui.player.OnVideoDim
 import com.king_grey.yozora.ui.player.PanelChoice
@@ -105,15 +109,14 @@ import com.king_grey.yozora.ui.player.PanelNote
 import com.king_grey.yozora.ui.player.PanelScroll
 import com.king_grey.yozora.ui.player.PlayerAction
 import com.king_grey.yozora.ui.player.PlayerTopBar
-import com.king_grey.yozora.ui.player.SeekBar
 import com.king_grey.yozora.ui.player.SeekFlash
 import com.king_grey.yozora.ui.player.Segments
 import com.king_grey.yozora.ui.player.SidePanel
 import com.king_grey.yozora.ui.player.Times
 import com.king_grey.yozora.ui.player.Transport
-import com.king_grey.yozora.ui.theme.Yozora
-import java.util.Locale
+import com.king_grey.yozora.ui.player.cutoutSide
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 private enum class Panel { Episodes, Tracks, Playback }
 
@@ -143,7 +146,6 @@ fun AnimePlayerScreen(
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() as? ComponentActivity }
-    val c = Yozora.colors
     val settings by downloadsViewModel.settings.collectAsStateWithLifecycle()
     // Dubbed playback starts without subtitles; they stay available in the panel.
     val subtitlesOffByDefault = video.isDubVariant() || !settings.isOn(Toggle.SubtitlesAlways)
@@ -167,7 +169,6 @@ fun AnimePlayerScreen(
     var chosen by remember(player) { mutableStateOf(emptySet<Int>()) }
     var position by remember(player) { mutableLongStateOf(savedPosition) }
     var duration by remember(player) { mutableLongStateOf(0L) }
-    var buffered by remember(player) { mutableLongStateOf(0L) }
 
     var controls by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf<Panel?>(null) }
@@ -180,8 +181,10 @@ fun AnimePlayerScreen(
     // Bumped on every touch of a control, to restart the hide timer.
     var touched by remember { mutableIntStateOf(0) }
 
-    val index = episodes.indexOfFirst { it.url == currentEpisode }
-    val next = if (index >= 0) episodes.getOrNull(index + 1) else null
+    // Sources often list the newest first; "next" means the next number.
+    val ordered = remember(episodes) { episodes.sortedBy { it.number } }
+    val index = ordered.indexOfFirst { it.url == currentEpisode }
+    val next = if (index >= 0) ordered.getOrNull(index + 1) else null
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -230,7 +233,6 @@ fun AnimePlayerScreen(
                 savedPosition = position
             }
             duration = player.duration.coerceAtLeast(0L)
-            buffered = player.bufferedPosition
             delay(250)
         }
     }
@@ -346,6 +348,9 @@ fun AnimePlayerScreen(
         val ended = playbackState == Player.STATE_ENDED
         val upNext = ended && next != null && !upNextDismissed && !loadingEpisode && !failed && !locked
 
+        val side = cutoutSide()
+        if (failed && !locked) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.65f)))
+
         AnimatedVisibility(controls && !locked && panel == null && !upNext, enter = fadeIn(), exit = fadeOut()) {
             Box(
                 Modifier.fillMaxSize()
@@ -358,54 +363,59 @@ fun AnimePlayerScreen(
                         ),
                     ),
             ) {
-                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
-                    Column(Modifier.align(Alignment.TopCenter)) {
-                        PlayerTopBar(title, listOfNotNull(showTitle, video.qualityWithServer()).joinToString(" \u00B7 "), onBack) {
-                            if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true) {
-                                BareIcon(R.drawable.ic_pip, stringResource(R.string.player_pip), {
-                                    activity.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
-                                })
-                            }
-                            BareIcon(R.drawable.ic_more, stringResource(R.string.player_playback), { panel = Panel.Playback })
+                Column(Modifier.align(Alignment.TopCenter).padding(horizontal = side)) {
+                    PlayerTopBar(title, listOfNotNull(showTitle, video.qualityWithServer()).joinToString(" \u00B7 "), onBack) {
+                        if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true) {
+                            BareIcon(R.drawable.ic_pip, stringResource(R.string.player_pip), {
+                                activity.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
+                            })
                         }
+                        BareIcon(R.drawable.ic_more, stringResource(R.string.player_playback), { panel = Panel.Playback })
                     }
-                    if (!failed && !loadingEpisode && playbackState != Player.STATE_BUFFERING && scrub == null) {
-                        Transport(playing && !ended, ::toggle, { seekBy(-10) }, { seekBy(10) }, Modifier.align(Alignment.Center))
-                    }
-                    Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 8.dp)) {
-                        val shown = scrub?.let { (it * duration).toLong() } ?: position
-                        val jump = if (scrub != null) "  " + signedTime(shown - position) else ""
+                }
+                // Centred on the picture itself, not on what the cutout leaves.
+                if (!failed && !loadingEpisode && playbackState != Player.STATE_BUFFERING && scrub == null) {
+                    Transport(playing && !ended, ::toggle, { seekBy(-10) }, { seekBy(10) }, Modifier.align(Alignment.Center))
+                }
+                // 12 here, and 12 more on the times and slider, so they line up with the icons inside the text buttons.
+                Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = side + 12.dp, vertical = 8.dp)) {
+                    val shown = scrub?.let { (it * duration).toLong() } ?: position
+                    val jump = if (scrub != null) "  " + signedTime(shown - position) else ""
+                    val seekLabel = stringResource(R.string.player_seek)
+                    Column(Modifier.padding(horizontal = 12.dp)) {
                         Times(formatPlayerTime(shown) + jump, formatPlayerTime(duration))
-                        SeekBar(
-                            fraction = scrub ?: fraction(position, duration),
-                            buffered = fraction(buffered, duration),
-                            playing = playing && playbackState == Player.STATE_READY,
-                            scrubbing = scrub != null,
-                            label = stringResource(R.string.player_seek),
-                            onScrub = { if (duration > 0) scrub = it },
-                            onScrubEnd = {
-                                if (duration > 0) {
+                        Slider(
+                            value = scrub ?: fraction(position, duration),
+                            onValueChange = { if (duration > 0) scrub = it },
+                            onValueChangeFinished = {
+                                scrub?.let {
                                     player.seekTo((it * duration).toLong())
                                     position = player.currentPosition
                                 }
                                 scrub = null
                                 touched++
                             },
+                            modifier = Modifier.semantics { contentDescription = seekLabel },
+                            colors = SliderDefaults.colors(
+                                thumbColor = OnVideo,
+                                activeTrackColor = OnVideo,
+                                inactiveTrackColor = OnVideo.copy(alpha = 0.24f),
+                            ),
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (episodes.isNotEmpty()) {
-                                PlayerAction(R.drawable.ic_episodes, stringResource(R.string.details_episodes_title)) { panel = Panel.Episodes }
-                            }
-                            PlayerAction(R.drawable.ic_subs, stringResource(R.string.player_tracks)) { panel = Panel.Tracks }
-                            PlayerAction(R.drawable.ic_speed, speedLabel(speed)) { panel = Panel.Playback }
-                            PlayerAction(R.drawable.ic_lock, stringResource(R.string.player_lock)) {
-                                locked = true
-                                unlockShown = true
-                            }
-                            Spacer(Modifier.weight(1f))
-                            if (next != null) {
-                                PlayerAction(R.drawable.ic_skip, stringResource(R.string.player_next)) { onPlayEpisode(next) }
-                            }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (episodes.isNotEmpty()) {
+                            PlayerAction(R.drawable.ic_episodes, stringResource(R.string.details_episodes_title)) { panel = Panel.Episodes }
+                        }
+                        PlayerAction(R.drawable.ic_subs, stringResource(R.string.player_tracks)) { panel = Panel.Tracks }
+                        PlayerAction(R.drawable.ic_speed, speedLabel(speed)) { panel = Panel.Playback }
+                        PlayerAction(R.drawable.ic_lock, stringResource(R.string.player_lock)) {
+                            locked = true
+                            unlockShown = true
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (next != null) {
+                            PlayerAction(R.drawable.ic_skip, stringResource(R.string.player_next)) { onPlayEpisode(next) }
                         }
                     }
                 }
@@ -416,12 +426,18 @@ fun AnimePlayerScreen(
             LoadingIndicator(Modifier.align(Alignment.Center).size(72.dp), color = OnVideo)
         }
 
-        AnimatedVisibility(locked && unlockShown, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
-            HoldToUnlock(onUnlock = {
+        // Only shows after a tap, so unlocking takes two deliberate touches.
+        AnimatedVisibility(
+            locked && unlockShown,
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            PlayerAction(R.drawable.ic_unlock, stringResource(R.string.player_unlock)) {
                 locked = false
                 unlockShown = false
                 controls = true
-            })
+            }
         }
 
         if (upNext && next != null) {
@@ -431,17 +447,24 @@ fun AnimePlayerScreen(
         if (failed && !locked) {
             val other = videos.firstOrNull { it.url != video.url }
             Column(
-                Modifier.align(Alignment.Center).padding(horizontal = 24.dp).clip(RoundedCornerShape(18.dp)).background(c.surface).padding(20.dp),
+                Modifier.align(Alignment.Center).padding(horizontal = 24.dp).widthIn(max = 360.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.player_error), style = MaterialTheme.typography.titleMedium, color = c.text)
-                Text(episodeError ?: failure?.errorCodeName.orEmpty(), style = MaterialTheme.typography.bodySmall, color = c.text2, maxLines = 2)
+                Text(stringResource(R.string.player_error), style = MaterialTheme.typography.titleMedium, color = OnVideo, textAlign = TextAlign.Center)
+                Text(
+                    episodeError ?: failure?.errorCodeName.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnVideoDim,
+                    textAlign = TextAlign.Center,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (other != null) {
-                        FilledTonalButton(
+                        Button(
                             onClick = { onSelectVideo(other) },
-                            colors = ButtonDefaults.filledTonalButtonColors(containerColor = c.surface2, contentColor = c.text),
+                            colors = ButtonDefaults.buttonColors(containerColor = OnVideo, contentColor = Color.Black),
                         ) { Text(stringResource(R.string.player_try, other.qualityWithServer()), maxLines = 1) }
                     }
                     TextButton(onClick = {
@@ -451,14 +474,14 @@ fun AnimePlayerScreen(
                             failure = null
                             player.prepare()
                         }
-                    }) { Text(stringResource(R.string.action_retry), color = c.text) }
+                    }) { Text(stringResource(R.string.action_retry), color = OnVideo) }
                 }
             }
         }
 
-        // The error card has no top bar of its own, so keep a way out.
+        // The error message has no top bar of its own, so keep a way out.
         if (failed && !locked && !controls) {
-            BareIcon(R.drawable.ic_back, stringResource(R.string.back), onBack, Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp))
+            BareIcon(R.drawable.ic_back, stringResource(R.string.back), onBack, Modifier.padding(start = side + 12.dp, top = 8.dp))
         }
 
         // Remembers the last panel so it still has content while sliding out.
@@ -472,15 +495,15 @@ fun AnimePlayerScreen(
         ) {
             val close = { panel = null }
             when (shownPanel) {
-                Panel.Episodes -> SidePanel(stringResource(R.string.details_episodes_title), 380.dp, close) {
-                    EpisodeList(episodes, index) {
+                Panel.Episodes -> SidePanel(stringResource(R.string.details_episodes_title), 360.dp, close) {
+                    EpisodeList(ordered, index) {
                         panel = null
                         if (it.url != currentEpisode) onPlayEpisode(it)
                     }
                 }
 
-                Panel.Tracks -> SidePanel(stringResource(R.string.player_tracks), 430.dp, close) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Panel.Tracks -> SidePanel(stringResource(R.string.player_tracks), 420.dp, close) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Column(Modifier.weight(1f)) {
                             PanelScroll {
                                 PanelLabel(stringResource(R.string.player_audio))
@@ -523,7 +546,7 @@ fun AnimePlayerScreen(
                     }
                 }
 
-                Panel.Playback -> SidePanel(stringResource(R.string.player_playback), 380.dp, close) {
+                Panel.Playback -> SidePanel(stringResource(R.string.player_playback), 360.dp, close) {
                     PanelScroll {
                         PanelLabel(stringResource(R.string.player_speed))
                         Segments(Speeds.map(::speedLabel), Speeds.indexOf(speed)) {
@@ -584,12 +607,18 @@ private fun UpNext(episode: SourceEpisodeUi, onPlay: () -> Unit, onCancel: () ->
         play()
     }
     Column(
-        modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(end = 32.dp).width(280.dp),
+        modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(end = 24.dp).width(280.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(R.string.player_up_next, left), style = MaterialTheme.typography.labelMedium, color = OnVideo)
-        Poster(url = episode.thumbnail, radius = 14.dp, modifier = Modifier.fillMaxWidth().size(width = 280.dp, height = 150.dp))
-        Text(stringResource(R.string.show_episode, episode.number, episode.title), style = MaterialTheme.typography.titleMedium, color = OnVideo, maxLines = 1)
+        Text(stringResource(R.string.player_up_next, left), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = OnVideo)
+        Poster(url = episode.thumbnail, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        Text(
+            episodeLabel(episode),
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            color = OnVideo,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onPlay, colors = ButtonDefaults.buttonColors(containerColor = OnVideo, contentColor = Color.Black)) {
                 Text(stringResource(R.string.player_play_now))

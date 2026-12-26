@@ -90,4 +90,5 @@ data class CatalogExtensionUi(
     val version: String,
     val sources: List<String>,
     val installed: Boolean,
+    val iconUrl: String? = null,
 )

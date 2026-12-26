@@ -58,7 +58,12 @@ data class AnimeSourcesUiState(
     val videos: List<AnimeVideo> = emptyList(),
     val selectedVideo: AnimeVideo? = null,
     val selectedDownloadId: String? = null,
+    /** "Always use this" choices, keyed by source and show. */
+    val streamChoices: Map<String, String> = emptyMap(),
 )
+
+/** What AniList knows about a show, to fill in what a source leaves out. */
+private data class ShowInfo(val watched: Int, val thumbnails: Map<Int, String>)
 
 data class SourceTitleMatch(val sourceId: String, val sourceName: String, val titleUrl: String, val query: String)
 
@@ -91,6 +96,7 @@ class AnimeSourcesViewModel @Inject constructor(
     private val queryBySource = mutableMapOf<String, String>()
     private val sourceErrors = mutableMapOf<String, String>()
     private var previewUrl: String? = null
+    private val showInfo = mutableMapOf<String, ShowInfo>()
 
     init {
         viewModelScope.launch {
@@ -99,11 +105,44 @@ class AnimeSourcesViewModel @Inject constructor(
                 .first()
             disabledSources = preferences[DisabledSources].orEmpty().lines().filter(String::isNotBlank).toSet()
             sourceOrder = preferences[SourceOrder].orEmpty().lines().filter(String::isNotBlank)
+            val choices = preferences[StreamChoices].orEmpty().lines()
+                .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1] } }
+                .toMap()
+            mutableState.value = mutableState.value.copy(streamChoices = choices)
             reload()
         }
     }
 
     fun source(id: String): SourceUi? = mutableState.value.sources.firstOrNull { it.id == id }
+
+    fun getEpisodes(sourceId: String, showId: String): List<AnimeEpisode>? = episodes[sourceId to showId]
+
+    /** The details screen hands over what AniList has: how far the user is and its episode pictures. */
+    fun offerShowInfo(title: String, watched: Int, thumbnails: Map<Int, String>) {
+        val info = ShowInfo(watched, thumbnails)
+        if (showInfo.put(normalizeTitle(title), info) != info) publish()
+    }
+
+    fun showName(sourceId: String, episodeUrl: String): String = searches[sourceId]?.firstOrNull { candidate ->
+        episodes[sourceId to candidate.url]?.any { it.url == episodeUrl } == true
+    }?.title.orEmpty()
+
+    fun streamChoice(sourceId: String, show: String): String? = mutableState.value.streamChoices[choiceId(sourceId, show)]
+
+    fun keepStreamChoice(sourceId: String, show: String, choice: String?) {
+        val id = choiceId(sourceId, show)
+        val current = mutableState.value.streamChoices
+        val updated = if (choice == null) current - id else current + (id to choice)
+        if (updated == current) return
+        mutableState.value = mutableState.value.copy(streamChoices = updated)
+        viewModelScope.launch {
+            context.animeSourcesPreferences.edit { preferences ->
+                preferences[StreamChoices] = updated.entries.joinToString("\n") { "${it.key}\t${it.value}" }
+            }
+        }
+    }
+
+    private fun choiceId(sourceId: String, show: String): String = "$sourceId|${normalizeTitle(show)}"
 
     suspend fun findTitleMatches(title: String, enabledSourceIds: Set<String>): List<SourceTitleMatch> {
         val query = title.trim()
@@ -135,9 +174,12 @@ class AnimeSourcesViewModel @Inject constructor(
         return matches
     }
 
-    fun openTitleMatch(match: SourceTitleMatch, onLoaded: () -> Unit) {
-        val source = source(match.sourceId) ?: return
-        val target = resolveSource(match.sourceId) ?: return
+    fun openTitleMatch(match: SourceTitleMatch, onFailed: () -> Unit = {}, onLoaded: () -> Unit) {
+        val target = resolveSource(match.sourceId)
+        if (source(match.sourceId) == null || target == null) {
+            onFailed()
+            return
+        }
         viewModelScope.launch {
             try {
                 val title = searches[match.sourceId]?.firstOrNull { it.url == match.titleUrl }
@@ -147,11 +189,14 @@ class AnimeSourcesViewModel @Inject constructor(
                     }
                 if (title != null) {
                     searches[match.sourceId] = searches[match.sourceId].orEmpty().filterNot { it.url == title.url } + title
-                    loadEpisodes(match.sourceId, title.url, onLoaded)
+                    loadEpisodes(match.sourceId, title.url, onFailed, onLoaded)
+                } else {
+                    onFailed()
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 mutableState.value = mutableState.value.copy(error = error.message ?: "Could not open source title")
+                onFailed()
             }
         }
     }
@@ -222,12 +267,18 @@ class AnimeSourcesViewModel @Inject constructor(
                 previewUrl = requestedUrl
                 val extensions = result.extensions
                 val available = extensions.map { extension ->
+                    val iconUrl = try {
+                        java.net.URI(requestedUrl).resolve("icon/${extension.packageName}.png").toString()
+                    } catch (_: Exception) {
+                        null
+                    }
                     CatalogExtensionUi(
                         packageName = extension.packageName,
                         name = extension.name.withoutAniyomiPrefix(),
                         version = extension.version,
                         sources = extension.sources.map { it.name.withoutAniyomiPrefix() },
                         installed = installed.any { it.packageName == extension.packageName },
+                        iconUrl = iconUrl,
                     )
                 }
                 mutableState.value = mutableState.value.copy(
@@ -408,10 +459,13 @@ class AnimeSourcesViewModel @Inject constructor(
         publish()
     }
 
-    fun loadEpisodes(sourceId: String, showId: String, onLoaded: () -> Unit) {
-        val target = resolveSource(sourceId) ?: return
-        val title = searches[sourceId]?.firstOrNull { it.url == showId } ?: return
-        if (mediaFetchJob?.isActive == true) return
+    fun loadEpisodes(sourceId: String, showId: String, onFailed: () -> Unit = {}, onLoaded: () -> Unit = {}) {
+        val target = resolveSource(sourceId)
+        val title = searches[sourceId]?.firstOrNull { it.url == showId }
+        if (target == null || title == null || mediaFetchJob?.isActive == true) {
+            onFailed()
+            return
+        }
         if (episodes.containsKey(sourceId to showId)) {
             mutableState.value = mutableState.value.copy(error = null)
             publish()
@@ -426,12 +480,16 @@ class AnimeSourcesViewModel @Inject constructor(
                 episodes[sourceId to showId] = result
                 mutableState.value = mutableState.value.copy(busy = false)
                 publish()
+                // Released first, so the callback can go on to load an episode's videos.
+                mediaFetchJob = null
+                mediaFetchKey = null
                 onLoaded()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 sourceErrors[sourceId] = error.message ?: "Could not load episodes"
                 mutableState.value = mutableState.value.copy(busy = false, error = sourceErrors[sourceId])
                 publish()
+                onFailed()
             } finally {
                 if (mediaFetchJob === currentCoroutineContext()[Job]) {
                     mediaFetchJob = null
@@ -449,7 +507,7 @@ class AnimeSourcesViewModel @Inject constructor(
     fun loadVideos(sourceId: String, episode: SourceEpisodeUi, onLoaded: () -> Unit) {
         val target = resolveSource(sourceId) ?: return
         if (mediaFetchJob?.isActive == true) return
-        videoResults[sourceId to episode.url]?.let { cached ->
+        videoResults[sourceId to episode.url]?.takeIf { it.isNotEmpty() }?.let { cached ->
             mutableState.value = mutableState.value.copy(
                 busy = false,
                 resolvedEpisode = episode.url,
@@ -534,8 +592,15 @@ class AnimeSourcesViewModel @Inject constructor(
         val episodeList = episodes.entries.firstOrNull { (key, values) ->
             key.first == sourceId && values.any { it.url == currentUrl }
         }?.value ?: return
-        val nextIndex = episodeList.indexOfFirst { it.url == currentUrl } + 1
-        val next = episodeList.getOrNull(nextIndex) ?: return
+        // Some sources list newest first, so "next" goes by number.
+        val inOrder = episodeList.sortedBy { ep ->
+            ep.episodeNumber?.takeIf { it > 0f }
+                ?: Regex("(\\d+)").find(ep.name)?.groupValues?.get(1)?.toFloatOrNull()
+                ?: 0f
+        }
+        val currentIndex = inOrder.indexOfFirst { it.url == currentUrl }
+        val next = if (currentIndex >= 0) inOrder.getOrNull(currentIndex + 1) else null
+        if (next == null) return
         val target = resolveSource(sourceId) ?: return
         val videos = withContext(Dispatchers.IO) { repository.videos(target.first, target.second, next.url) }
         val preferred = videos.minByOrNull { video ->
@@ -589,12 +654,18 @@ class AnimeSourcesViewModel @Inject constructor(
         mutableState.value = mutableState.value.copy(
             catalogPreview = mutableState.value.catalogPreview?.copy(
                 extensions = extensions.map { extension ->
+                    val iconUrl = try {
+                        URI(url).resolve("icon/${extension.packageName}.png").toString()
+                    } catch (_: Exception) {
+                        null
+                    }
                     CatalogExtensionUi(
                         packageName = extension.packageName,
                         name = extension.name.withoutAniyomiPrefix(),
                         version = extension.version,
                         sources = extension.sources.map { it.name.withoutAniyomiPrefix() },
                         installed = installed.any { it.packageName == extension.packageName },
+                        iconUrl = iconUrl,
                     )
                 },
             ),
@@ -611,6 +682,19 @@ class AnimeSourcesViewModel @Inject constructor(
 
     private fun publish() {
         val extensions = repoStates.flatMap { it.extensions }.associateBy { it.packageName }
+        // Pictures any source has for a show, by episode number, for the sources that have none.
+        val shared = mutableMapOf<String, MutableMap<Int, String>>()
+        searches.forEach { (sourceId, titles) ->
+            titles.forEach { title ->
+                episodes[sourceId to title.url].orEmpty().forEachIndexed { index, episode ->
+                    val thumbnail = episode.thumbnailUrl
+                    if (!thumbnail.isNullOrBlank()) {
+                        shared.getOrPut(normalizeTitle(title.title)) { mutableMapOf() }
+                            .put(episode.episodeNumber?.toInt() ?: (index + 1), thumbnail)
+                    }
+                }
+            }
+        }
         var rows = installed.flatMap { extension ->
             extension.sources.map { source ->
                 val id = "${extension.packageName}|${source.id}"
@@ -634,6 +718,8 @@ class AnimeSourcesViewModel @Inject constructor(
                     episodeCount = foundEpisodes,
                     shows = foundTitles.map { title ->
                         val foundEpisodesForTitle = episodes[id to title.url].orEmpty()
+                        val key = normalizeTitle(title.title)
+                        val info = showInfo[key]
                         SourceShowUi(
                             id = title.url,
                             title = title.title,
@@ -641,10 +727,14 @@ class AnimeSourcesViewModel @Inject constructor(
                             description = title.description,
                             episodeCount = foundEpisodesForTitle.size,
                             episodes = foundEpisodesForTitle.mapIndexed { index, episode ->
+                                val number = parseEpisodeNumber(episode, index, foundEpisodesForTitle.size)
                                 SourceEpisodeUi(
-                                    number = episode.episodeNumber?.toInt() ?: index + 1,
+                                    number = number,
                                     title = episode.name,
-                                    thumbnail = episode.thumbnailUrl.orEmpty(),
+                                    thumbnail = episode.thumbnailUrl?.takeIf(String::isNotBlank)
+                                        ?: info?.thumbnails?.get(number)
+                                        ?: shared[key]?.get(number).orEmpty(),
+                                    watched = number <= (info?.watched ?: 0),
                                     minutes = 24,
                                     url = episode.url,
                                 )
@@ -711,10 +801,21 @@ class AnimeSourcesViewModel @Inject constructor(
     private fun String.withoutAniyomiPrefix(): String =
         replace(Regex("^Aniyomi\\s*:\\s*", RegexOption.IGNORE_CASE), "").trim()
 
+    private fun parseEpisodeNumber(episode: AnimeEpisode, index: Int, total: Int): Int {
+        val num = episode.episodeNumber?.toInt()?.takeIf { it > 0 }
+        if (num != null) return num
+        val parsed = Regex("episode\\s+(\\d+)", RegexOption.IGNORE_CASE).find(episode.name)?.groupValues?.get(1)?.toIntOrNull()
+            ?: Regex("ep\\.?\\s*(\\d+)", RegexOption.IGNORE_CASE).find(episode.name)?.groupValues?.get(1)?.toIntOrNull()
+            ?: Regex("(?<!\\d)(\\d+)(?!\\d)").find(episode.name)?.groupValues?.get(1)?.toIntOrNull()
+        if (parsed != null) return parsed
+        return total - index
+    }
+
     private fun normalizeTitle(value: String): String = value.trim().lowercase().replace(Regex("\\s+"), " ")
 
     private companion object {
         val DisabledSources = stringPreferencesKey("disabled_anime_sources")
         val SourceOrder = stringPreferencesKey("anime_source_order")
+        val StreamChoices = stringPreferencesKey("anime_stream_choices")
     }
 }

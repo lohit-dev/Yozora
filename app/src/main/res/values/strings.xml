@@ -431,7 +431,7 @@
     <string name="player_pause">Pause</string>
     <string name="player_seconds">%1$d seconds</string>
     <string name="player_seek">Seek</string>
-    <string name="player_hold_unlock">Hold to unlock</string>
+    <string name="player_unlock">Unlock</string>
     <string name="player_pip">Picture in picture</string>
     <string name="player_playback">Playback</string>
     <string name="player_tracks">Audio and subtitles</string>
@@ -452,4 +452,28 @@
     <string name="player_cancel">Watch credits</string>
     <string name="player_track">Track %1$d</string>
     <string name="player_automatic">Automatic</string>
+    <string name="details_watch_episode">Watch episode %1$d</string>
+    <string name="details_continue_episode">Continue episode %1$d</string>
+    <string name="details_playing_from">Playing from %1$s</string>
+    <string name="details_all_episodes">All episodes</string>
+    <string name="details_finding">Finding streams\u2026</string>
+    <string name="stream_sub">Sub</string>
+    <string name="stream_hard_sub">Hard sub</string>
+    <string name="stream_dub">Dub</string>
+    <string name="stream_server_default">Default</string>
+    <string name="stream_size">about %1$d MB</string>
+    <string name="stream_download">Download</string>
+    <string name="stream_none">No streams from %1$s</string>
+    <string name="stream_none_body">The source returned no video for this episode.</string>
+    <string name="stream_always">Always use this for this show</string>
+    <string name="stream_always_note">Play starts right away next time</string>
+    <string name="stream_external">Open in another app</string>
+    <string name="show_reverse">Reverse order</string>
+    <string name="show_as_list">Show as list</string>
+    <string name="show_as_grid">Show as number grid</string>
+    <string name="show_number">Episode %1$d</string>
+    <string name="show_streams">Streams and downloads for episode %1$d</string>
+    <string name="catalog_all">All</string>
+    <string name="catalog_multi">Multi</string>
+    <string name="catalog_install_named">Install %1$s</string>
 </resources>

@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -22,9 +21,11 @@ import com.king_grey.yozora.ui.sources.CatalogInstallScreen
 import com.king_grey.yozora.ui.sources.JellyfinSetupScreen
 import com.king_grey.yozora.ui.sources.SourceDetailsScreen
 import com.king_grey.yozora.ui.sources.SourceShowScreen
-import com.king_grey.yozora.ui.sources.SourceVideosScreen
 import com.king_grey.yozora.ui.sources.SourcesScreen
-import com.king_grey.yozora.ui.sources.sendToExternalDownloader
+import com.king_grey.yozora.ui.sources.StreamHost
+import com.king_grey.yozora.ui.sources.choiceKey
+import com.king_grey.yozora.ui.sources.matching
+import com.king_grey.yozora.ui.sources.streamOf
 
 /** The sources screens, backed by installed anime extensions and configured extension repositories. */
 fun NavGraphBuilder.sourcesGraph(
@@ -88,7 +89,8 @@ fun NavGraphBuilder.sourcesGraph(
     ) { entry ->
         val state by viewModel.state.collectAsStateWithLifecycle()
         var url by rememberSaveable(entry.id) {
-            mutableStateOf(entry.arguments?.getString(Routes.CatalogUrlArg).orEmpty())
+            val raw = entry.arguments?.getString(Routes.CatalogUrlArg).orEmpty()
+            mutableStateOf(if (raw.startsWith("{")) "" else raw)
         }
         LaunchedEffect(entry.id) {
             if (url.isNotBlank() && state.catalogPreviewUrl != url.trim()) {
@@ -122,7 +124,8 @@ fun NavGraphBuilder.sourcesGraph(
         popExitTransition = { NavTransitions.DetailPopExit },
     ) { entry ->
         val state by viewModel.state.collectAsStateWithLifecycle()
-        val url = entry.arguments?.getString(Routes.CatalogUrlArg).orEmpty()
+        val rawUrl = entry.arguments?.getString(Routes.CatalogUrlArg).orEmpty()
+        val url = if (rawUrl.startsWith("{")) "" else rawUrl
         LaunchedEffect(url) {
             if (url.isNotBlank() && state.catalogPreviewUrl != url) viewModel.checkRepository(url)
         }
@@ -159,35 +162,21 @@ fun NavGraphBuilder.sourcesGraph(
             LaunchedEffect(Unit) { back() }
             return@detail
         }
-        SourceShowScreen(
-            show = show,
-            sources = having,
-            selectedSource = current.id,
-            loading = state.busy,
-            error = state.error,
-            onSelectSource = { selected = it },
-            onPlay = { source, episode -> viewModel.loadVideos(source, episode) { go(Routes.SourceVideos) } },
-            onBack = leave,
-        )
-    }
-    detail(Routes.SourceVideos) {
-        val state by viewModel.state.collectAsStateWithLifecycle()
-        val context = LocalContext.current
-        SourceVideosScreen(
-            title = state.resolvedTitle ?: "Video sources",
-            videos = state.videos,
-            loading = state.busy,
-            error = state.error,
-            onBack = back,
-            onDownload = viewModel::downloadVideo,
-            onExternalDownload = { video ->
-                sendToExternalDownloader(context, state.resolvedTitle ?: "Anime", video)
-            },
-            onSelect = { video ->
-                viewModel.selectVideo(video)
-                go(Routes.AnimePlayer)
-            },
-        )
+        StreamHost(viewModel, onPlay = { go(Routes.AnimePlayer) }) { streams ->
+            SourceShowScreen(
+                show = show,
+                sources = having,
+                selectedSource = current.id,
+                loading = state.busy,
+                error = state.error,
+                loadingEpisode = streams.loading,
+                onSelectSource = { selected = it },
+                onPlay = streams.play,
+                onChoose = streams.choose,
+                onCancel = streams.cancel,
+                onBack = leave,
+            )
+        }
     }
     detail(Routes.AnimePlayer) {
         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -215,8 +204,8 @@ fun NavGraphBuilder.sourcesGraph(
                 asked = true
                 viewModel.loadVideos(sourceId, episode) {
                     val videos = viewModel.state.value.videos
-                    // Stay on the same server and quality where the next episode has it.
-                    val pick = videos.firstOrNull { it.serverName == video.serverName && it.quality == video.quality }
+                    // Stay on the same type, server and quality where the next episode has it.
+                    val pick = videos.matching(streamOf(video).choiceKey())
                         ?: videos.firstOrNull()
                     pick?.let(viewModel::selectVideo)
                 }

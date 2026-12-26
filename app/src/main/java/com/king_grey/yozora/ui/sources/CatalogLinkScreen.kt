@@ -6,16 +6,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicTextField
@@ -23,7 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,11 +33,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
@@ -49,7 +51,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.PillButton
 import com.king_grey.yozora.ui.components.contentWidth
-import com.king_grey.yozora.ui.settings.components.FlatRow
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Corners
@@ -68,13 +69,14 @@ fun CatalogLinkScreen(
     onCheck: () -> Unit,
     onAdd: () -> Unit,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
     busy: Boolean = false,
     installingPackage: String? = null,
     error: String? = null,
     alreadyAdded: Boolean = false,
     onInstall: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
+    val sanitizedUrl = if (url.startsWith("{")) "" else url
     val c = Yozora.colors
     val focusManager = LocalFocusManager.current
     val check = {
@@ -85,44 +87,56 @@ fun CatalogLinkScreen(
     }
     Column(modifier.fillMaxSize().background(c.bg).imePadding()) {
         SettingsTopBar(stringResource(R.string.source_catalog), onBack)
+        var filter by rememberSaveable { mutableStateOf(AllExtensions) }
+        val extensions = preview?.extensions.orEmpty().filter { it.passes(filter) }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val viewportHeight = maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Column(
-                    Modifier.contentWidth().heightIn(min = viewportHeight).padding(horizontal = Space.Page, vertical = 8.dp),
-                    verticalArrangement = if (preview == null) Arrangement.Center else Arrangement.Top,
-                ) {
-                    LinkField(url, onUrlChange, check, enabled = !busy)
-                    PillButton(
-                        stringResource(if (busy) R.string.catalog_checking else R.string.catalog_check),
-                        check,
-                        Modifier.padding(top = 12.dp),
-                        filled = true,
-                        height = 52.dp,
-                        enabled = !busy,
-                    )
-                    if (busy) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 20.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CircularProgressIndicator(Modifier.size(20.dp), color = c.btn, strokeWidth = 2.dp)
-                            Text(
-                                stringResource(if (preview == null) R.string.catalog_checking else R.string.catalog_adding_repository),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = c.text2,
-                                modifier = Modifier.padding(start = 10.dp),
-                            )
+            LazyColumn(Modifier.contentWidth().fillMaxHeight()) {
+                item(key = "field") {
+                    // Centred in the screen until there is something to list under it.
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = if (preview == null) viewportHeight else 0.dp)
+                            .padding(horizontal = Space.Page, vertical = 8.dp),
+                        verticalArrangement = if (preview == null) Arrangement.Center else Arrangement.Top,
+                    ) {
+                        LinkField(sanitizedUrl, onUrlChange, check, enabled = !busy)
+                        PillButton(
+                            stringResource(if (busy) R.string.catalog_checking else R.string.catalog_check),
+                            check,
+                            Modifier.padding(top = 12.dp),
+                            filled = preview == null,
+                            height = 52.dp,
+                            enabled = !busy,
+                        )
+                        if (busy) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 20.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CircularProgressIndicator(Modifier.size(20.dp), color = c.btn, strokeWidth = 2.dp)
+                                Text(
+                                    stringResource(if (preview == null) R.string.catalog_checking else R.string.catalog_adding_repository),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.text2,
+                                    modifier = Modifier.padding(start = 10.dp),
+                                )
+                            }
                         }
+                        error?.let { Text(it, color = c.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
+                        if (preview != null) Found(preview, Modifier.padding(top = 16.dp))
                     }
-                    error?.let { Text(it, color = c.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
-                    if (preview != null) {
-                        Found(preview, installingPackage, onInstall, Modifier.padding(top = 16.dp))
-                        Label(stringResource(R.string.catalog_checks), Modifier.padding(top = 24.dp, bottom = 4.dp))
-                        preview.checks.forEach { check ->
-                            FlatRow(check.title, if (check.passed) R.drawable.ic_check else R.drawable.ic_close, note = check.note)
-                        }
+                }
+                if (preview != null && preview.extensions.isNotEmpty()) {
+                    item(key = "filters") { ExtensionFilters(preview.extensions, filter, { filter = it }, Modifier.padding(vertical = 4.dp)) }
+                    items(extensions, key = { it.packageName }) { extension ->
+                        ExtensionRow(
+                            extension = extension,
+                            installing = installingPackage == extension.packageName,
+                            busy = installingPackage != null,
+                            onInstall = { onInstall(extension.packageName) },
+                        )
                     }
                 }
             }
@@ -194,66 +208,20 @@ private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () ->
     }
 }
 
-/** The catalog's name, size and first few posters. */
+/** The repository's name and size. */
 @Composable
-private fun Found(
-    preview: CatalogPreviewUi,
-    installingPackage: String?,
-    onInstall: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun Found(preview: CatalogPreviewUi, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.Card)).background(c.surface).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(preview.name, style = MaterialTheme.typography.titleMedium, color = c.text)
-                Text(
-                    stringResource(R.string.catalog_extension_counts, preview.titleCount, preview.episodeCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.text2,
-                )
-            }
-            StatusLine(SourceHealth.Working, stringResource(R.string.catalog_found))
-        }
-        if (preview.extensions.isNotEmpty()) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(preview.name, style = MaterialTheme.typography.titleMedium, color = c.text)
             Text(
-                stringResource(R.string.catalog_install_note),
-                style = MaterialTheme.typography.bodySmall,
+                stringResource(R.string.catalog_extension_counts, preview.titleCount, preview.episodeCount),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = c.text2,
-                modifier = Modifier.padding(top = 12.dp),
             )
-            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                preview.extensions.forEach { extension ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                extension.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = c.text,
-                                maxLines = 2,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                "${extension.version} · ${extension.sources.joinToString().ifBlank { "No anime sources" }}",
-                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                color = c.text2,
-                                maxLines = 2,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        PillButton(
-                            if (extension.installed) stringResource(R.string.catalog_installed)
-                            else if (installingPackage == extension.packageName) stringResource(R.string.catalog_installing)
-                            else stringResource(R.string.catalog_install),
-                            onClick = { if (!extension.installed && installingPackage == null) onInstall(extension.packageName) },
-                            modifier = Modifier.width(104.dp),
-                            filled = !extension.installed,
-                            height = 38.dp,
-                        )
-                    }
-                }
-            }
         }
+        StatusLine(SourceHealth.Working, stringResource(R.string.catalog_found))
     }
 }
 

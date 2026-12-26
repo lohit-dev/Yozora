@@ -12,6 +12,11 @@ import com.king_grey.yozora.data.remote.anilist.AniListAuth
 fun rememberSignIn(): () -> Unit {
     val context = LocalContext.current
     return remember(context) {
-        { CustomTabsIntent.Builder().build().launchUrl(context, AniListAuth.AuthorizeUrl.toUri()) }
+        {
+            val customTabsIntent = CustomTabsIntent.Builder().build().apply {
+                intent.putExtra("android.support.customtabs.extra.ENABLE_INCOGNITO", true)
+            }
+            customTabsIntent.launchUrl(context, AniListAuth.AuthorizeUrl.toUri())
+        }
     }
 }

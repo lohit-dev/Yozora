@@ -1,5 +1,10 @@
 package com.king_grey.yozora.navigation
 
+import com.king_grey.yozora.ui.sources.StreamHost
+import com.king_grey.yozora.R
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -261,20 +266,40 @@ fun AppNavigation(
                 popExitTransition = { NavTransitions.TitleExit },
             ) {
               CompositionLocalProvider(LocalScreenVisibility provides this) {
-                DetailsScreen(
-                    onBack = ::back,
-                    onOpenTitle = ::openTitle,
-                    onOpenGenre = { genre -> go(Routes.seeAll(CatalogSource.Genre(genre))) },
-                    onOpenCast = { id -> go(Routes.cast(id)) },
-                    onOpenCharacter = { id -> go(Routes.character(id)) },
-                    onSeeAllTitles = { kind, id -> go(Routes.titles(kind.key, id)) },
-                    onSignIn = signIn,
-                    sources = sources.sources,
-                    sourcesViewModel = sourcesViewModel,
-                    onOpenSourceTitle = { match ->
-                        sourcesViewModel.openTitleMatch(match) { go(Routes.sourceShow(match.sourceId, match.titleUrl)) }
-                    },
-                )
+                val appContext = LocalContext.current
+                var opening by remember { mutableStateOf(false) }
+                StreamHost(sourcesViewModel, onPlay = { go(Routes.AnimePlayer) }) { streams ->
+                    DetailsScreen(
+                        onBack = ::back,
+                        onOpenTitle = ::openTitle,
+                        onOpenGenre = { genre -> go(Routes.seeAll(CatalogSource.Genre(genre))) },
+                        onOpenCast = { id -> go(Routes.cast(id)) },
+                        onOpenCharacter = { id -> go(Routes.character(id)) },
+                        onSeeAllTitles = { kind, id -> go(Routes.titles(kind.key, id)) },
+                        onSignIn = signIn,
+                        sources = sources.sources,
+                        sourcesViewModel = sourcesViewModel,
+                        onOpenSourceTitle = { match ->
+                            sourcesViewModel.openTitleMatch(match) { go(Routes.sourceShow(match.sourceId, match.titleUrl)) }
+                        },
+                        onWatch = { match, number ->
+                            opening = true
+                            val failed = {
+                                opening = false
+                                val message = sourcesViewModel.state.value.error ?: appContext.getString(R.string.stream_none, match.sourceName)
+                                Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
+                            }
+                            sourcesViewModel.openTitleMatch(match, onFailed = failed) {
+                                opening = false
+                                val episodes = sourcesViewModel.source(match.sourceId)
+                                    ?.shows?.firstOrNull { it.id == match.titleUrl }?.episodes.orEmpty()
+                                val episode = episodes.firstOrNull { it.number == number } ?: episodes.minByOrNull { it.number }
+                                if (episode != null) streams.play(match.sourceId, episode) else failed()
+                            }
+                        },
+                        opening = opening || streams.loading != null,
+                    )
+                }
               }
             }
             composable(

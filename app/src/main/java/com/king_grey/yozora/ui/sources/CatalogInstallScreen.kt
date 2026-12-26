@@ -4,18 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,7 +49,8 @@ fun CatalogInstallScreen(
 ) {
     val c = Yozora.colors
     var query by rememberSaveable(url) { mutableStateOf("") }
-    val extensions = preview?.extensions.orEmpty().filter { it.name.contains(query.trim(), ignoreCase = true) }
+    var filter by rememberSaveable(url) { mutableStateOf(AllExtensions) }
+    val extensions = preview?.extensions.orEmpty().filter { it.name.contains(query.trim(), ignoreCase = true) && it.passes(filter) }
 
     Column(modifier.fillMaxSize().background(c.bg)) {
         SettingsTopBar(preview?.name ?: stringResource(R.string.catalog_install_title), onBack)
@@ -70,14 +68,14 @@ fun CatalogInstallScreen(
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }
+            ExtensionFilters(preview.extensions, filter, { filter = it }, Modifier.padding(bottom = 4.dp))
             when {
                 extensions.isNotEmpty() -> LazyColumn(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = Space.Page, end = Space.Page, top = 4.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = Space.ScreenBottom),
                 ) {
                     items(extensions, key = { it.packageName }, contentType = { "extension" }) { extension ->
-                        CatalogExtensionRow(
+                        ExtensionRow(
                             extension = extension,
                             installing = installingPackage == extension.packageName,
                             busy = installingPackage != null,
@@ -86,7 +84,7 @@ fun CatalogInstallScreen(
                     }
                 }
                 else -> Text(
-                    stringResource(if (query.isBlank()) R.string.catalog_no_extensions else R.string.catalog_no_extension_matches),
+                    stringResource(if (query.isBlank() && filter == AllExtensions) R.string.catalog_no_extensions else R.string.catalog_no_extension_matches),
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.text2,
                     modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = Space.Page, vertical = 24.dp),
@@ -126,47 +124,6 @@ private fun RepositorySummary(preview: CatalogPreviewUi, url: String) {
             color = c.text,
         )
         Text(url, style = MaterialTheme.typography.bodySmall, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun CatalogExtensionRow(
-    extension: CatalogExtensionUi,
-    installing: Boolean,
-    busy: Boolean,
-    onInstall: () -> Unit,
-) {
-    val c = Yozora.colors
-    Surface(shape = RoundedCornerShape(Corners.Card), color = c.surface) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(extension.name, style = MaterialTheme.typography.bodyLarge, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    "${extension.version} · ${extension.sources.joinToString().ifBlank { "No anime sources" }}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.text2,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 3.dp),
-                )
-            }
-            PillButton(
-                when {
-                    extension.installed -> stringResource(R.string.catalog_installed)
-                    installing -> stringResource(R.string.catalog_installing)
-                    else -> stringResource(R.string.catalog_install)
-                },
-                onClick = onInstall,
-                modifier = Modifier.width(104.dp),
-                filled = !extension.installed,
-                height = 40.dp,
-                enabled = !extension.installed && !busy,
-            )
-        }
     }
 }
 

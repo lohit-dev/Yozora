@@ -1,6 +1,8 @@
 package com.king_grey.yozora.ui.details
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.produceState
@@ -57,7 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -71,8 +72,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -142,6 +144,10 @@ fun DetailsScreen(
     sources: List<SourceUi>,
     sourcesViewModel: AnimeSourcesViewModel,
     onOpenSourceTitle: (SourceTitleMatch) -> Unit,
+    /** Plays the given episode from a source that has this show. */
+    onWatch: (SourceTitleMatch, Int) -> Unit,
+    /** True while [onWatch] is still fetching. */
+    opening: Boolean,
     modifier: Modifier = Modifier,
     viewModel: DetailsViewModel = hiltViewModel(),
 ) {
@@ -154,6 +160,24 @@ fun DetailsScreen(
     val enabledSourceIds = remember(sources) { sources.filter { it.enabled }.mapTo(mutableSetOf()) { it.id } }
     val sourceMatches by produceState(emptyList<SourceTitleMatch>(), details?.id, enabledSourceIds) {
         value = if (details == null) emptyList() else sourcesViewModel.findTitleMatches(details.title, enabledSourceIds)
+    }
+    // Sources are listed in the user's order of preference, so the first match is the one to play from.
+    val preferredMatches = remember(sourceMatches, sources) {
+        sourceMatches.sortedBy { match ->
+            val index = sources.indexOfFirst { it.id == match.sourceId }
+            if (index == -1) Int.MAX_VALUE else index
+        }
+    }
+    val watched = ui.entry?.progress ?: 0
+    LaunchedEffect(details?.title, watched) {
+        if (details != null) {
+            val thumbnails = details.episodeList.mapNotNull { episode ->
+                val number = EpisodeNumber.find(episode.title)?.groupValues?.get(1)?.toIntOrNull()
+                val picture = episode.thumbnail
+                if (number != null && picture != null) number to picture else null
+            }.toMap()
+            sourcesViewModel.offerShowInfo(details.title, watched, thumbnails)
+        }
     }
     val actions = Actions(
         onOpenTitle = onOpenTitle,
@@ -169,9 +193,10 @@ fun DetailsScreen(
         onCharacter = onOpenCharacter,
         onSeeAll = { kind -> onSeeAllTitles(kind, viewModel.id) },
         onStopTrailer = { trailerPlaying = false },
+        onWatch = onWatch,
     )
     BackHandler(enabled = trailerPlaying) { trailerPlaying = false }
-    DetailsContent(ui, sourceMatches, onOpenSourceTitle, trailerPlaying, onBack, actions, viewModel::retry, modifier)
+    DetailsContent(ui, preferredMatches, sourcesViewModel, onOpenSourceTitle, opening, trailerPlaying, onBack, actions, viewModel::retry, modifier)
     if (sheetOpen && details != null && ui.signedIn) {
         ListSheet(
             details = details,
@@ -197,6 +222,7 @@ private class Actions(
     val onCharacter: (Long) -> Unit,
     val onSeeAll: (TitleList) -> Unit,
     val onStopTrailer: () -> Unit,
+    val onWatch: (SourceTitleMatch, Int) -> Unit,
 )
 
 private enum class Phase { Loading, Failed, Ready }
@@ -205,7 +231,9 @@ private enum class Phase { Loading, Failed, Ready }
 private fun DetailsContent(
     ui: DetailsUiState,
     sourceMatches: List<SourceTitleMatch>,
+    sourcesViewModel: AnimeSourcesViewModel,
     onOpenSourceTitle: (SourceTitleMatch) -> Unit,
+    opening: Boolean,
     trailerPlaying: Boolean,
     onBack: () -> Unit,
     actions: Actions,
@@ -214,6 +242,38 @@ private fun DetailsContent(
 ) {
     val c = Yozora.colors
     val details = ui.fetch.value
+    val match = sourceMatches.firstOrNull()
+    LaunchedEffect(match?.sourceId, match?.titleUrl) {
+        if (match != null) {
+            sourcesViewModel.loadEpisodes(match.sourceId, match.titleUrl)
+        }
+    }
+    val extensionEpisodes = match?.let { sourcesViewModel.getEpisodes(it.sourceId, it.titleUrl) }
+    val anilistThumbnails = remember(details?.episodeList) {
+        details?.episodeList?.mapNotNull { episode ->
+            val number = EpisodeNumber.find(episode.title)?.groupValues?.get(1)?.toIntOrNull()
+                ?: Regex("(\\d+)").find(episode.title)?.groupValues?.get(1)?.toIntOrNull()
+            val picture = episode.thumbnail
+            if (number != null && picture != null) number to picture else null
+        }?.toMap().orEmpty()
+    }
+    val displayEpisodes = remember(extensionEpisodes, details?.episodeList, match, anilistThumbnails) {
+        if (!extensionEpisodes.isNullOrEmpty() && match != null) {
+            extensionEpisodes.map { ep ->
+                val epNumber = EpisodeNumber.find(ep.name)?.groupValues?.get(1)?.toIntOrNull()
+                    ?: Regex("(\\d+)").find(ep.name)?.groupValues?.get(1)?.toIntOrNull()
+                val thumb = ep.thumbnailUrl?.takeIf { it.isNotBlank() } ?: (epNumber?.let { anilistThumbnails[it] })
+                StreamingEpisode(
+                    title = ep.name,
+                    thumbnail = thumb,
+                    url = ep.url,
+                    site = match.sourceName,
+                )
+            }
+        } else {
+            details?.episodeList.orEmpty()
+        }
+    }
     // Keep the scroll position while the ready Body switches in and out of Crossfade to show the player.
     val listState = rememberLazyListState()
     val phase = when {
@@ -236,7 +296,7 @@ private fun DetailsContent(
         if (phase == Phase.Ready && trailerPlaying) {
             // Crossfade draws its content in an animated graphics layer. WebView video uses a separate surface and can
             // stay black when that surface is placed under the layer, even though the player UI and audio work.
-            details?.let { Body(it, ui.entry, ui.friends, sourceMatches, onOpenSourceTitle, actions, overscroll, page, button, listState, trailerPlaying = true) }
+            details?.let { Body(it, ui.entry, ui.friends, sourceMatches, displayEpisodes, onOpenSourceTitle, opening, actions, overscroll, page, button, listState, trailerPlaying = true) }
         } else {
             Crossfade(
                 targetState = phase,
@@ -255,7 +315,7 @@ private fun DetailsContent(
                         )
                     }
                     // `details` is null only while another phase is fading out, so the last one is kept on screen by Crossfade.
-                    Phase.Ready -> details?.let { Body(it, ui.entry, ui.friends, sourceMatches, onOpenSourceTitle, actions, overscroll, page, button, listState, trailerPlaying = false) }
+                    Phase.Ready -> details?.let { Body(it, ui.entry, ui.friends, sourceMatches, displayEpisodes, onOpenSourceTitle, opening, actions, overscroll, page, button, listState, trailerPlaying = false) }
                 }
             }
         }
@@ -268,10 +328,7 @@ private fun DetailsContent(
             if (details != null) ShareButton(details)
         }
         // Text scrolling off the bottom would be cut mid-line by the screen's edge; it fades into the page instead.
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(Color.Transparent, page))))
-            Box(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(page))
-        }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(page))
     }
     }
 }
@@ -325,7 +382,9 @@ private fun Body(
     entry: LibraryEntry?,
     friends: List<Friend>,
     sourceMatches: List<SourceTitleMatch>,
+    displayEpisodes: List<StreamingEpisode>,
     onOpenSourceTitle: (SourceTitleMatch) -> Unit,
+    opening: Boolean,
     actions: Actions,
     overscroll: RubberBandOverscroll,
     page: Color,
@@ -333,10 +392,15 @@ private fun Body(
     listState: LazyListState,
     trailerPlaying: Boolean,
 ) {
-    // The list grows a page at a time, so a show with hundreds of episodes never lays them all out at once.
-    var shownEpisodes by rememberSaveable(details.id) { mutableStateOf(CollapsedEpisodes) }
-    val episodes = details.episodeList.take(shownEpisodes)
-    val moreEpisodes = minOf(EpisodePage, details.episodeList.size - shownEpisodes)
+    val sortedEpisodes = remember(displayEpisodes, details.status) {
+        val isOngoing = details.status == TitleStatus.Releasing || details.status == TitleStatus.Hiatus
+        val sorted = displayEpisodes.sortedBy { ep ->
+            EpisodeNumber.find(ep.title)?.groupValues?.get(1)?.toIntOrNull()
+                ?: Regex("(\\d+)").find(ep.title)?.groupValues?.get(1)?.toIntOrNull()
+                ?: 0
+        }
+        if (isOngoing) sorted.reversed() else sorted
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().contentWidth(max = 640.dp),
@@ -344,7 +408,16 @@ private fun Body(
         // While the trailer plays the list has no stretch layer: a video inside a moving layer can come out black.
         overscrollEffect = if (trailerPlaying) null else overscroll,
     ) {
-        item(key = "hero", contentType = "hero") { Hero(details, entry, actions.onList, actions.onTrailer, overscroll, page, button, Modifier) }
+        item(key = "hero", contentType = "hero") {
+            val match = sourceMatches.firstOrNull()
+            Hero(
+                details, entry, actions.onList, actions.onTrailer, overscroll, page, button, Modifier,
+                match = match,
+                opening = opening,
+                onWatch = actions.onWatch,
+                onAllEpisodes = onOpenSourceTitle,
+            )
+        }
         if (details.synopsis.isNotEmpty()) {
             item(key = "synopsis", contentType = "synopsis") { Synopsis(details.synopsis, Modifier.padding(horizontal = Space.Page)) }
         }
@@ -376,28 +449,12 @@ private fun Body(
                 }
             }
         }
-        if (details.episodeList.isNotEmpty()) {
+        if (sortedEpisodes.isNotEmpty()) {
             item(key = "episodes-title", contentType = "sectionTitle") {
                 SectionHeader(stringResource(R.string.details_episodes_title), Modifier.padding(top = 28.dp))
             }
-            items(episodes, key = { "episode-" + it.url }, contentType = { "episode" }) { episode ->
+            items(sortedEpisodes, key = { "episode-" + it.url }, contentType = { "episode" }) { episode ->
                 EpisodeRow(episode, Modifier.padding(horizontal = Space.Page).padding(top = 12.dp))
-            }
-            if (details.episodeList.size > CollapsedEpisodes) {
-                item(key = "episodes-pager", contentType = "episodePager") {
-                    Row(Modifier.padding(horizontal = Space.Page - 12.dp).animateItem()) {
-                        if (moreEpisodes > 0) {
-                            TextButton(onClick = { shownEpisodes += moreEpisodes }) {
-                                Text(stringResource(R.string.details_more_episodes, moreEpisodes), style = MaterialTheme.typography.labelLarge, color = Yozora.colors.text)
-                            }
-                        }
-                        if (shownEpisodes > CollapsedEpisodes) {
-                            TextButton(onClick = { shownEpisodes = CollapsedEpisodes }) {
-                                Text(stringResource(R.string.details_fewer_episodes), style = MaterialTheme.typography.labelLarge, color = Yozora.colors.text2)
-                            }
-                        }
-                    }
-                }
             }
         }
         if (details.cast.isNotEmpty()) {
@@ -426,9 +483,6 @@ private fun Body(
         }
     }
 }
-
-private const val CollapsedEpisodes = 3
-private const val EpisodePage = 10
 
 /** How many a shelf shows before "See all". */
 private const val ShelfSize = 10
@@ -527,12 +581,21 @@ private fun Hero(
     page: Color,
     button: Color,
     modifier: Modifier = Modifier,
+    match: SourceTitleMatch? = null,
+    opening: Boolean = false,
+    onWatch: (SourceTitleMatch, Int) -> Unit = { _, _ -> },
+    onAllEpisodes: (SourceTitleMatch) -> Unit = {},
 ) {
     val c = Yozora.colors
+    val watched = entry?.progress ?: 0
+    // The one after the last watched; a finished show starts again.
+    val next = if (watched >= (details.episodes ?: Int.MAX_VALUE)) 1 else watched + 1
     val context = LocalContext.current
     val uri = LocalUriHandler.current
-    val configuration = LocalConfiguration.current
-    val height = (configuration.screenHeightDp * 0.6f).coerceIn(400f, 560f).dp
+    val density = LocalDensity.current
+    val windowInfo = LocalWindowInfo.current
+    val containerHeightDp = with(density) { windowInfo.containerSize.height.toDp() }
+    val height = (containerHeightDp.value * 0.6f).coerceIn(400f, 560f).dp
     val art = remember(details.cover) { ImageRequest.Builder(context).data(details.cover.ifEmpty { null }).crossfade(Motion.Medium).build() }
     val primary = details.watch.firstOrNull()?.let { it.site to it.url }
         ?: details.trailer?.let { null to it.url }
@@ -592,7 +655,36 @@ private fun Hero(
                 Text(facts(details), style = MaterialTheme.typography.bodyMedium, color = c.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Row(Modifier.padding(top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (primary != null) {
+                if (match != null) {
+                    Button(
+                        onClick = { onWatch(match, next) },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        enabled = !opening,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = button, contentColor = c.onBtn),
+                    ) {
+                        if (opening) {
+                            CircularProgressIndicator(Modifier.size(18.dp), color = c.text, strokeWidth = 2.dp)
+                        } else {
+                            Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            when {
+                                opening -> stringResource(R.string.details_finding)
+                                else -> stringResource(R.string.details_continue_episode, next)
+                            },
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            maxLines = 1,
+                        )
+                    }
+                    SurfaceIconButton(
+                        icon = if (entry != null) R.drawable.ic_check else R.drawable.ic_plus,
+                        contentDescription = stringResource(if (entry != null) R.string.details_on_list else R.string.details_add_to_list),
+                        onClick = onList,
+                        size = 48.dp,
+                    )
+                } else if (primary != null) {
                     val (site, url) = primary
                     Button(
                         onClick = { if (site == null) onTrailer() else uri.openUri(url) },
@@ -632,9 +724,30 @@ private fun Hero(
                     }
                 }
             }
+            if (match != null) {
+                Row(
+                    Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(Corners.Control))
+                        .clickable(role = Role.Button) { onAllEpisodes(match) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.details_playing_from, match.sourceName),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.text2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(stringResource(R.string.details_all_episodes), style = MaterialTheme.typography.labelLarge, color = c.text)
+                }
+            }
         }
     }
 }
+
+/** The number in "Episode 12 - Night Market", as streaming sites title theirs. */
+private val EpisodeNumber = Regex("episode\\s+(\\d+)", RegexOption.IGNORE_CASE)
 
 /** "Airing · Ep 8 Sun 22:30", "Finished"... or nothing when AniList does not say. */
 @Composable
