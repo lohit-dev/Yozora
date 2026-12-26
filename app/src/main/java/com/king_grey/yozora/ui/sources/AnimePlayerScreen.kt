@@ -4,8 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.graphics.Color as AndroidColor
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,12 +42,14 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
-import androidx.media3.ui.TrackSelectionDialogBuilder
+import androidx.media3.ui.CaptionStyleCompat
 import com.king_grey.yozora.data.models.AnimeVideo
 import com.king_grey.yozora.ui.theme.Yozora
 
@@ -70,6 +76,8 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
     var isSeeking by remember(player) { mutableStateOf(false) }
     var positionMs by remember(player) { mutableStateOf(0L) }
     var durationMs by remember(player) { mutableStateOf(0L) }
+    var currentTracks by remember(player) { mutableStateOf(player.currentTracks) }
+    var trackPicker by remember(player) { mutableStateOf<TrackPickerType?>(null) }
     val mediaItem = remember(video) {
         val defaultSubtitleIndex = video.subtitles.indexOfFirst { it.language.isEnglishSubtitle() }
             .takeIf { it >= 0 } ?: video.subtitles.indices.firstOrNull()
@@ -108,6 +116,10 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
             override fun onIsPlayingChanged(isPlayingNow: Boolean) {
                 isPlaying = isPlayingNow
             }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                currentTracks = tracks
+            }
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
@@ -130,7 +142,27 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
                 ) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
-                        factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = false } },
+                        factory = {
+                            PlayerView(it).apply {
+                                this.player = player
+                                useController = false
+                                subtitleView?.apply {
+                                    setApplyEmbeddedStyles(false)
+                                    setApplyEmbeddedFontSizes(false)
+                                    setStyle(
+                                        CaptionStyleCompat(
+                                            AndroidColor.WHITE,
+                                            AndroidColor.argb(0xD9, 0, 0, 0),
+                                            AndroidColor.TRANSPARENT,
+                                            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                                            AndroidColor.BLACK,
+                                            null,
+                                        ),
+                                    )
+                                    setBottomPaddingFraction(0.08f)
+                                }
+                            }
+                        },
                         update = { it.player = player; it.useController = false },
                     )
                     Column(
@@ -146,30 +178,37 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
                             )
                             .padding(horizontal = 24.dp, vertical = 12.dp),
                     ) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = onBack) {
-                                Text("‹  Back", color = androidx.compose.ui.graphics.Color.White)
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = onBack) {
+                                    Text("‹  Back", color = androidx.compose.ui.graphics.Color.White)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(title, color = androidx.compose.ui.graphics.Color.White, maxLines = 1)
+                                    Text(
+                                        video.qualityWithServer(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
+                                        maxLines = 1,
+                                    )
+                                }
                             }
-                            Column(Modifier.weight(1f)) {
-                                Text(title, color = androidx.compose.ui.graphics.Color.White, maxLines = 1)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Text(
-                                    video.quality,
+                                    video.playerAudioSummary(),
+                                    Modifier.weight(0.38f),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
+                                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f),
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    video.playerSubtitleSummary(),
+                                    Modifier.weight(0.62f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f),
+                                    maxLines = 1,
                                 )
                             }
-                            val audioSummary = video.audioLanguages.mapNotNull(String::playerLanguageName)
-                                .distinct().joinToString().ifBlank { "Audio unknown" }
-                            val softSubtitles = video.subtitles.mapNotNull { it.language.playerLanguageName() }.distinct()
-                            Text(
-                                "$audioSummary · " + when {
-                                    softSubtitles.isNotEmpty() -> "Soft-sub · ${softSubtitles.joinToString()}"
-                                    video.quality.hasHardSubMarker() -> "Hard-sub marked"
-                                    else -> "No soft-sub · hard-sub unknown"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
-                            )
                         }
                         Spacer(Modifier.weight(1f))
                         Row(
@@ -211,17 +250,106 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
                                 valueRange = 0f..durationMs.coerceAtLeast(1L).toFloat(),
                             )
                             Text(formatPlayerTime(durationMs), color = androidx.compose.ui.graphics.Color.White)
-                            TextButton(onClick = {
-                                TrackSelectionDialogBuilder(context, "Audio track", player, C.TRACK_TYPE_AUDIO).build().show()
-                            }) { Text("Audio") }
-                            TextButton(onClick = {
-                                TrackSelectionDialogBuilder(context, "Subtitles", player, C.TRACK_TYPE_TEXT).build().show()
-                            }) { Text("Subtitles") }
+                            TextButton(onClick = { trackPicker = TrackPickerType.Audio }) { Text("Audio") }
+                            TextButton(onClick = { trackPicker = TrackPickerType.Subtitles }) { Text("Subtitles") }
                         }
                     }
                 }
             }
         }
+    }
+    trackPicker?.let { type ->
+        TrackPickerDialog(
+            type = type,
+            tracks = currentTracks,
+            onSelect = { choice ->
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(type.trackType, false)
+                    .setOverrideForType(TrackSelectionOverride(choice.group.mediaTrackGroup, choice.trackIndex))
+                    .build()
+                trackPicker = null
+            },
+            onAutomatic = {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(type.trackType, false)
+                    .clearOverridesOfType(type.trackType)
+                    .build()
+                trackPicker = null
+            },
+            onOff = {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+                trackPicker = null
+            },
+            onDismiss = { trackPicker = null },
+        )
+    }
+}
+
+private enum class TrackPickerType(val title: String, val trackType: Int) {
+    Audio("Audio track", C.TRACK_TYPE_AUDIO),
+    Subtitles("Subtitles", C.TRACK_TYPE_TEXT),
+}
+
+private data class PlayerTrackChoice(
+    val group: Tracks.Group,
+    val trackIndex: Int,
+    val title: String,
+    val selected: Boolean,
+)
+
+@Composable
+private fun TrackPickerDialog(
+    type: TrackPickerType,
+    tracks: Tracks,
+    onSelect: (PlayerTrackChoice) -> Unit,
+    onAutomatic: () -> Unit,
+    onOff: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val choices = tracks.groups.flatMap { group ->
+        if (group.type != type.trackType) return@flatMap emptyList()
+        (0 until group.length).filter(group::isTrackSupported).map { index ->
+            val format = group.getTrackFormat(index)
+            val language = format.language?.takeIf { it.isNotBlank() && it != "und" }?.playerLanguageName()
+            PlayerTrackChoice(
+                group = group,
+                trackIndex = index,
+                title = format.label?.takeIf(String::isNotBlank) ?: language ?: "Track ${index + 1}",
+                selected = group.isTrackSelected(index),
+            )
+        }
+    }
+    val automaticSelected = choices.none(PlayerTrackChoice::selected)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(type.title) },
+        text = {
+            Column {
+                TrackPickerOption("Automatic", automaticSelected, onAutomatic)
+                if (type == TrackPickerType.Subtitles) TrackPickerOption("Off", false, onOff)
+                if (choices.isEmpty()) {
+                    Text("No selectable tracks were reported by this video.")
+                } else {
+                    choices.forEach { choice ->
+                        TrackPickerOption(choice.title, choice.selected, { onSelect(choice) })
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
+}
+
+@Composable
+private fun TrackPickerOption(title: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Text(title, modifier = Modifier.weight(1f), maxLines = 2)
     }
 }
 
@@ -247,7 +375,46 @@ private fun String.playerLanguageName(): String? = when (trim().lowercase().repl
     else -> trim().takeIf(String::isNotBlank)
 }
 
-private fun String.hasHardSubMarker(): Boolean = Regex("\\bhard[ -]?sub(?:bed)?\\b", RegexOption.IGNORE_CASE).containsMatchIn(this)
+private fun String.hasHardSubMarker(): Boolean = Regex(
+    "\\b(?:hard[ -]?sub(?:bed)?|hardcoded|burned[ -]?in)\\b|\\bhcsub\\b",
+    RegexOption.IGNORE_CASE,
+).containsMatchIn(this)
+
+private fun AnimeVideo.sourceTagText(): String = listOfNotNull(serverName, quality).joinToString(" ")
+
+private fun AnimeVideo.playerAudioSummary(): String {
+    val languages = audioLanguages.mapNotNull(String::playerLanguageName).distinct().take(2)
+    val tags = sourceTagText()
+    val isDub = tags.containsMarker("dub", "dubbed")
+    return when {
+        languages.isNotEmpty() && isDub -> "Dub audio · ${languages.joinToString()}"
+        languages.isNotEmpty() -> "Audio · ${languages.joinToString()}"
+        isDub -> "Dub · audio language not reported"
+        else -> "Audio language not reported by source"
+    }
+}
+
+private fun AnimeVideo.playerSubtitleSummary(): String {
+    val languages = subtitles.mapNotNull { it.language.playerLanguageName() }.distinct().take(2)
+    val tags = sourceTagText()
+    return when {
+        tags.hasHardSubMarker() && languages.isNotEmpty() -> "Hard-sub marked · soft tracks ${languages.joinToString()}"
+        tags.hasHardSubMarker() -> "Hard-sub marked by source · no selectable soft track"
+        languages.isNotEmpty() -> "Soft-sub · ${languages.joinToString()} · hard-sub not indicated"
+        tags.containsMarker("soft-sub", "soft sub", "softsub") -> "Soft-sub version · no selectable track provided"
+        tags.containsMarker("sub", "subbed") -> "Sub version · no soft track · hard-sub not indicated"
+        else -> "No selectable soft-sub track · hard-sub not indicated"
+    }
+}
+
+private fun String.containsMarker(vararg markers: String): Boolean = markers.any { marker ->
+    Regex("\\b${Regex.escape(marker)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(this)
+}
+
+private fun AnimeVideo.qualityWithServer(): String {
+    val server = serverName?.trim().orEmpty()
+    return if (server.isBlank() || quality.startsWith(server, ignoreCase = true)) quality else "$server · $quality"
+}
 
 private fun formatPlayerTime(milliseconds: Long): String {
     val totalSeconds = milliseconds.coerceAtLeast(0L) / 1_000L

@@ -71,6 +71,7 @@ data class AnimeSourceTitle(
 data class AnimeVideo(
     val url: String,
     val quality: String,
+    val serverName: String? = null,
     val videoType: String? = null,
     val headers: Map<String, String> = emptyMap(),
     val subtitles: List<AnimeSubtitle> = emptyList(),

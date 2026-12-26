@@ -98,7 +98,7 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
             name = episodeUrl
         }
         @Suppress("DEPRECATION")
-        val candidates = if (animeSource is AnimeHttpSource) {
+        val candidates: List<Pair<Video, String?>> = if (animeSource is AnimeHttpSource) {
             val hosters = try {
                 animeSource.getHosterList(episode)
             } catch (error: Exception) {
@@ -106,25 +106,28 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
                 emptyList()
             }
             if (hosters.isEmpty()) {
-                animeSource.getVideoList(episode)
+                animeSource.getVideoList(episode).map { it to null }
             } else {
                 hosters.flatMap { hoster ->
-                    hoster.videoList ?: run {
+                    (hoster.videoList ?: run {
                         if (hoster.hosterName == "no_hoster_list") animeSource.getVideoList(episode)
                         else animeSource.getVideoList(hoster)
+                    }).map { video ->
+                        video to hoster.hosterName.takeUnless { it.isBlank() || it == "no_hoster_list" }
                     }
                 }
             }
         } else {
-            animeSource.getVideoList(episode)
+            animeSource.getVideoList(episode).map { it to null }
         }
 
-        candidates.mapNotNull { candidate ->
+        candidates.mapNotNull { (candidate, hosterName) ->
             val resolved = resolveVideo(animeSource, candidate)
             resolved.videoUrl.takeIf(String::isNotBlank)?.takeUnless { it == "null" }?.let { url ->
                 AnimeVideo(
                     url = playerStreamUrl(url),
                     quality = resolved.videoTitle.ifBlank { "Unknown quality" },
+                    serverName = hosterName,
                     videoType = if (isExtensionProxyUrl(url)) MimeTypes.APPLICATION_M3U8 else null,
                     headers = videoRequestHeaders(animeSource, resolved, episodeUrl),
                     subtitles = resolved.subtitleTracks.map { track ->
@@ -137,7 +140,7 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
                     audioLanguages = resolved.audioTracks.map { it.lang }.filter(String::isNotBlank).distinct(),
                 )
             }
-        }
+        }.distinctBy { it.url to it.headers }
     }
 
     private suspend fun resolveVideo(source: AnimeSource, video: Video): Video {
