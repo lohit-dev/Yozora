@@ -51,12 +51,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro",
-            )
+            // Disabled because dynamically loaded anime extension APKs resolve Kotlin,
+            // Coroutines, Serialization, and shared API classes directly from the host APK.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
     compileOptions {
