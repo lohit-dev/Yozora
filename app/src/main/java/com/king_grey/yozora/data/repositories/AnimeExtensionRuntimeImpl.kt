@@ -95,6 +95,7 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
             url = episodeUrl
             name = episodeUrl
         }
+        @Suppress("DEPRECATION")
         val candidates = if (animeSource is AnimeHttpSource) {
             val hosters = runCatching { animeSource.getHosterList(episode) }.getOrElse { emptyList() }
             if (hosters.isEmpty()) {

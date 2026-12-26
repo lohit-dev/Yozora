@@ -46,6 +46,9 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 
 private val TimeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -67,6 +70,8 @@ fun EpisodeRow(
 ) {
     val c = Yozora.colors
     val haptics = LocalHapticFeedback.current
+    // Only what has not aired yet can be reminded about. Derived, so the row does not redraw every second.
+    val upcoming by remember(episode.airsAt) { derivedStateOf { now.value.isBefore(episode.airsAt) } }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -115,6 +120,7 @@ fun EpisodeRow(
         // A sibling of the row, drawn after it, so the row's own tap can never take the bell's touch. Material 3 toggle button: the bell turns into a check with a small pop when the reminder is set.
         FilledIconToggleButton(
             checked = reminded,
+            enabled = upcoming || reminded,
             onCheckedChange = { on ->
                 haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
                 onToggleReminder()
@@ -125,6 +131,8 @@ fun EpisodeRow(
                 contentColor = c.text,
                 checkedContainerColor = c.btn,
                 checkedContentColor = c.onBtn,
+                disabledContainerColor = c.surface2.copy(alpha = 0.5f),
+                disabledContentColor = c.text2.copy(alpha = 0.5f),
             ),
         ) {
             AnimatedContent(

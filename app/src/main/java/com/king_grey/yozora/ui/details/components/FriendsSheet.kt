@@ -25,8 +25,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,7 +102,10 @@ private data class Placed(val friend: Friend, val x: Dp, val row: Int)
 @Composable
 fun FriendsSheet(friends: List<Friend>, onDismiss: () -> Unit) {
     val c = Yozora.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     val rated = remember(friends) { friends.filter { it.score != null }.sortedByDescending { it.score } }
     val unrated = remember(friends) { friends.filter { it.score == null } }
     var selectedId by rememberSaveable { mutableStateOf((rated.firstOrNull() ?: friends.first()).id) }

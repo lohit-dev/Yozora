@@ -53,6 +53,7 @@ import com.king_grey.yozora.ui.settings.components.SettingsTopBar
 import com.king_grey.yozora.ui.settings.components.SwitchRow
 import com.king_grey.yozora.ui.theme.Yozora
 import java.util.Locale
+import com.king_grey.yozora.ui.components.rememberAskToNotify
 
 /**
  * Playback and download settings only mean something once there is a source that can play video.
@@ -84,6 +85,11 @@ fun SettingsScreen(
     val stats by accountViewModel.stats.collectAsState()
     val syncing by accountViewModel.syncing.collectAsState()
     val context = LocalContext.current
+    val askToNotify = rememberAskToNotify()
+    fun setNotify(toggle: Toggle, on: Boolean) {
+        if (on) askToNotify()
+        settingsViewModel.setToggle(toggle, on)
+    }
     val version = remember {
         try {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -170,17 +176,17 @@ fun SettingsScreen(
                         SwitchRow(
                             stringResource(R.string.settings_new_episodes), stringResource(R.string.settings_new_episodes_note), R.drawable.ic_bell,
                             settings.isOn(Toggle.NewEpisodes),
-                        ) { settingsViewModel.setToggle(Toggle.NewEpisodes, it) }
+                        ) { setNotify(Toggle.NewEpisodes, it) }
                         RowDivider(afterIcon = true)
                         SwitchRow(
                             stringResource(R.string.settings_season_starts), stringResource(R.string.settings_season_starts_note), R.drawable.ic_schedule,
                             settings.isOn(Toggle.SeasonStarts),
-                        ) { settingsViewModel.setToggle(Toggle.SeasonStarts, it) }
+                        ) { setNotify(Toggle.SeasonStarts, it) }
                         RowDivider(afterIcon = true)
                         SwitchRow(
                             stringResource(R.string.settings_reminders), stringResource(R.string.settings_reminders_note), R.drawable.ic_star,
                             settings.isOn(Toggle.Reminders),
-                        ) { settingsViewModel.setToggle(Toggle.Reminders, it) }
+                        ) { setNotify(Toggle.Reminders, it) }
                         RowDivider(afterIcon = true)
                         LinkRow(stringResource(R.string.settings_all_notifications), onOpenNotifications, stringResource(R.string.settings_all_notifications_note), R.drawable.ic_bell)
                     }

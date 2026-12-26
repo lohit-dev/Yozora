@@ -70,6 +70,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
+import com.king_grey.yozora.ui.components.rememberAskToNotify
 
 private val MonthYear = DateTimeFormatter.ofPattern("MMM yyyy")
 
@@ -90,6 +91,7 @@ fun ScheduleScreen(
     val state by viewModel.state.collectAsState()
     // Kept as State (no "by") so only the countdown lines read it, not this whole screen.
     val now = viewModel.now.collectAsState()
+    val askToNotify = rememberAskToNotify()
 
     Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
         // A new week (midnight on the last day) starts a fresh pager on today.
@@ -98,7 +100,10 @@ fun ScheduleScreen(
                 state = state,
                 now = now,
                 zone = viewModel.zone,
-                onToggleReminder = viewModel::toggleReminder,
+                onToggleReminder = { episode ->
+                    if (episode.id !in state.reminders) askToNotify()
+                    viewModel.toggleReminder(episode)
+                },
                 onRefresh = viewModel::refresh,
                 onOpenTitle = onOpenTitle,
             )

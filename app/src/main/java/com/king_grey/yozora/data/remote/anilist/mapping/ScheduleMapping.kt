@@ -17,6 +17,9 @@ fun List<AiringSlot>.groupedByDay(days: List<LocalDate>, zone: ZoneId): Map<Loca
     return days.associateWith { byDay[it].orEmpty() }
 }
 
+/** The same slots as a flat list, with the same ones left out. */
+fun List<AiringSlot>.toEpisodes(): List<AiringEpisode> = mapNotNull { it.toEpisode() }
+
 private fun AiringSlot.toEpisode(): AiringEpisode? {
     val media = media?.takeUnless { it.isAdult } ?: return null
     val title = media.title.display ?: return null

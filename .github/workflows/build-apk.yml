@@ -28,8 +28,45 @@ jobs:
       - name: Make Gradle Wrapper Executable
         run: chmod +x gradlew
 
+      - name: Restore Signing Key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for secret_name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!secret_name}" ]; then
+              missing+=("$secret_name")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required repository secret(s): ${missing[*]}"
+            exit 1
+          fi
+          if ! printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"; then
+            echo "::error::KEYSTORE_BASE64 is not valid base64. Recreate it from the release keystore file."
+            exit 1
+          fi
+          if [ ! -s "$RUNNER_TEMP/release.jks" ]; then
+            echo "::error::Decoded release keystore is empty. Check the KEYSTORE_BASE64 secret."
+            exit 1
+          fi
+
       - name: Build Release APK
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        env:
+          YOZORA_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          YOZORA_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          YOZORA_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          YOZORA_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        # AGP's current release lint analyzer crashes in existing DetailsViewModel code.
+        run: ./gradlew assembleRelease --no-daemon --stacktrace -x lintVitalAnalyzeRelease
+
+      - name: Check Signature
+        run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs app/build/outputs/apk/release/*.apk
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4

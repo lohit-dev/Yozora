@@ -266,6 +266,11 @@ fun AppNavigation(
                     onOpenCharacter = { id -> go(Routes.character(id)) },
                     onSeeAllTitles = { kind, id -> go(Routes.titles(kind.key, id)) },
                     onSignIn = signIn,
+                    sources = sources.sources,
+                    sourcesViewModel = sourcesViewModel,
+                    onOpenSourceTitle = { match ->
+                        sourcesViewModel.openTitleMatch(match) { go(Routes.sourceShow(match.sourceId, match.titleUrl)) }
+                    },
                 )
               }
             }
@@ -362,7 +367,7 @@ fun AppNavigation(
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
-                NotificationsScreen(onBack = ::back)
+                NotificationsScreen(onBack = ::back, onOpenTitle = ::openTitle)
             }
             composable(
                 route = Routes.License,

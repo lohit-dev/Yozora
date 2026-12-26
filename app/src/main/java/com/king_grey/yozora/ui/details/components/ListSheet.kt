@@ -26,7 +26,8 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -76,7 +77,10 @@ fun ListSheet(
     onDismiss: () -> Unit,
 ) {
     val c = Yozora.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var status by remember(entry) { mutableStateOf(entry?.status ?: details.defaultStatus()) }
     var progress by remember(entry) { mutableIntStateOf(entry?.progress ?: 0) }
     var score by remember(entry) { mutableStateOf(entry?.score?.toInt()?.takeIf { it in 1..10 }) }

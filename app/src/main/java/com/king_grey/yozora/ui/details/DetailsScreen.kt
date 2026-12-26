@@ -3,6 +3,7 @@ package com.king_grey.yozora.ui.details
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.produceState
 import kotlinx.coroutines.launch
 import androidx.core.content.FileProvider
 import android.content.ClipData
@@ -116,6 +117,9 @@ import com.king_grey.yozora.ui.theme.LocalYozoraColors
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.sources.AnimeSourcesViewModel
+import com.king_grey.yozora.ui.sources.SourceTitleMatch
+import com.king_grey.yozora.ui.sources.SourceUi
 import com.king_grey.yozora.ui.theme.YozoraText
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -134,6 +138,9 @@ fun DetailsScreen(
     onOpenCharacter: (Long) -> Unit,
     onSeeAllTitles: (TitleList, Long) -> Unit,
     onSignIn: () -> Unit,
+    sources: List<SourceUi>,
+    sourcesViewModel: AnimeSourcesViewModel,
+    onOpenSourceTitle: (SourceTitleMatch) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailsViewModel = hiltViewModel(),
 ) {
@@ -143,6 +150,10 @@ fun DetailsScreen(
     var trailerPlaying by remember { mutableStateOf(false) }
     val uri = LocalUriHandler.current
     val details = ui.fetch.value
+    val enabledSourceIds = remember(sources) { sources.filter { it.enabled }.mapTo(mutableSetOf()) { it.id } }
+    val sourceMatches by produceState(emptyList<SourceTitleMatch>(), details?.id, enabledSourceIds) {
+        value = if (details == null) emptyList() else sourcesViewModel.findTitleMatches(details.title, enabledSourceIds)
+    }
     val actions = Actions(
         onOpenTitle = onOpenTitle,
         onOpenGenre = onOpenGenre,
@@ -159,7 +170,7 @@ fun DetailsScreen(
         onStopTrailer = { trailerPlaying = false },
     )
     BackHandler(enabled = trailerPlaying) { trailerPlaying = false }
-    DetailsContent(ui, trailerPlaying, onBack, actions, viewModel::retry, modifier)
+    DetailsContent(ui, sourceMatches, onOpenSourceTitle, trailerPlaying, onBack, actions, viewModel::retry, modifier)
     if (sheetOpen && details != null && ui.signedIn) {
         ListSheet(
             details = details,
@@ -192,6 +203,8 @@ private enum class Phase { Loading, Failed, Ready }
 @Composable
 private fun DetailsContent(
     ui: DetailsUiState,
+    sourceMatches: List<SourceTitleMatch>,
+    onOpenSourceTitle: (SourceTitleMatch) -> Unit,
     trailerPlaying: Boolean,
     onBack: () -> Unit,
     actions: Actions,
@@ -222,7 +235,7 @@ private fun DetailsContent(
         if (phase == Phase.Ready && trailerPlaying) {
             // Crossfade draws its content in an animated graphics layer. WebView video uses a separate surface and can
             // stay black when that surface is placed under the layer, even though the player UI and audio work.
-            details?.let { Body(it, ui.entry, ui.friends, actions, overscroll, page, button, listState, trailerPlaying = true) }
+            details?.let { Body(it, ui.entry, ui.friends, sourceMatches, onOpenSourceTitle, actions, overscroll, page, button, listState, trailerPlaying = true) }
         } else {
             Crossfade(
                 targetState = phase,
@@ -241,7 +254,7 @@ private fun DetailsContent(
                         )
                     }
                     // `details` is null only while another phase is fading out, so the last one is kept on screen by Crossfade.
-                    Phase.Ready -> details?.let { Body(it, ui.entry, ui.friends, actions, overscroll, page, button, listState, trailerPlaying = false) }
+                    Phase.Ready -> details?.let { Body(it, ui.entry, ui.friends, sourceMatches, onOpenSourceTitle, actions, overscroll, page, button, listState, trailerPlaying = false) }
                 }
             }
         }
@@ -310,6 +323,8 @@ private fun Body(
     details: TitleDetails,
     entry: LibraryEntry?,
     friends: List<Friend>,
+    sourceMatches: List<SourceTitleMatch>,
+    onOpenSourceTitle: (SourceTitleMatch) -> Unit,
     actions: Actions,
     overscroll: RubberBandOverscroll,
     page: Color,
@@ -344,11 +359,11 @@ private fun Body(
             }
         }
         item(key = "facts") { Facts(details, friends, Modifier.padding(horizontal = Space.Page).padding(top = 18.dp)) }
-        if (details.watch.isNotEmpty()) {
+        if (sourceMatches.isNotEmpty() || details.watch.isNotEmpty()) {
             item(key = "watch") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_where_to_watch))
-                    WatchLinks(details, Modifier.padding(top = Space.Header))
+                    WatchLinks(details, sourceMatches, onOpenSourceTitle, Modifier.padding(top = Space.Header))
                 }
             }
         }
@@ -419,12 +434,20 @@ private const val ShelfSize = 10
 
 /** Chips for each site AniList knows the show is on; each hands its link to the system. */
 @Composable
-private fun WatchLinks(details: TitleDetails, modifier: Modifier = Modifier) {
+private fun WatchLinks(
+    details: TitleDetails,
+    sourceMatches: List<SourceTitleMatch>,
+    onOpenSourceTitle: (SourceTitleMatch) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val uri = LocalUriHandler.current
     Row(
         modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        sourceMatches.forEach { match ->
+            YozoraFilterChip(label = match.sourceName, selected = false, onClick = { onOpenSourceTitle(match) })
+        }
         details.watch.forEach { link -> YozoraFilterChip(label = link.site, selected = false, onClick = { uri.openUri(link.url) }) }
     }
 }

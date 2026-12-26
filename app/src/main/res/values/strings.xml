@@ -214,7 +214,7 @@
     <string name="settings_new_episodes">New episodes</string>
     <string name="settings_new_episodes_note">For titles in Watching</string>
     <string name="settings_season_starts">Season starts</string>
-    <string name="settings_season_starts_note">When a new season goes live</string>
+    <string name="settings_season_starts_note">When a show in Planning airs its first episode</string>
     <string name="settings_reminders">Reminders</string>
     <string name="settings_reminders_note">Only what you set yourself</string>
     <string name="settings_sync">Sync</string>
@@ -255,7 +255,7 @@
     <string name="notifications_seasons">Seasons</string>
     <string name="notifications_reminders">Reminders</string>
     <string name="notifications_empty">Nothing yet</string>
-    <string name="notifications_empty_note">New episodes and seasons will show up here.</string>
+    <string name="notifications_empty_note">Aired episodes and your reminders will show up here.</string>
     <string name="downloads_title">Downloads</string>
     <string name="downloads_quality">QUALITY</string>
     <string name="downloads_of">of %1$s</string>
@@ -376,6 +376,9 @@
     <string name="catalog_install">Install</string>
     <string name="catalog_installing">Installing…</string>
     <string name="catalog_installed">Installed</string>
+    <string name="notification_aired">Episode %1$d has aired</string>
+    <string name="notifications_blocked">Notifications are off</string>
+    <string name="notifications_blocked_note">Turn them on in your phone\'s settings</string>
     <string name="show_counts">%1$d episodes · %2$d watched</string>
     <string name="show_playing_from">PLAYING FROM</string>
     <string name="show_episode">%1$d. %2$s</string>

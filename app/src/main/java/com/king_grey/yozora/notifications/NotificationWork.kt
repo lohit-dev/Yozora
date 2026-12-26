@@ -1,0 +1,149 @@
+package com.king_grey.yozora.notifications
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import com.king_grey.yozora.data.models.AiringEpisode
+import com.king_grey.yozora.data.models.NotificationKind
+import com.king_grey.yozora.data.models.Toggle
+import com.king_grey.yozora.data.models.WatchStatus
+import com.king_grey.yozora.data.models.notificationsFor
+import com.king_grey.yozora.data.models.toNotification
+import com.king_grey.yozora.data.repositories.LibraryRepository
+import com.king_grey.yozora.data.repositories.NotificationRepository
+import com.king_grey.yozora.data.repositories.SettingsRepository
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import java.io.IOException
+import java.time.Clock
+import java.time.Duration
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import kotlinx.coroutines.flow.first
+
+private const val SlotKey = "slot"
+private fun reminderWork(id: Long) = "reminder-$id"
+
+/** Queues the background work: a check every hour, and one job per reminder. Both survive a restart of the phone. */
+class NotificationScheduler @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val clock: Clock,
+) {
+    fun startChecking() {
+        val request = PeriodicWorkRequestBuilder<AiringCheckWorker>(1, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniquePeriodicWork("airing-check", ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    /** Fires when [episode] airs. Android may delay it a few minutes to save battery. */
+    fun schedule(episode: AiringEpisode) {
+        val delay = Duration.between(clock.instant(), episode.airsAt).toMillis().coerceAtLeast(0)
+        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .setInputData(workDataOf(SlotKey to episode.id))
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(reminderWork(episode.id), ExistingWorkPolicy.REPLACE, request)
+    }
+
+    fun cancel(id: Long) {
+        WorkManager.getInstance(context).cancelUniqueWork(reminderWork(id))
+    }
+}
+
+/** What the workers need from Hilt; WorkManager builds them itself. */
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface NotificationEntryPoint {
+    fun notifications(): NotificationRepository
+    fun settings(): SettingsRepository
+    fun library(): LibraryRepository
+    fun airing(): AiringSource
+    fun notifier(): Notifier
+    fun scheduler(): NotificationScheduler
+    fun clock(): Clock
+}
+
+private fun Context.entryPoint() =
+    EntryPointAccessors.fromApplication(applicationContext, NotificationEntryPoint::class.java)
+
+/** Lists and announces what aired since the last check, and moves reminders whose air time has changed. */
+class AiringCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result = try {
+        val app = applicationContext.entryPoint()
+        announceAired(app)
+        moveReminders(app)
+        Result.success()
+    } catch (_: IOException) {
+        Result.retry()
+    }
+
+    private suspend fun announceAired(app: NotificationEntryPoint) {
+        val now = app.clock().instant()
+        // The first run only notes the time, so installing the app does not announce old episodes.
+        val last = app.notifications().lastCheck() ?: return app.notifications().setLastCheck(now)
+        val settings = app.settings().settings.first()
+        val newEpisodes = settings.isOn(Toggle.NewEpisodes)
+        val seasonStarts = settings.isOn(Toggle.SeasonStarts)
+        if (newEpisodes || seasonStarts) {
+            val entries = app.library().current(refresh = true)
+            fun idsOn(status: WatchStatus) = entries.filter { it.status == status }.mapTo(HashSet()) { it.id }
+            val watching = if (newEpisodes) idsOn(WatchStatus.Watching) else emptySet<Long>()
+            val planning = if (seasonStarts) idsOn(WatchStatus.Planning) else emptySet<Long>()
+            val from = maxOf(last, now - MaxLookBack)
+            val aired = app.airing().between(watching + planning, from, now)
+            app.notifications().add(notificationsFor(aired, watching, planning)).forEach(app.notifier()::post)
+        }
+        app.notifications().setLastCheck(now)
+    }
+
+    private suspend fun moveReminders(app: NotificationEntryPoint) {
+        val reminders = app.notifications().reminders.first()
+        if (reminders.isEmpty()) return
+        val now = app.clock().instant()
+        val titles = reminders.values.mapTo(HashSet()) { it.titleId }
+        app.airing().between(titles, now, now + LookAhead).forEach { fresh ->
+            val saved = reminders[fresh.id] ?: return@forEach
+            if (saved.airsAt != fresh.airsAt) {
+                app.notifications().setReminder(fresh)
+                app.scheduler().schedule(fresh)
+            }
+        }
+    }
+
+    private companion object {
+        /** After a long time offline, only the last few days are worth telling about. */
+        val MaxLookBack: Duration = Duration.ofDays(3)
+        val LookAhead: Duration = Duration.ofDays(14)
+    }
+}
+
+/** Runs when a reminded episode airs. */
+class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        val app = applicationContext.entryPoint()
+        val id = inputData.getLong(SlotKey, -1)
+        val episode = app.notifications().reminders.first()[id] ?: return Result.success()
+        if (app.settings().settings.first().isOn(Toggle.Reminders)) {
+            app.notifications().add(listOf(episode.toNotification(NotificationKind.Reminder)))
+                .forEach(app.notifier()::post)
+        }
+        app.notifications().removeReminder(id)
+        return Result.success()
+    }
+}

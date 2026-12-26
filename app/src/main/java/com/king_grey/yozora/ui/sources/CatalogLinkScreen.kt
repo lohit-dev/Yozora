@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +30,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -129,6 +134,20 @@ fun CatalogLinkScreen(
 @Composable
 private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () -> Unit, enabled: Boolean) {
     val c = Yozora.colors
+    val field = rememberTextFieldState(url)
+    LaunchedEffect(url) {
+        if (field.text.toString() != url) {
+            field.setTextAndPlaceCursorAtEnd(url)
+        }
+    }
+    LaunchedEffect(field) {
+        snapshotFlow { field.text.toString() }
+            .collect { newUrl ->
+                if (newUrl != url) {
+                    onUrlChange(newUrl)
+                }
+            }
+    }
     Surface(
         modifier = Modifier.fillMaxWidth().height(52.dp),
         shape = RoundedCornerShape(16.dp),
@@ -137,23 +156,26 @@ private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () ->
     ) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_link), contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
-            BasicTextField(
-                value = url,
-                onValueChange = onUrlChange,
-                modifier = Modifier.weight(1f),
-                enabled = enabled,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.text),
-                cursorBrush = SolidColor(c.text),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
-                keyboardActions = KeyboardActions(onGo = { onCheck() }),
-                decorationBox = { field ->
-                    if (url.isEmpty()) Text(stringResource(R.string.catalog_hint), style = MaterialTheme.typography.bodyMedium, color = c.text2, maxLines = 1)
-                    field()
-                },
-            )
-            if (url.isNotEmpty() && enabled) {
-                IconButton(onClick = { onUrlChange("") }) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (field.text.isEmpty()) {
+                    Text(stringResource(R.string.catalog_hint), style = MaterialTheme.typography.bodyMedium, color = c.text2, maxLines = 1)
+                }
+                BasicTextField(
+                    state = field,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = enabled,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.text),
+                    cursorBrush = SolidColor(c.text),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
+                    onKeyboardAction = { onCheck() },
+                )
+            }
+            if (field.text.isNotEmpty() && enabled) {
+                IconButton(onClick = {
+                    field.setTextAndPlaceCursorAtEnd("")
+                    onUrlChange("")
+                }) {
                     Icon(painterResource(R.drawable.ic_close), stringResource(R.string.library_search_clear), tint = c.text2, modifier = Modifier.size(20.dp))
                 }
             }

@@ -1,4 +1,4 @@
-@file:Suppress("FunctionName")
+@file:Suppress("FunctionName", "DEPRECATION")
 
 package eu.kanade.tachiyomi.network
 
@@ -17,8 +17,8 @@ fun Call.asObservableSuccess(): Observable<Response> = Observable.create { subsc
     val call = clone()
     subscriber.add(Subscriptions.create { call.cancel() })
     call.enqueue(object : okhttp3.Callback {
-        override fun onFailure(call: Call, error: IOException) {
-            if (!subscriber.isUnsubscribed) subscriber.onError(error)
+        override fun onFailure(call: Call, e: IOException) {
+            if (!subscriber.isUnsubscribed) subscriber.onError(e)
         }
 
         override fun onResponse(call: Call, response: Response) {
@@ -39,8 +39,8 @@ fun Call.asObservableSuccess(): Observable<Response> = Observable.create { subsc
 suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
-        override fun onFailure(call: Call, error: IOException) {
-            if (!continuation.isCancelled) continuation.resumeWithException(error)
+        override fun onFailure(call: Call, e: IOException) {
+            if (!continuation.isCancelled) continuation.resumeWithException(e)
         }
 
         override fun onResponse(call: Call, response: Response) {

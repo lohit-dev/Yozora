@@ -247,6 +247,7 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
     protected open fun latestUpdatesParse(response: Response): AnimesPage = throw UnsupportedOperationException()
 
     @Suppress("DEPRECATION")
+    @Deprecated("Use the combined suspend API instead", ReplaceWith("getAnimeEpisodeUpdate"))
     override suspend fun getAnimeDetails(anime: SAnime): SAnime {
         return fetchAnimeDetails(anime).awaitSingle()
     }
@@ -294,6 +295,7 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
      * @return the chapters for the manga.
      */
     @Suppress("DEPRECATION")
+    @Deprecated("Use the non-RxJava API instead", ReplaceWith("getEpisodeList"))
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
         return fetchEpisodeList(anime).awaitSingle()
     }
@@ -543,6 +545,7 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
      * @param episode the episode.
      * @return the videos for the episode.
      */
+    @Deprecated("Use the hoster version instead", ReplaceWith("getVideoList(hoster)"))
     override suspend fun getVideoList(episode: SEpisode): List<Video> {
         @Suppress("DEPRECATION")
         return fetchVideoList(episode).awaitSingle()

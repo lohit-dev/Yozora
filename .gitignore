@@ -30,6 +30,11 @@ local.properties
 .Trashes
 Thumbs.db
 
+# Release signing key: never commit it
+*.jks
+*.keystore
+keystore.properties
+
 # Kotlin
 .kotlin/
 

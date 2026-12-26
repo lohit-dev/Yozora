@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.king_grey.yozora.ui.details
 
 import androidx.lifecycle.SavedStateHandle

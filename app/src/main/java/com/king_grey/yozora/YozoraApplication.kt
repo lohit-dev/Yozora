@@ -8,14 +8,17 @@ import eu.kanade.tachiyomi.network.NetworkHelper
 import javax.inject.Inject
 import kotlinx.serialization.json.Json
 import uy.kohesive.injekt.Injekt
+import com.king_grey.yozora.notifications.NotificationScheduler
 
 @HiltAndroidApp
 class YozoraApplication : Application() {
     @Inject lateinit var extensionNetworkHelper: NetworkHelper
     @Inject lateinit var extensionJson: Json
+    @Inject lateinit var notificationScheduler: NotificationScheduler
 
     override fun onCreate() {
         super.onCreate()
+        notificationScheduler.startChecking()
         patchInjekt()
         Injekt.importModule(AnimeExtensionInjektModule(this, extensionNetworkHelper, extensionJson))
     }

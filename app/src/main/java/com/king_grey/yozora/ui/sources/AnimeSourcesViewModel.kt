@@ -46,6 +46,8 @@ data class AnimeSourcesUiState(
     val selectedVideo: AnimeVideo? = null,
 )
 
+data class SourceTitleMatch(val sourceId: String, val sourceName: String, val titleUrl: String, val query: String)
+
 @HiltViewModel
 class AnimeSourcesViewModel @Inject constructor(
     private val repository: AnimeExtensionRepository,
@@ -80,6 +82,48 @@ class AnimeSourcesViewModel @Inject constructor(
     }
 
     fun source(id: String): SourceUi? = mutableState.value.sources.firstOrNull { it.id == id }
+
+    suspend fun findTitleMatches(title: String, enabledSourceIds: Set<String>): List<SourceTitleMatch> {
+        val query = title.trim()
+        if (query.isBlank()) return emptyList()
+        val matches = mutableListOf<SourceTitleMatch>()
+        for (extension in installed.filterNot { it.packageName in failedPackages }) {
+            for (source in extension.sources) {
+                val sourceId = "${extension.packageName}|${source.id}"
+                if (sourceId !in enabledSourceIds) continue
+                runCatching {
+                    val found = withContext(Dispatchers.IO) { repository.search(extension, source, query) }
+                    searches[sourceId] = found
+                    queryBySource[sourceId] = query
+                    found
+                        .firstOrNull { normalizeTitle(it.title) == normalizeTitle(query) }
+                        ?.let { matches += SourceTitleMatch(sourceId, source.name, it.url, query) }
+                }
+            }
+        }
+        publish()
+        return matches
+    }
+
+    fun openTitleMatch(match: SourceTitleMatch, onLoaded: () -> Unit) {
+        val source = source(match.sourceId) ?: return
+        val target = resolveSource(match.sourceId) ?: return
+        viewModelScope.launch {
+            try {
+                val title = searches[match.sourceId]?.firstOrNull { it.url == match.titleUrl }
+                    ?: withContext(Dispatchers.IO) {
+                        repository.search(target.first, target.second, match.query)
+                            .firstOrNull { it.url == match.titleUrl }
+                    }
+                if (title != null) {
+                    searches[match.sourceId] = searches[match.sourceId].orEmpty().filterNot { it.url == title.url } + title
+                    loadEpisodes(match.sourceId, title.url, onLoaded)
+                }
+            } catch (error: Exception) {
+                mutableState.value = mutableState.value.copy(error = error.message ?: "Could not open source title")
+            }
+        }
+    }
 
     fun updateQuery(id: String, value: String) {
         queryBySource[id] = value
@@ -420,6 +464,8 @@ class AnimeSourcesViewModel @Inject constructor(
             }
         }
     }
+
+    private fun normalizeTitle(value: String): String = value.trim().lowercase().replace(Regex("\\s+"), " ")
 
     private companion object {
         val DisabledSources = stringPreferencesKey("disabled_anime_sources")

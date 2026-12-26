@@ -7,7 +7,7 @@ enum class Toggle(val key: String, val default: Boolean) {
     WifiOnly("wifi_only", true),
     NewEpisodes("notify_episodes", true),
     SeasonStarts("notify_seasons", true),
-    Reminders("notify_reminders", false),
+    Reminders("notify_reminders", true),
     RemoveWatched("remove_watched", true),
     DownloadNext("download_next", false),
     SubtitleBox("subtitle_box", false),

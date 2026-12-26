@@ -19,7 +19,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -28,7 +27,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
+import com.king_grey.yozora.data.repositories.NotificationRepository
+import com.king_grey.yozora.notifications.NotificationScheduler
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * What the Schedule screen draws: the whole week at once, one page per day.
@@ -53,6 +55,8 @@ private typealias Week = Map<LocalDate, List<AiringEpisode>>
 @HiltViewModel
 class ScheduleViewModel @Inject constructor(
     repository: ScheduleRepository,
+    private val notifications: NotificationRepository,
+    private val scheduler: NotificationScheduler,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -74,8 +78,8 @@ class ScheduleViewModel @Inject constructor(
         .map { it.atZone(zone).toLocalDate() }
         .distinctUntilChanged()
 
-    /** Taps on the bell: episode id to the new state. Wins over the saved state. */
-    private val reminderTaps = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
+    /** Airing slots with a reminder set. */
+    private val reminders: Flow<Set<Long>> = notifications.reminders.map { it.keys }
 
     private val pulls = RefreshRequests()
 
@@ -85,14 +89,14 @@ class ScheduleViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { days -> pulls.fetch { refresh -> repository.episodesIn(days, refresh) } }
 
-    val state: StateFlow<ScheduleUiState> = combine(today, week, reminderTaps) { current, week, taps ->
+    val state: StateFlow<ScheduleUiState> = combine(today, week, reminders) { current, week, reminded ->
         val byDay = week.value
         when {
             byDay != null -> ScheduleUiState(
                 today = current,
                 days = byDay.keys.toList(),
                 episodes = byDay,
-                reminders = byDay.values.flatten().filter { taps[it.id] ?: it.reminder }.mapTo(HashSet()) { it.id },
+                reminders = reminded,
                 loaded = true,
                 refreshing = week.refreshing,
             )
@@ -111,9 +115,14 @@ class ScheduleViewModel @Inject constructor(
     }
 
     fun toggleReminder(episode: AiringEpisode) {
-        reminderTaps.update { taps ->
-            val current = taps[episode.id] ?: episode.reminder
-            taps + (episode.id to !current)
+        viewModelScope.launch {
+            if (episode.id in notifications.reminders.first()) {
+                notifications.removeReminder(episode.id)
+                scheduler.cancel(episode.id)
+            } else if (episode.airsAt.isAfter(clock.instant())) {
+                notifications.setReminder(episode)
+                scheduler.schedule(episode)
+            }
         }
     }
 }

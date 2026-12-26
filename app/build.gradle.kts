@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,17 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
+
+// The release key is never committed. Locally it comes from keystore.properties in the project root;
+// on CI from environment variables. Without either, the release APK is built unsigned.
+val keystore = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+fun signingValue(property: String, variable: String): String? =
+    keystore.getProperty(property) ?: System.getenv(variable)?.takeIf { it.isNotBlank() }
+
+val releaseStore = signingValue("storeFile", "YOZORA_KEYSTORE_FILE")
 
 android {
     namespace = "com.king_grey.yozora"
@@ -24,8 +37,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseStore)
+                storePassword = signingValue("storePassword", "YOZORA_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "YOZORA_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "YOZORA_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
             isShrinkResources = false
             optimization {
@@ -58,6 +83,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.lottie.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)

@@ -121,15 +121,6 @@ private fun AiringRow(
         leadingContent = {
             Poster(url = episode.cover, radius = 12.dp, modifier = Modifier.size(width = 64.dp, height = 92.dp))
         },
-        headlineContent = {
-            Text(
-                text = episode.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 21.sp),
-                color = c.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
         supportingContent = {
             Text(
                 text = if (aired) {
@@ -151,7 +142,15 @@ private fun AiringRow(
                 modifier = Modifier.size(22.dp),
             )
         },
-    )
+    ) {
+        Text(
+            text = episode.title,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 21.sp),
+            color = c.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** "02:45": hours and minutes, which is all a once-a-minute clock can promise. */

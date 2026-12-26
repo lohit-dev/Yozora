@@ -1,58 +1,44 @@
 # Yozora 夜空
 
-A calm, dark-first anime streaming app for Android, built with Jetpack Compose.
+A calm, dark-first anime tracking and discovery app for Android, built with Jetpack Compose on top of
+[AniList](https://anilist.co).
+
+## Features
+
+- **Home, Search and genres:** browse what is airing, popular and upcoming, with filters.
+- **Show pages:** synopsis, trailer, cast and voice actors, related titles, and links to licensed places to watch.
+- **Library:** your AniList lists, with status, episode progress and score.
+- **Schedule:** the week's episodes in your time zone, with a countdown and reminders.
+- **Notifications:** new episodes of shows you are watching, first episodes of shows you plan to watch, and your
+  reminders.
+- **Appearance:** five dark themes, a choice of fonts and two navigation bar styles.
 
 ## Stack
 
 - Kotlin, Jetpack Compose, Material 3 (mapped onto Yozora's own colour roles)
-- Navigation Compose, AndroidX SplashScreen, DataStore (saved settings)
+- Navigation Compose, Hilt, DataStore
+- OkHttp, kotlinx.serialization, Coil
+- WorkManager for notifications
 - minSdk 26, targetSdk 37
 
 ## Structure
 
 ```
 app/src/main/java/com/king_grey/yozora/
-├── MainActivity.kt          Edge-to-edge, splash (held until settings load), theme host
-├── YozoraApplication.kt     Creates the AppContainer
 ├── data/
-│   ├── models/              UserSettings, NavStyle
-│   └── repositories/        SettingsRepository (DataStore)
-├── di/                      AppContainer: app-wide objects handed to ViewModel factories
-├── navigation/              AppDestination (routes, tabs), AppNavigation (NavHost), NavTransitions
-├── ui/
-│   ├── components/          Shared pieces: PillButton, Enter, fadeBottom, the two bottom bars
-│   ├── debug/               ThemeShowcase, a temporary screen for checking themes and fonts
-│   ├── onboarding/          OnboardingScreen, OnboardingSampleData, components/ (PosterWall)
-│   ├── placeholder/         Stand-in screen for tabs that are not built yet
-│   ├── settings/            AppearanceScreen, SettingsViewModel, components/ (cards, previews)
-│   └── theme/               Colour roles, the AppTheme options, fonts, type scale, motion
-└── utils/                   Refresh rate request, enum parsing
+│   ├── models/         Plain types: titles, library entries, settings, notifications
+│   ├── remote/         AniList client, queries, DTOs and mappings
+│   ├── local/          Saved account and offline snapshots
+│   └── repositories/   What the screens read from and write to
+├── di/                 Hilt modules
+├── navigation/         Routes, tabs, NavHost and transitions
+├── notifications/      Background checks, reminders and the system notifications
+├── ui/                 One folder per feature, plus components/ and theme/
+└── utils/              Small helpers
 ```
-
-Each feature folder under `ui/` holds its screen, its ViewModel and sample data, and a `components/`
-folder for the pieces that have their own file and preview.
 
 Screens read colours through `Yozora.colors` and text through `MaterialTheme.typography`
 or `YozoraText`. They never use raw hex values.
-
-## Themes
-
-`AppTheme`: Black (default), Midnight, Dusk, Forest and Ember. Switching fades every colour role.
-All five palettes are checked for WCAG AA text contrast in `PaletteContrastTest`.
-
-Icons are vector drawables in `res/drawable` (`ic_*.xml`), tinted at the call site.
-
-## Fonts
-
-| Font | Use | File |
-| --- | --- | --- |
-| Geist (variable) | UI text by default | `geist.ttf` |
-| Geist Mono (variable) | Numbers, timers, episode counters | `geist_mono.ttf` |
-| Shippori Mincho | Wordmark and quiet moments | `shippori_mincho_{regular,medium,semibold,bold,extrabold}.ttf` |
-| Anton | Outlined rank numerals | `anton_regular.ttf` |
-| Inter, Roboto, System | Optional faces for text and numbers, picked in Appearance | `inter.ttf`, `roboto.ttf`, `roboto_mono.ttf`, system default |
-
-The font files in `res/font` are the downloaded families renamed to lowercase snake_case, which Android requires for resource names. The SIL OFL licences are kept in `licenses/fonts/`.
 
 ## Build and test
 
@@ -61,13 +47,62 @@ The font files in `res/font` are the downloaded families renamed to lowercase sn
 ./gradlew test
 ```
 
-## Navigation style
+## Sign-in
 
-Appearance lets you pick the bottom bar: `NavStyle.Flat` (the design's bar) or `NavStyle.Material3`
-(stock NavigationBar with the indicator pill, coloured from the active theme). Theme and style are
-saved with DataStore and restored on launch.
+Sign-in uses AniList's implicit grant, so no client secret ships in the app. To use your own AniList API client,
+set its redirect URL to `yozora://auth` and change `ClientId` in `data/remote/anilist/AniListAuth.kt`.
 
-## Icons
+## Notifications
 
-All icons are the design's own set, stored as stroke vector drawables in `res/drawable/ic_*.xml`
-(24 grid, 1.75 stroke, round caps). Tint them with `Icon(tint = ...)`; never use Material icons.
+The app checks AniList about once an hour when there is a connection. Android may delay checks and reminders to
+save battery. Air times are the broadcast times AniList lists, which can be earlier than a streaming service
+publishes the episode.
+
+## Release signing
+
+Release builds are signed only when a key is configured. The key is never committed.
+
+Create one once, and keep a backup: an update signed with a different key cannot be installed over the old app.
+
+```
+keytool -genkeypair -v -keystore release.jks -alias yozora -keyalg RSA -keysize 2048 -validity 10000
+```
+
+**On your machine,** put `release.jks` in the project root with a `keystore.properties` beside it:
+
+```
+storeFile=release.jks
+storePassword=...
+keyAlias=yozora
+keyPassword=...
+```
+
+Then run `./gradlew assembleRelease`.
+
+**For the "Build Release APK" workflow,** add these repository secrets under Settings, Secrets and variables, Actions:
+
+| Secret | Value |
+| --- | --- |
+| `KEYSTORE_BASE64` | Output of `base64 -w0 release.jks` (macOS: `base64 -i release.jks`) |
+| `KEYSTORE_PASSWORD` | The store password |
+| `KEY_ALIAS` | `yozora` |
+| `KEY_PASSWORD` | The key password (`keytool` uses the store password by default) |
+
+## Themes
+
+`AppTheme`: Black (default), Midnight, Dusk, Forest and Ember. All five palettes are checked for WCAG AA text
+contrast in `PaletteContrastTest`.
+
+## Fonts and icons
+
+| Font | Use |
+| --- | --- |
+| System (default), Geist, Inter, Roboto | Text, picked in Settings |
+| Geist Mono, Roboto Mono | Numbers, timers, episode counters |
+| Shippori Mincho | Wordmark and quiet moments |
+| Anton | Outlined rank numerals |
+
+Font files are in `res/font`, with their SIL OFL licences in `licenses/fonts/`.
+
+Icons are the design's own stroke vector drawables in `res/drawable/ic_*.xml` (24 grid, 1.75 stroke, round caps).
+Tint them with `Icon(tint = ...)`; don't use Material icons.
