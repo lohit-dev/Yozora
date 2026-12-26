@@ -1,5 +1,9 @@
 package com.king_grey.yozora.ui.sources
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
@@ -38,7 +42,15 @@ import com.king_grey.yozora.ui.theme.Yozora
 @Composable
 fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     val c = Yozora.colors
+    DisposableEffect(activity) {
+        val previousOrientation = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose {
+            if (previousOrientation != null) activity.requestedOrientation = previousOrientation
+        }
+    }
     val player = remember(video.url) {
         val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(video.headers)
         val dataSource = DefaultDataSource.Factory(context, http)
@@ -157,3 +169,9 @@ private fun String.playerLanguageName(): String? = when (trim().lowercase().repl
 }
 
 private fun String.hasHardSubMarker(): Boolean = Regex("\\bhard[ -]?sub(?:bed)?\\b", RegexOption.IGNORE_CASE).containsMatchIn(this)
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
