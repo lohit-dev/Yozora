@@ -82,8 +82,14 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
     var currentTracks by remember(player) { mutableStateOf(player.currentTracks) }
     var trackPicker by remember(player) { mutableStateOf<TrackPickerType?>(null) }
     val mediaItem = remember(video) {
-        val defaultSubtitleIndex = video.subtitles.indexOfFirst { it.language.isEnglishSubtitle() }
-            .takeIf { it >= 0 } ?: video.subtitles.indices.firstOrNull()
+        // A dubbed hoster can still expose optional soft-sub tracks. Keep those available
+        // in the picker, but do not make them part of the default dubbed playback.
+        val defaultSubtitleIndex = if (video.isDubVariant()) {
+            null
+        } else {
+            video.subtitles.indexOfFirst { it.language.isEnglishSubtitle() }
+                .takeIf { it >= 0 } ?: video.subtitles.indices.firstOrNull()
+        }
         val subtitles = video.subtitles.mapIndexed { index, subtitle ->
             val mimeType = subtitle.mimeType ?: if (subtitle.url.substringBefore('?').endsWith(".vtt", ignoreCase = true)) {
                 MimeTypes.TEXT_VTT
@@ -105,9 +111,13 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
 
     LaunchedEffect(player, mediaItem) {
         player.setMediaItem(mediaItem)
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setPreferredTextLanguage("en")
-            .build()
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
+            if (video.isDubVariant()) {
+                setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            } else {
+                setPreferredTextLanguage("en")
+            }
+        }.build()
         player.prepare()
         player.playWhenReady = true
     }
@@ -398,12 +408,16 @@ private fun AnimeVideo.playerAudioSummary(): String {
     }
 }
 
+private fun AnimeVideo.isDubVariant(): Boolean = sourceTagText().containsMarker("dub", "dubbed")
+
 private fun AnimeVideo.playerSubtitleSummary(): String {
     val languages = subtitles.mapNotNull { it.language.playerLanguageName() }.distinct().take(2)
     val tags = sourceTagText()
     return when {
         tags.hasHardSubMarker() && languages.isNotEmpty() -> "Hard-sub marked · soft tracks ${languages.joinToString()}"
         tags.hasHardSubMarker() -> "Hard-sub marked by source · no selectable soft track"
+        isDubVariant() && languages.isNotEmpty() -> "Dub · soft-sub available: ${languages.joinToString()} · hard-sub unknown"
+        isDubVariant() -> "Dub · no soft-sub track · hard-sub unknown"
         languages.isNotEmpty() -> "Soft-sub · ${languages.joinToString()} · hard-sub not indicated"
         tags.containsMarker("soft-sub", "soft sub", "softsub") -> "Soft-sub version · no selectable track provided"
         tags.containsMarker("sub", "subbed") -> "Sub version · no soft track · hard-sub not indicated"
