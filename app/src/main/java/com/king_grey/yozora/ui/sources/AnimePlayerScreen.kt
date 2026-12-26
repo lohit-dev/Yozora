@@ -3,9 +3,13 @@ package com.king_grey.yozora.ui.sources
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +17,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -75,16 +80,24 @@ fun AnimePlayerScreen(video: AnimeVideo, title: String, onBack: () -> Unit) {
 
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(c.bg)) {
         SettingsTopBar(title, onBack, subtitle = video.quality)
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-            factory = { viewContext -> PlayerView(viewContext).apply { this.player = player } },
-            update = { it.player = player },
-        )
+        Box(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                val videoWidth = minOf(maxWidth, maxHeight * (16f / 9f))
+                AndroidView(
+                    modifier = Modifier.width(videoWidth).aspectRatio(16f / 9f),
+                    factory = { viewContext -> PlayerView(viewContext).apply { this.player = player } },
+                    update = { it.player = player },
+                )
+            }
+        }
         Text(
             video.quality,
             style = MaterialTheme.typography.bodyMedium,
             color = c.text2,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding(),
         )
     }
 }
