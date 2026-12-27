@@ -1,6 +1,10 @@
 package com.king_grey.yozora.ui.sources
 
+import android.Manifest
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -9,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.king_grey.yozora.R
 
 /** What a screen can ask of [StreamHost]. */
 class StreamActions(
@@ -34,12 +39,14 @@ fun StreamHost(
     val context = LocalContext.current
     var request by remember { mutableStateOf<StreamRequest?>(null) }
     var sheet by remember { mutableStateOf(false) }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     fun showName(value: StreamRequest): String = viewModel.showName(value.sourceId, value.episode.url)
 
     fun load(next: StreamRequest) {
         request = next
-        sheet = !next.autoPlay
+        // With nothing kept there is something to pick, so the sheet opens at once and fills in as links arrive.
+        sheet = !next.autoPlay || viewModel.streamChoice(next.sourceId, showName(next)) == null
         viewModel.loadVideos(next.sourceId, next.episode) {
             if (next.autoPlay) {
                 val videos = viewModel.state.value.videos
@@ -94,10 +101,20 @@ fun StreamHost(
                 viewModel.selectVideo(video)
                 onPlay()
             },
-            onDownload = viewModel::downloadVideo,
-            onExternal = { video ->
-                runCatching { sendToExternalDownloader(context, current.episode.title, video) }
+            onDownload = { video ->
+                // Downloads run without it, but their progress only shows with it.
+                if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                viewModel.downloadVideo(video)
+            },
+            downloader = remember { installedDownloader(context) },
+            preferDub = viewModel.prefersDub,
+            onSendToDownloader = { app, video ->
+                runCatching { app.download(context, "${showName(current)} ${current.episode.title}", video) }
                     .onFailure { Toast.makeText(context, it.message.orEmpty(), Toast.LENGTH_SHORT).show() }
+            },
+            onExternal = { video ->
+                runCatching { openInOtherPlayer(context, current.episode.title, video) }
+                    .onFailure { Toast.makeText(context, R.string.stream_no_player, Toast.LENGTH_SHORT).show() }
             },
             onRetry = { load(current) },
             onDismiss = dismiss,

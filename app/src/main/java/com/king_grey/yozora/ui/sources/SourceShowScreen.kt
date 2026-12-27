@@ -13,13 +13,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,12 +43,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +59,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.Poster
+import com.king_grey.yozora.ui.components.WatchedBar
+import com.king_grey.yozora.data.PlaybackPositions
 import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.settings.components.SettingsTopBar
@@ -79,6 +85,8 @@ fun SourceShowScreen(
     onChoose: (String, SourceEpisodeUi) -> Unit,
     onCancel: () -> Unit,
     onBack: () -> Unit,
+    /** Addresses of the episodes saved for offline. */
+    downloaded: Set<String>,
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
@@ -107,8 +115,10 @@ fun SourceShowScreen(
             show.title,
             onBack,
             subtitle = stringResource(R.string.show_counts, show.episodeCount, ordered.count { it.watched }),
+            titleLines = 2,
             action = {
-                Row {
+                // Out by 8, so these sit in one column with the buttons on the rows below.
+                Row(Modifier.offset(x = 8.dp)) {
                     IconButton(onClick = { reversed = !reversed }) {
                         Icon(painterResource(R.drawable.ic_sort), stringResource(R.string.show_reverse), tint = c.text, modifier = Modifier.size(22.dp))
                     }
@@ -162,12 +172,14 @@ fun SourceShowScreen(
         LazyVerticalGrid(
             columns = if (numbers) GridCells.Adaptive(60.dp) else GridCells.Fixed(1),
             state = grid,
-            modifier = Modifier.weight(1f).contentWidth().navigationBarsPadding().fadeTop(grid),
+            modifier = Modifier.weight(1f).contentWidth().fadeTop(grid),
             contentPadding = PaddingValues(
-                start = if (numbers) Space.Page else 8.dp,
-                end = if (numbers) Space.Page else 8.dp,
+                // 12 and the row's own 8 put pictures on the page margin, under the back button and chips.
+                start = if (numbers) Space.Page else 12.dp,
+                end = if (numbers) Space.Page else 12.dp,
                 top = 8.dp,
-                bottom = Space.ScreenBottom,
+                // The list runs behind the navigation bar and can scroll clear of it.
+                bottom = Space.ScreenBottom + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(if (numbers) 8.dp else 2.dp),
@@ -183,6 +195,8 @@ fun SourceShowScreen(
                         episode = episode,
                         pictures = pictures,
                         current = current,
+                        saved = episode.url in downloaded,
+                        positionKey = "$selectedSource|${episode.url}",
                         busy = busy,
                         enabled = !loading || busy,
                         onClick = play,
@@ -222,6 +236,8 @@ private fun EpisodeRow(
     episode: SourceEpisodeUi,
     pictures: Boolean,
     current: Boolean,
+    saved: Boolean,
+    positionKey: String,
     busy: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -229,6 +245,9 @@ private fun EpisodeRow(
 ) {
     val c = Yozora.colors
     val color = if (episode.watched) c.text2 else c.text
+    val context = LocalContext.current
+    val played = remember(positionKey) { PlaybackPositions.fraction(context, positionKey) }
+    val progress = maxOf(played, episode.progress)
     val note = when {
         busy -> stringResource(R.string.details_finding)
         episode.watched -> stringResource(R.string.show_watched, episode.minutes)
@@ -251,14 +270,7 @@ private fun EpisodeRow(
                 if (episode.thumbnail.isEmpty()) {
                     Text(episode.number.toString(), style = YozoraText.Mono, color = c.text2, modifier = Modifier.align(Alignment.Center))
                 }
-                if (episode.progress > 0f && !episode.watched) {
-                    Box(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
-                            .height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f)),
-                    ) {
-                        Box(Modifier.fillMaxWidth(episode.progress.coerceIn(0f, 1f)).fillMaxHeight().background(Color.White))
-                    }
-                }
+                if (progress > 0f && !episode.watched) WatchedBar(progress, Modifier.align(Alignment.BottomCenter))
             }
         } else {
             // Right aligned in a fixed column, so 9, 10 and 100 line up.
@@ -287,7 +299,7 @@ private fun EpisodeRow(
         } else {
             IconButton(onClick = onStreams, enabled = enabled) {
                 Icon(
-                    painterResource(R.drawable.ic_download),
+                    painterResource(if (saved) R.drawable.ic_check else R.drawable.ic_download),
                     stringResource(R.string.show_streams, episode.number),
                     tint = c.text2,
                     modifier = Modifier.size(20.dp),

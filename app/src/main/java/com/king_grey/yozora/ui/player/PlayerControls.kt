@@ -1,6 +1,10 @@
 package com.king_grey.yozora.ui.player
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -94,8 +97,6 @@ internal fun Transport(playing: Boolean, onToggle: () -> Unit, onBack10: () -> U
             MorphIcon(
                 if (playing) R.drawable.ic_pause else R.drawable.ic_play,
                 stringResource(if (playing) R.string.player_pause else R.string.player_play),
-                // A triangle's weight sits left of its box, so it is nudged to look centred.
-                modifier = Modifier.offset(x = if (playing) 0.dp else 3.dp),
                 size = 60.dp,
                 tint = OnVideo,
             )
@@ -114,12 +115,38 @@ internal fun PlayerAction(@DrawableRes icon: Int, label: String, onClick: () -> 
     }
 }
 
+/** Jumps over an opening or ending. */
 @Composable
-internal fun Times(left: String, right: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(left, style = YozoraText.Mono, color = OnVideo)
-        Text(right, style = YozoraText.Mono, color = OnVideoDim)
+internal fun SkipButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        border = BorderStroke(1.dp, OnVideo.copy(alpha = 0.4f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Black.copy(alpha = 0.35f), contentColor = OnVideo),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1)
     }
+}
+
+/** Where the video is, and how long it runs, as one line. */
+@Composable
+internal fun Times(position: String, duration: String, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(position, style = YozoraText.Mono, color = OnVideo)
+        Text("/", style = YozoraText.Mono, color = OnVideoDim)
+        Text(duration, style = YozoraText.Mono, color = OnVideoDim)
+    }
+}
+
+/** What a swipe or a hold is doing, at the top of the picture. */
+@Composable
+internal fun Readout(label: String, modifier: Modifier = Modifier) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+        color = OnVideo,
+        modifier = modifier.background(Color.Black.copy(alpha = 0.6f), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 /** "20 seconds" on the half that was double tapped. */

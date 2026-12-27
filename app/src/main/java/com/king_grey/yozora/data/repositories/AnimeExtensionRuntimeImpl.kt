@@ -24,6 +24,12 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
 import okhttp3.Headers
 
@@ -118,21 +124,22 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
                 if (hosters.isEmpty()) {
                     animeSource.getVideoList(episode).map { it to null }
                 } else {
-                    hosters.flatMap { hoster ->
+                    // Every host is asked at once, so the wait is the slowest one and not all of them added up.
+                    parallel(hosters) { hoster ->
                         (hoster.videoList ?: run {
                             if (hoster.hosterName == "no_hoster_list") animeSource.getVideoList(episode)
                             else animeSource.getVideoList(hoster)
                         }).map { video ->
                             video to hoster.hosterName.takeUnless { it.isBlank() || it == "no_hoster_list" }
                         }
-                    }
+                    }.flatten()
                 }
             } else {
                 animeSource.getVideoList(episode).map { it to null }
             }
 
-            candidates.mapNotNull { (candidate, hosterName) ->
-                val resolved = resolveVideo(animeSource, candidate)
+            parallel(candidates) { (candidate, hosterName) -> resolveVideo(animeSource, candidate) to hosterName }
+                .mapNotNull { (resolved, hosterName) ->
                 resolved.videoUrl.takeIf(String::isNotBlank)?.takeUnless { it == "null" }?.let { url ->
                     AnimeVideo(
                         url = playerStreamUrl(url),
@@ -152,6 +159,27 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
                 }
             }.distinctBy { it.url to it.headers }
         }
+    }
+
+    /** Runs [work] for every item together. Items that fail are dropped, unless they all do. */
+    private suspend fun <T, R> parallel(items: List<T>, work: suspend (T) -> R): List<R> = coroutineScope {
+        val results = items.map { item ->
+            async {
+                try {
+                    Result.success(withTimeout(HostTimeoutMillis) { work(item) })
+                } catch (error: Throwable) {
+                    if (error is OutOfMemoryError) throw error
+                    // A host that is too slow is one that failed; being cancelled from outside is not.
+                    if (error is CancellationException && error !is TimeoutCancellationException) throw error
+                    Result.failure(error)
+                }
+            }
+        }.awaitAll()
+        val found = results.filter { it.isSuccess }.map { it.getOrThrow() }
+        if (found.isEmpty()) results.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { error ->
+            throw if (error is TimeoutCancellationException) IOException("The source took too long to answer") else error
+        }
+        found
     }
 
     /** Extensions are third party code: a missing class or an unfinished method must fail that request, not the app. */
@@ -307,6 +335,7 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
     )
 
     private companion object {
+        const val HostTimeoutMillis = 15_000L
         const val MetadataSourceClass = "tachiyomi.animeextension.class"
         const val MetadataLibraryVersion = "aniyomix.extensionLib"
         const val MetadataExtensionFeature = "tachiyomi.animeextension"

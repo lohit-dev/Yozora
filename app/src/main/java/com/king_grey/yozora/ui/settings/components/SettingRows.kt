@@ -56,6 +56,8 @@ internal fun SettingsTopBar(
     title: String,
     onBack: () -> Unit,
     subtitle: String? = null,
+    /** A show's name is often longer than one line at the page title's size. */
+    titleLines: Int = 1,
     action: (@Composable () -> Unit)? = null,
 ) {
     val c = Yozora.colors
@@ -77,9 +79,9 @@ internal fun SettingsTopBar(
                 Column(Modifier.weight(1f)) {
                     Text(
                         title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = if (titleLines > 1) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
                         color = c.text,
-                        maxLines = 1,
+                        maxLines = titleLines,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() },
                     )

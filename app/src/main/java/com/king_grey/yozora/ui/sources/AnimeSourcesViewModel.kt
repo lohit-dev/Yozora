@@ -17,6 +17,7 @@ import com.king_grey.yozora.data.models.AnimeExtensionRepoState
 import com.king_grey.yozora.data.models.AnimeExtensionSource
 import com.king_grey.yozora.data.models.AnimeSourceTitle
 import com.king_grey.yozora.data.models.AnimeVideo
+import com.king_grey.yozora.data.models.AudioLanguage
 import com.king_grey.yozora.data.models.DownloadQuality
 import com.king_grey.yozora.data.models.InstalledAnimeExtension
 import com.king_grey.yozora.data.models.Toggle
@@ -103,7 +104,14 @@ class AnimeSourcesViewModel @Inject constructor(
     private var previewUrl: String? = null
     private val showInfo = mutableMapOf<String, ShowInfo>()
 
+    /** English audio was asked for, so a dub is offered first. */
+    var prefersDub: Boolean = false
+        private set
+
     init {
+        viewModelScope.launch {
+            settingsRepository.settings.collect { prefersDub = it.audio == AudioLanguage.English }
+        }
         viewModelScope.launch {
             val preferences = context.animeSourcesPreferences.data
                 .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
@@ -117,6 +125,8 @@ class AnimeSourcesViewModel @Inject constructor(
             reload()
         }
     }
+
+    val downloads = downloadRepository.downloads
 
     fun source(id: String): SourceUi? = mutableState.value.sources.firstOrNull { it.id == id }
 
@@ -227,9 +237,10 @@ class AnimeSourcesViewModel @Inject constructor(
     fun playDownloaded(download: AnimeDownloadRecord) {
         if (!download.completed) return
         mutableState.value = mutableState.value.copy(
-            // Extension subtitle URLs may be a process-local proxy. Offline playback uses
-            // the downloaded HLS/text tracks and must not retain those external URLs.
-            selectedVideo = download.metadata.video.copy(subtitles = emptyList()),
+            // Only the subtitle files saved with the download; a remote address may not answer.
+            selectedVideo = download.metadata.video.run {
+                copy(subtitles = subtitles.filter { it.url.startsWith("file:") })
+            },
             selectedDownloadId = download.id,
             resolvedTitle = download.metadata.episodeTitle,
             resolvedShowTitle = download.metadata.showTitle,
@@ -479,7 +490,7 @@ class AnimeSourcesViewModel @Inject constructor(
             }
             return
         }
-        if (target == null || title == null || running?.isActive == true) {
+        if (target == null || title == null) {
             onFailed()
             return
         }
@@ -488,6 +499,16 @@ class AnimeSourcesViewModel @Inject constructor(
             publish()
             onLoaded()
             return
+        }
+        // Switching source replaces the list being read; streams being fetched are left to finish.
+        if (running?.isActive == true) {
+            if (mediaFetchKey?.contains("|episodes|") != true) {
+                onFailed()
+                return
+            }
+            mediaFetchJob = null
+            mediaFetchKey = null
+            running.cancel()
         }
         mutableState.value = mutableState.value.copy(busy = true, error = null)
         val key = "$sourceId|episodes|$showId"
@@ -523,7 +544,13 @@ class AnimeSourcesViewModel @Inject constructor(
 
     fun loadVideos(sourceId: String, episode: SourceEpisodeUi, onLoaded: () -> Unit) {
         val target = resolveSource(sourceId) ?: return
-        if (mediaFetchJob?.isActive == true) return
+        // A newer pick replaces the streams still being fetched; an episode list being read is left to finish.
+        mediaFetchJob?.takeIf { it.isActive }?.let { running ->
+            if (mediaFetchKey?.contains("|videos|") != true) return
+            mediaFetchJob = null
+            mediaFetchKey = null
+            running.cancel()
+        }
         videoResults[sourceId to episode.url]?.takeIf { it.isNotEmpty() }?.let { cached ->
             mutableState.value = mutableState.value.copy(
                 busy = false,

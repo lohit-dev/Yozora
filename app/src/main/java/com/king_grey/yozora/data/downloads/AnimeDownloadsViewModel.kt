@@ -23,6 +23,6 @@ class AnimeDownloadsViewModel @Inject constructor(
     fun removeDownload(id: String) = repository.remove(id)
 
     fun onPlaybackCompleted(downloadId: String?) {
-        if (downloadId != null && settings.value.isOn(Toggle.RemoveWatched)) repository.remove(downloadId)
+        if (downloadId != null && settings.value.isOn(Toggle.RemoveWatched)) repository.markWatched(downloadId)
     }
 }

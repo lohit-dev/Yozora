@@ -2,6 +2,8 @@ package com.king_grey.yozora.data.downloads
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.content.edit
+import androidx.media3.common.MimeTypes
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -18,15 +20,22 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.offline.DownloaderFactory
 import androidx.media3.exoplayer.scheduler.Requirements
 import com.king_grey.yozora.data.models.AnimeVideo
+import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.repositories.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.net.URL
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +65,7 @@ data class AnimeDownloadRecord(
     val bytesDownloaded: Long,
     val contentLength: Long,
     val error: String?,
+    val waitingForNetwork: Boolean = false,
 ) {
     val completed: Boolean get() = state == Download.STATE_COMPLETED
 }
@@ -70,7 +80,10 @@ class AnimeDownloadRepository @Inject constructor(
 
     private val mutableDownloads = MutableStateFlow<List<AnimeDownloadRecord>>(emptyList())
     val downloads: StateFlow<List<AnimeDownloadRecord>> = mutableDownloads.asStateFlow()
-    private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // DownloadManager is only safe to call from the thread that made it.
+    private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var progress: Job? = null
+    private val watched by lazy { context.getSharedPreferences("watched_downloads", Context.MODE_PRIVATE) }
 
     init {
         manager.addListener(object : DownloadManager.Listener {
@@ -79,16 +92,61 @@ class AnimeDownloadRepository @Inject constructor(
             }
 
             override fun onDownloadRemoved(manager: DownloadManager, download: Download) {
+                subtitleFolder(download.request.id).deleteRecursively()
+                watched.edit { remove(download.request.id) }
+                refresh()
+            }
+
+            override fun onRequirementsStateChanged(manager: DownloadManager, requirements: Requirements, notMetRequirements: Int) {
                 refresh()
             }
         })
         settingsScope.launch {
             settingsRepository.settings.collect { settings ->
-                setWifiOnly(settings.isOn(com.king_grey.yozora.data.models.Toggle.WifiOnly))
+                setWifiOnly(settings.isOn(Toggle.WifiOnly))
                 manager.resumeDownloads()
+                if (settings.isOn(Toggle.RemoveWatched)) removeExpired()
             }
         }
         refresh()
+    }
+
+    /** Watched downloads are kept for a day, in case the ending is wanted again. */
+    fun markWatched(id: String) {
+        if (!watched.contains(id)) watched.edit { putLong(id, System.currentTimeMillis()) }
+    }
+
+    private fun removeExpired() {
+        val limit = System.currentTimeMillis() - KeepWatchedMillis
+        watched.all.forEach { (id, at) -> if (at is Long && at < limit) remove(id) }
+    }
+
+    /** Adds a failed download again; what was already fetched is kept. */
+    fun retry(record: AnimeDownloadRecord) {
+        val download = runCatching { manager.downloadIndex.getDownload(record.id) }.getOrNull() ?: return
+        DownloadService.sendAddDownload(context, YozoraDownloadService::class.java, download.request, true)
+    }
+
+    private fun subtitleFolder(id: String) = File(context.filesDir, "downloads/subtitles/$id")
+
+    /** Saves the subtitle files beside the download, so it has them with no network. */
+    private suspend fun keepSubtitles(id: String, video: AnimeVideo): AnimeVideo = withContext(Dispatchers.IO) {
+        val folder = subtitleFolder(id).apply { mkdirs() }
+        val kept = video.subtitles.mapIndexed { index, subtitle ->
+            async {
+                runCatching {
+                    val connection = URL(subtitle.url).openConnection()
+                    connection.connectTimeout = SubtitleTimeoutMillis
+                    connection.readTimeout = SubtitleTimeoutMillis
+                    video.headers.forEach { (key, value) -> connection.setRequestProperty(key, value) }
+                    val extension = if (subtitle.url.substringBefore('?').endsWith(".vtt", ignoreCase = true)) "vtt" else "srt"
+                    val file = File(folder, "$index.$extension")
+                    connection.getInputStream().use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+                    subtitle.copy(url = Uri.fromFile(file).toString())
+                }.getOrNull()
+            }
+        }.awaitAll().filterNotNull()
+        video.copy(subtitles = kept)
     }
 
     suspend fun enqueue(
@@ -101,25 +159,20 @@ class AnimeDownloadRepository @Inject constructor(
         sourceEpisodeUrl: String? = null,
     ): String {
         val settings = settingsRepository.settings.first()
-        manager.setRequirements(
-            if (settings.isOn(com.king_grey.yozora.data.models.Toggle.WifiOnly)) {
-                Requirements(Requirements.NETWORK_UNMETERED)
-            } else {
-                Requirements(Requirements.NETWORK)
-            },
-        )
+        withContext(Dispatchers.Main.immediate) { setWifiOnly(settings.isOn(Toggle.WifiOnly)) }
+        val id = "anime-${java.util.UUID.randomUUID()}"
+        val stored = keepSubtitles(id, video)
         val metadata = AnimeDownloadMetadata(
             showTitle,
             episodeTitle,
             sourceName,
-            video,
+            stored,
             sourcePackage,
             sourceKey,
             sourceEpisodeUrl,
         )
-        val id = "anime-${java.util.UUID.randomUUID()}"
         val request = DownloadRequest.Builder(id, Uri.parse(video.url))
-            .setMimeType(video.videoType)
+            .setMimeType(video.videoType ?: MimeTypes.APPLICATION_M3U8.takeIf { video.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true) })
             .setData(Json.encodeToString(AnimeDownloadMetadata.serializer(), metadata).toByteArray())
             .build()
         DownloadService.sendAddDownload(context, YozoraDownloadService::class.java, request, true)
@@ -141,11 +194,14 @@ class AnimeDownloadRepository @Inject constructor(
     }
 
     fun refresh() {
-        val cursor: DownloadCursor = runCatching { manager.downloadIndex.getDownloads() }.getOrNull() ?: return
         val values = mutableListOf<AnimeDownloadRecord>()
+        val cursor: DownloadCursor = runCatching { manager.downloadIndex.getDownloads() }.getOrNull() ?: return
+        // The index only has progress as of the last change of state; the live ones carry it now.
+        val live = manager.currentDownloads.associateBy { it.request.id }
+        val waitingForNetwork = manager.notMetRequirements != 0
         cursor.use {
             while (it.moveToNext()) {
-                val download = it.download
+                val download = live[it.download.request.id] ?: it.download
                 val metadata = runCatching {
                     Json.decodeFromString(
                         AnimeDownloadMetadata.serializer(),
@@ -156,14 +212,24 @@ class AnimeDownloadRepository @Inject constructor(
                     id = download.request.id,
                     metadata = metadata,
                     state = download.state,
-                    percent = download.percentDownloaded,
+                    percent = download.percentDownloaded.coerceAtLeast(0f),
                     bytesDownloaded = download.bytesDownloaded,
                     contentLength = download.contentLength,
                     error = download.failureReason.takeIf { download.state == Download.STATE_FAILED }?.let { "Download failed ($it)" },
+                    waitingForNetwork = waitingForNetwork && download.state == Download.STATE_QUEUED,
                 )
             }
         }
         mutableDownloads.value = values.sortedByDescending { it.completed }
+        // Nothing announces progress, so it is asked for while something is downloading.
+        if (progress?.isActive != true && values.any { it.state == Download.STATE_DOWNLOADING }) {
+            progress = settingsScope.launch {
+                do {
+                    delay(1000)
+                    refresh()
+                } while (mutableDownloads.value.any { it.state == Download.STATE_DOWNLOADING })
+            }
+        }
     }
 
     fun cacheDataSourceFactory(headers: Map<String, String> = emptyMap()): CacheDataSource.Factory {
@@ -175,6 +241,9 @@ class AnimeDownloadRepository @Inject constructor(
     }
 
 }
+
+private const val KeepWatchedMillis = 24 * 60 * 60 * 1000L
+private const val SubtitleTimeoutMillis = 8_000
 
 internal object AnimeDownloadRuntime {
     private var database: StandaloneDatabaseProvider? = null

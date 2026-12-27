@@ -7,6 +7,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,10 +35,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.king_grey.yozora.ui.components.openLink
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.Trailer
 import com.king_grey.yozora.ui.components.SurfaceIconButton
@@ -60,7 +61,7 @@ private const val Referrer = "https://yozora.app"
 @Composable
 fun TrailerPlayer(trailer: Trailer, embed: String, onStop: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    val uri = LocalUriHandler.current
+    val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val youtubeVideoId = remember(embed) {
         Uri.parse(embed).takeIf { it.host == "www.youtube.com" && it.pathSegments.size >= 2 && it.pathSegments[0] == "embed" }
@@ -150,7 +151,7 @@ fun TrailerPlayer(trailer: Trailer, embed: String, onStop: () -> Unit, modifier:
             )
         }
         // Always there: some trailers the site will not play in another app's page, and this is then the way out.
-        TextButton(onClick = { uri.openUri(trailer.url) }) {
+        TextButton(onClick = { openLink(context, trailer.url) }) {
             Text(stringResource(R.string.trailer_open_outside), style = MaterialTheme.typography.labelLarge, color = c.text)
         }
     }

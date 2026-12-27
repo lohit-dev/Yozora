@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -64,6 +66,9 @@ fun StreamSheet(
     keepByDefault: Boolean,
     onPlay: (AnimeVideo, Boolean) -> Unit,
     onDownload: (AnimeVideo) -> Unit,
+    downloader: DownloaderApp?,
+    preferDub: Boolean,
+    onSendToDownloader: (DownloaderApp, AnimeVideo) -> Unit,
     onExternal: (AnimeVideo) -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
@@ -73,7 +78,7 @@ fun StreamSheet(
     val streams = remember(videos) { videos.distinctBy { it.url }.map(::streamOf) }
     val kinds = remember(streams) { streams.map { it.kind }.distinct().sortedBy { it.ordinal } }
     var pickedKind by remember { mutableStateOf<StreamKind?>(null) }
-    val kind = pickedKind?.takeIf { it in kinds } ?: kinds.firstOrNull()
+    val kind = pickedKind?.takeIf { it in kinds } ?: StreamKind.Dub.takeIf { preferDub && it in kinds } ?: kinds.firstOrNull()
     val ofKind = streams.filter { it.kind == kind }
     val servers = ofKind.map { it.server }.distinct()
     var pickedServer by remember { mutableStateOf<String?>(null) }
@@ -140,14 +145,7 @@ fun StreamSheet(
                             }
                         }
                     }
-                    shown.firstOrNull()?.video?.let { first ->
-                        Text(
-                            subtitleSummary(first),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.text2,
-                            modifier = Modifier.padding(horizontal = Space.Page).padding(top = 12.dp, bottom = 4.dp),
-                        )
-                    }
+                    Spacer(Modifier.height(8.dp))
                     shown.sortedByDescending { it.height ?: 0 }.forEach { stream ->
                         val detail = listOfNotNull(
                             stream.bitrate,
@@ -196,12 +194,22 @@ fun StreamSheet(
                         YozoraSwitch(checked = always, onChange = null)
                     }
                     shown.firstOrNull()?.let { stream ->
-                        PillButton(
-                            stringResource(R.string.stream_external),
-                            { onExternal(stream.video) },
-                            Modifier.padding(horizontal = Space.Page),
-                            height = 48.dp,
-                        )
+                        Column(Modifier.padding(horizontal = Space.Page), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (downloader != null) {
+                                PillButton(
+                                    stringResource(R.string.stream_send_to, downloader.name),
+                                    { onSendToDownloader(downloader, stream.video) },
+                                    Modifier.fillMaxWidth(),
+                                    height = 48.dp,
+                                )
+                            }
+                            PillButton(
+                                stringResource(R.string.stream_external),
+                                { onExternal(stream.video) },
+                                Modifier.fillMaxWidth(),
+                                height = 48.dp,
+                            )
+                        }
                     }
                 }
             }

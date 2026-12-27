@@ -1,25 +1,32 @@
 package com.king_grey.yozora.ui.sources
 
-import com.king_grey.yozora.ui.player.SeekBar
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
+import android.media.AudioManager
 import android.net.Uri
+import android.provider.Settings
+import android.text.Layout
 import android.util.Rational
 import android.util.TypedValue
+import android.view.View
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,11 +62,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -83,6 +92,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.text.Cue
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -91,10 +102,13 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import com.king_grey.yozora.R
+import com.king_grey.yozora.data.PlaybackPositions
 import com.king_grey.yozora.data.downloads.AnimeDownloadsViewModel
 import com.king_grey.yozora.data.models.AnimeVideo
+import com.king_grey.yozora.data.models.AudioLanguage
 import com.king_grey.yozora.data.models.SubtitleStyle
 import com.king_grey.yozora.data.models.Toggle
+import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.player.BareIcon
 import com.king_grey.yozora.ui.player.EpisodeList
@@ -106,14 +120,20 @@ import com.king_grey.yozora.ui.player.PanelNote
 import com.king_grey.yozora.ui.player.PanelScroll
 import com.king_grey.yozora.ui.player.PlayerAction
 import com.king_grey.yozora.ui.player.PlayerTopBar
+import com.king_grey.yozora.ui.player.Readout
+import com.king_grey.yozora.ui.player.SeekBar
 import com.king_grey.yozora.ui.player.SeekFlash
 import com.king_grey.yozora.ui.player.Segments
 import com.king_grey.yozora.ui.player.SidePanel
+import com.king_grey.yozora.ui.player.SkipButton
 import com.king_grey.yozora.ui.player.Times
 import com.king_grey.yozora.ui.player.Transport
 import com.king_grey.yozora.ui.player.cutoutSide
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private enum class Panel { Episodes, Tracks, Playback }
 
@@ -139,10 +159,13 @@ fun AnimePlayerScreen(
     loadingEpisode: Boolean = false,
     episodeError: String? = null,
     downloadId: String? = null,
+    /** Names this episode in [PlaybackPositions], so it carries on where it was left. */
+    resumeKey: String? = null,
     downloadsViewModel: AnimeDownloadsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() as? ComponentActivity }
+    val audio = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val settings by downloadsViewModel.settings.collectAsStateWithLifecycle()
     // Dubbed playback starts without subtitles; they stay available in the panel.
     val subtitlesOffByDefault = video.isDubVariant() || !settings.isOn(Toggle.SubtitlesAlways)
@@ -153,7 +176,13 @@ fun AnimePlayerScreen(
             .build()
     }
     // Kept per episode, so changing quality or rotating carries on from the same second.
-    var savedPosition by rememberSaveable(currentEpisode) { mutableLongStateOf(0L) }
+    var savedPosition by rememberSaveable(resumeKey) {
+        mutableLongStateOf(resumeKey?.let { PlaybackPositions.resume(context, it) } ?: 0L)
+    }
+    var leaving by remember { mutableStateOf(false) }
+    // Held sideways or swiped: the speed, brightness or volume being set.
+    var readout by remember { mutableStateOf<String?>(null) }
+    var holding by remember { mutableStateOf(false) }
     var speed by rememberSaveable { mutableFloatStateOf(1f) }
     var fill by rememberSaveable { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
 
@@ -161,6 +190,7 @@ fun AnimePlayerScreen(
     var playbackState by remember(player) { mutableIntStateOf(Player.STATE_IDLE) }
     var failure by remember(player) { mutableStateOf<PlaybackException?>(null) }
     var tracks by remember(player) { mutableStateOf(Tracks.EMPTY) }
+    var cues by remember(player) { mutableStateOf(emptyList<Cue>()) }
     var subtitlesOff by remember(player) { mutableStateOf(false) }
     // Track types where a particular track was picked, rather than left automatic.
     var chosen by remember(player) { mutableStateOf(emptySet<Int>()) }
@@ -193,11 +223,14 @@ fun AnimePlayerScreen(
             override fun onPlaybackStateChanged(state: Int) {
                 playbackState = state
                 if (state == Player.STATE_READY) failure = null
-                if (state == Player.STATE_ENDED) downloadsViewModel.onPlaybackCompleted(downloadId)
             }
 
             override fun onPlayerError(error: PlaybackException) {
                 failure = error
+            }
+
+            override fun onCues(cueGroup: CueGroup) {
+                cues = cueGroup.cues
             }
 
             override fun onTracksChanged(value: Tracks) {
@@ -210,6 +243,7 @@ fun AnimePlayerScreen(
         player.prepare()
         player.playWhenReady = true
         onDispose {
+            resumeKey?.let { PlaybackPositions.save(context, it, player.currentPosition, player.duration) }
             player.removeListener(listener)
             player.release()
         }
@@ -224,11 +258,27 @@ fun AnimePlayerScreen(
         subtitlesOff = subtitlesOffByDefault
     }
 
+    // Keyed on the setting too: it is still the default for the first frame.
+    LaunchedEffect(player, settings.audio) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage(if (settings.audio == AudioLanguage.English) "en" else "ja")
+            .build()
+    }
+
     LaunchedEffect(player) {
+        var ticks = 0
+        var finished = false
         while (true) {
             if (player.playbackState == Player.STATE_READY) {
                 position = player.currentPosition
                 savedPosition = position
+                // Every five seconds is often enough to survive the app being closed.
+                if (++ticks % 20 == 0) resumeKey?.let { PlaybackPositions.save(context, it, position, player.duration) }
+                // Most people leave during the ending, so near the end counts as watched.
+                if (!finished && player.duration > 0 && position > player.duration * 0.9f) {
+                    finished = true
+                    downloadsViewModel.onPlaybackCompleted(downloadId)
+                }
             }
             duration = player.duration.coerceAtLeast(0L)
             buffered = player.bufferedPosition
@@ -236,6 +286,12 @@ fun AnimePlayerScreen(
         }
     }
 
+    LaunchedEffect(readout, holding) {
+        if (readout != null && !holding) {
+            delay(800)
+            readout = null
+        }
+    }
     LaunchedEffect(controls, playing, scrub, panel, touched) {
         if (controls && playing && scrub == null && panel == null) {
             delay(3500)
@@ -258,7 +314,23 @@ fun AnimePlayerScreen(
     // Leaving the app pauses; picture in picture does not stop the activity, so it keeps playing there.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
 
-    ImmersiveLandscape()
+    val restore = ImmersiveLandscape()
+    // Turn back to how the phone was before leaving, behind black, so the page underneath never shows sideways.
+    val configuration = rememberUpdatedState(LocalConfiguration.current)
+    val exit by rememberUpdatedState(onBack)
+    LaunchedEffect(leaving) {
+        if (!leaving) return@LaunchedEffect
+        player.pause()
+        restore()
+        val held = activity?.resources?.configuration?.smallestScreenWidthDp ?: 0
+        if (held < 600) {
+            withTimeoutOrNull(500) {
+                snapshotFlow { configuration.value.orientation }.first { it != Configuration.ORIENTATION_LANDSCAPE }
+            }
+        }
+        exit()
+    }
+    val leave = { leaving = true }
     val view = LocalView.current
     DisposableEffect(playing) {
         view.keepScreenOn = playing
@@ -270,8 +342,12 @@ fun AnimePlayerScreen(
         onDispose { activity?.removeOnPictureInPictureModeChangedListener(listener) }
     }
 
-    BackHandler(enabled = panel != null || locked) {
-        if (locked) unlockShown = true else panel = null
+    BackHandler {
+        when {
+            locked -> unlockShown = true
+            panel != null -> panel = null
+            else -> leave()
+        }
     }
 
     fun seekBy(seconds: Int) {
@@ -294,47 +370,95 @@ fun AnimePlayerScreen(
     val isLocked by rememberUpdatedState(locked)
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
+        if (leaving) return@Box
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
                     useController = false
-                    subtitleView?.apply {
-                        setApplyEmbeddedStyles(false)
-                        setApplyEmbeddedFontSizes(false)
-                    }
+                    // Subtitles are drawn by the view below, so they follow the settings and move out of the way.
+                    subtitleView?.visibility = View.GONE
                 }
             },
             update = {
                 it.player = player
                 it.resizeMode = fill
-                it.subtitleView?.applySubtitleSettings(settings)
+            },
+        )
+        val lift by animateDpAsState(if (controls && !locked && panel == null && !inPip) 96.dp else 0.dp, label = "subtitles")
+        AndroidView(
+            modifier = Modifier.fillMaxSize().padding(bottom = lift),
+            factory = { viewContext -> SubtitleView(viewContext) },
+            update = {
+                it.applySubtitleSettings(settings, small = inPip, lifted = lift > 0.dp)
+                it.setCues(cues.map(Cue::atBottom))
             },
         )
         if (inPip) return@Box
 
-        // Under the controls: one tap shows or hides them, two taps seek.
+        // Under the controls: one tap shows or hides them, two taps seek, a hold runs at double speed,
+        // and swiping up or down sets brightness on the left and volume on the right.
         Box(
-            Modifier.fillMaxSize().pointerInput(player) {
-                detectTapGestures(
-                    onTap = {
-                        when {
-                            isLocked -> unlockShown = !unlockShown
-                            panel != null -> panel = null
-                            else -> controls = !controls
-                        }
-                    },
-                    onDoubleTap = { at ->
-                        if (!isLocked && panel == null) {
-                            val step = if (at.x > size.width / 2) 10 else -10
-                            // Taps in the same direction add up.
-                            flash = if (flash * step > 0) flash + step else step
-                            seekBy(step)
-                        }
-                    },
-                )
-            },
+            Modifier.fillMaxSize()
+                .pointerInput(player) {
+                    detectTapGestures(
+                        onTap = {
+                            when {
+                                isLocked -> unlockShown = !unlockShown
+                                panel != null -> panel = null
+                                else -> controls = !controls
+                            }
+                        },
+                        onDoubleTap = { at ->
+                            if (!isLocked && panel == null) {
+                                val step = if (at.x > size.width / 2) 10 else -10
+                                // Taps in the same direction add up.
+                                flash = if (flash * step > 0) flash + step else step
+                                seekBy(step)
+                            }
+                        },
+                        onLongPress = {
+                            if (!isLocked && panel == null && player.isPlaying) {
+                                holding = true
+                                controls = false
+                                player.setPlaybackSpeed(2f)
+                                readout = speedLabel(2f)
+                            }
+                        },
+                        onPress = {
+                            tryAwaitRelease()
+                            if (holding) {
+                                holding = false
+                                player.setPlaybackSpeed(speed)
+                                readout = null
+                            }
+                        },
+                    )
+                }
+                .pointerInput(player) {
+                    var left = false
+                    var level = 0f
+                    var active = false
+                    detectVerticalDragGestures(
+                        onDragStart = { at ->
+                            // The top and bottom edges belong to the system's own swipes.
+                            active = !isLocked && !holding && panel == null && at.y > size.height * 0.12f && at.y < size.height * 0.88f
+                            left = at.x < size.width / 2
+                            level = if (left) activity.brightness() else audio.volume()
+                        },
+                        onVerticalDrag = { change, amount ->
+                            if (active) {
+                                change.consume()
+                                level = (level - amount / (size.height * 0.7f)).coerceIn(0f, 1f)
+                                if (left) activity.setBrightness(level) else audio.setVolume(level)
+                                val percent = (level * 100).roundToInt()
+                                readout = context.getString(if (left) R.string.player_brightness else R.string.player_volume, percent)
+                            }
+                        },
+                    )
+                },
         )
+        readout?.let { Readout(it, Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) }
 
         if (flash != 0) {
             SeekFlash(
@@ -363,12 +487,21 @@ fun AnimePlayerScreen(
                     ),
             ) {
                 Column(Modifier.align(Alignment.TopCenter).padding(horizontal = side)) {
-                    PlayerTopBar(title, listOfNotNull(showTitle, video.qualityWithServer()).joinToString(" \u00B7 "), onBack) {
+                    PlayerTopBar(showTitle ?: title, title.takeIf { showTitle != null }, leave) {
+                        BareIcon(R.drawable.ic_subs, stringResource(R.string.player_tracks), { panel = Panel.Tracks })
+                        if (episodes.isNotEmpty()) {
+                            BareIcon(R.drawable.ic_episodes, stringResource(R.string.details_episodes_title), { panel = Panel.Episodes })
+                        }
+                        BareIcon(R.drawable.ic_lock, stringResource(R.string.player_lock), {
+                            locked = true
+                            unlockShown = true
+                        })
                         if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true) {
                             BareIcon(R.drawable.ic_pip, stringResource(R.string.player_pip), {
                                 activity.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
                             })
                         }
+                        // Speed, picture size and quality.
                         BareIcon(R.drawable.ic_more, stringResource(R.string.player_playback), { panel = Panel.Playback })
                     }
                 }
@@ -376,46 +509,37 @@ fun AnimePlayerScreen(
                 if (!failed && !loadingEpisode && playbackState != Player.STATE_BUFFERING && scrub == null) {
                     Transport(playing && !ended, ::toggle, { seekBy(-10) }, { seekBy(10) }, Modifier.align(Alignment.Center))
                 }
-                // 12 here, and 12 more on the times and slider, so they line up with the icons inside the text buttons.
-                Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = side + 12.dp, vertical = 8.dp)) {
+                // Time and the skips sit on the slider, under the right thumb; nothing is below it.
+                Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = side + 24.dp).padding(bottom = 12.dp)) {
                     val shown = scrub?.let { (it * duration).toLong() } ?: position
                     val jump = if (scrub != null) "  " + signedTime(shown - position) else ""
-                    Column(Modifier.padding(horizontal = 12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Times(formatPlayerTime(shown) + jump, formatPlayerTime(duration))
-                    }
-                    Column(Modifier.padding(horizontal = 12.dp)) {
-                        SeekBar(
-                            fraction = scrub ?: fraction(position, duration),
-                            buffered = fraction(buffered, duration),
-                            playing = playing && playbackState == Player.STATE_READY,
-                            scrubbing = scrub != null,
-                            label = stringResource(R.string.player_seek),
-                            onScrub = { if (duration > 0) scrub = it },
-                            onScrubEnd = {
-                                if (duration > 0) {
-                                    player.seekTo((it * duration).toLong())
-                                    position = player.currentPosition
-                                }
-                                scrub = null
-                                touched++
-                            },
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (episodes.isNotEmpty()) {
-                            PlayerAction(R.drawable.ic_episodes, stringResource(R.string.details_episodes_title)) { panel = Panel.Episodes }
-                        }
-                        PlayerAction(R.drawable.ic_subs, stringResource(R.string.player_tracks)) { panel = Panel.Tracks }
-                        PlayerAction(R.drawable.ic_speed, speedLabel(speed)) { panel = Panel.Playback }
-                        PlayerAction(R.drawable.ic_lock, stringResource(R.string.player_lock)) {
-                            locked = true
-                            unlockShown = true
-                        }
                         Spacer(Modifier.weight(1f))
                         if (next != null) {
                             PlayerAction(R.drawable.ic_skip, stringResource(R.string.player_next)) { onPlayEpisode(next) }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        if (settings.isOn(Toggle.SkipIntros)) {
+                            SkipButton(stringResource(R.string.player_skip_85), { seekBy(85) })
                         }
                     }
+                    SeekBar(
+                        fraction = scrub ?: fraction(position, duration),
+                        buffered = fraction(buffered, duration),
+                        playing = playing && playbackState == Player.STATE_READY,
+                        scrubbing = scrub != null,
+                        label = stringResource(R.string.player_seek),
+                        onScrub = { if (duration > 0) scrub = it },
+                        onScrubEnd = {
+                            if (duration > 0) {
+                                player.seekTo((it * duration).toLong())
+                                position = player.currentPosition
+                            }
+                            scrub = null
+                            touched++
+                        },
+                    )
                 }
             }
         }
@@ -439,7 +563,7 @@ fun AnimePlayerScreen(
         }
 
         if (upNext && next != null) {
-            UpNext(next, onPlay = { onPlayEpisode(next) }, onCancel = { upNextDismissed = true }, Modifier.align(Alignment.CenterEnd))
+            UpNext(next, settings.isOn(Toggle.Autoplay), onPlay = { onPlayEpisode(next) }, onCancel = { upNextDismissed = true }, Modifier.align(Alignment.CenterEnd))
         }
 
         if (failed && !locked) {
@@ -479,7 +603,7 @@ fun AnimePlayerScreen(
 
         // The error message has no top bar of its own, so keep a way out.
         if (failed && !locked && !controls) {
-            BareIcon(R.drawable.ic_back, stringResource(R.string.back), onBack, Modifier.padding(start = side + 12.dp, top = 8.dp))
+            BareIcon(R.drawable.ic_back, stringResource(R.string.back), leave, Modifier.padding(start = side + 12.dp, top = 8.dp))
         }
 
         // Remembers the last panel so it still has content while sliding out.
@@ -573,31 +697,84 @@ fun AnimePlayerScreen(
     }
 }
 
-/** Hides the system bars and turns the phone sideways for as long as the player is open. */
+/**
+ * Hides the system bars and turns the phone sideways for as long as the player is open. Returns what undoes
+ * it, which leaving calls early so the turn happens before the player goes.
+ */
 @Composable
-private fun ImmersiveLandscape() {
+private fun ImmersiveLandscape(): () -> Unit {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() as? ComponentActivity }
     val view = LocalView.current
+    val before = rememberSaveable { activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    val restore = remember(activity) {
+        {
+            activity?.requestedOrientation = before
+            activity?.window?.let { window ->
+                WindowCompat.getInsetsController(window, view).show(WindowInsetsCompat.Type.systemBars())
+                // Back to the phone's own brightness.
+                window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+            }
+            Unit
+        }
+    }
     DisposableEffect(activity) {
-        val before = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        val bars = activity?.let { WindowCompat.getInsetsController(it.window, view) }
+        val window = activity?.window
+        val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+        // The system fades between the two orientations instead of spinning the picture round.
+        window?.let { it.attributes = it.attributes.apply { rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_CROSSFADE } }
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars?.hide(WindowInsetsCompat.Type.systemBars())
-        onDispose {
-            activity?.requestedOrientation = before
-            bars?.show(WindowInsetsCompat.Type.systemBars())
-        }
+        onDispose { restore() }
     }
+    return restore
+}
+
+private fun Activity?.brightness(): Float {
+    val set = this?.window?.attributes?.screenBrightness ?: -1f
+    if (set >= 0f) return set
+    val system = this?.let { Settings.System.getInt(it.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) } ?: 128
+    return (system / 255f).coerceIn(0f, 1f)
+}
+
+private fun Activity?.setBrightness(level: Float) {
+    val window = this?.window ?: return
+    window.attributes = window.attributes.apply { screenBrightness = level.coerceAtLeast(0.01f) }
+}
+
+private fun AudioManager.volume(): Float = getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+
+private fun AudioManager.setVolume(level: Float) {
+    setStreamVolume(AudioManager.STREAM_MUSIC, (level * getStreamMaxVolume(AudioManager.STREAM_MUSIC)).roundToInt(), 0)
+}
+
+/**
+ * Puts a line of dialogue where the Position setting says, whatever place its file asked for. Text placed at
+ * the top, such as a translated sign, and picture subtitles are left where they are.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun Cue.atBottom(): Cue {
+    val top = (lineType == Cue.LINE_TYPE_FRACTION && line != Cue.DIMEN_UNSET && line < 0.4f) ||
+        (lineType == Cue.LINE_TYPE_NUMBER && line >= 0f && line < 4f)
+    if (text == null || top) return this
+    return buildUpon()
+        .setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET)
+        .setLineAnchor(Cue.TYPE_UNSET)
+        .setPosition(Cue.DIMEN_UNSET)
+        .setPositionAnchor(Cue.TYPE_UNSET)
+        .setSize(Cue.DIMEN_UNSET)
+        .setTextAlignment(Layout.Alignment.ALIGN_CENTER)
+        .build()
 }
 
 /** The next episode, starting by itself after eight seconds unless cancelled. */
 @Composable
-private fun UpNext(episode: SourceEpisodeUi, onPlay: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+private fun UpNext(episode: SourceEpisodeUi, countdown: Boolean, onPlay: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     var left by remember(episode.url) { mutableIntStateOf(8) }
     val play by rememberUpdatedState(onPlay)
-    LaunchedEffect(episode.url) {
+    LaunchedEffect(episode.url, countdown) {
+        if (!countdown) return@LaunchedEffect
         while (left > 0) {
             delay(1000)
             left--
@@ -608,7 +785,7 @@ private fun UpNext(episode: SourceEpisodeUi, onPlay: () -> Unit, onCancel: () ->
         modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(end = 24.dp).width(280.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(R.string.player_up_next, left), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = OnVideo)
+        Text(if (countdown) stringResource(R.string.player_up_next, left) else stringResource(R.string.player_next), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = OnVideo)
         Poster(url = episode.thumbnail, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         Text(
             episodeLabel(episode),
@@ -696,7 +873,8 @@ private fun String.toMediaMimeType(): String = when {
     else -> MimeTypes.VIDEO_UNKNOWN
 }
 
-private fun SubtitleView.applySubtitleSettings(settings: com.king_grey.yozora.data.models.UserSettings) {
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun SubtitleView.applySubtitleSettings(settings: UserSettings, small: Boolean, lifted: Boolean) {
     val style = settings.subtitles
     val edgeType = when (style) {
         SubtitleStyle.Outline -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
@@ -704,18 +882,32 @@ private fun SubtitleView.applySubtitleSettings(settings: com.king_grey.yozora.da
         SubtitleStyle.Plain, SubtitleStyle.Box -> CaptionStyleCompat.EDGE_TYPE_NONE
     }
     val hasBox = style == SubtitleStyle.Box || settings.isOn(Toggle.SubtitleBox)
+    setApplyEmbeddedStyles(false)
+    setApplyEmbeddedFontSizes(false)
     setStyle(
         CaptionStyleCompat(
             AndroidColor.WHITE,
-            if (hasBox) AndroidColor.BLACK else AndroidColor.TRANSPARENT,
+            // The same 60% black as the preview in Settings.
+            if (hasBox) AndroidColor.argb(153, 0, 0, 0) else AndroidColor.TRANSPARENT,
             AndroidColor.TRANSPARENT,
             edgeType,
             AndroidColor.BLACK,
             null,
         ),
     )
-    setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, settings.subtitleSize.sp.toFloat())
-    setBottomPaddingFraction(if (settings.isOn(Toggle.SubtitleRaised)) 0.15f else 0.08f)
+    // A picture in picture window is tiny, so there the size follows the window.
+    if (small) {
+        setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION)
+    } else {
+        setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, settings.subtitleSize.sp.toFloat())
+    }
+    setBottomPaddingFraction(
+        when {
+            lifted -> 0.02f
+            settings.isOn(Toggle.SubtitleRaised) -> 0.2f
+            else -> 0.05f
+        },
+    )
 }
 
 private fun String.isEnglishSubtitle(): Boolean {

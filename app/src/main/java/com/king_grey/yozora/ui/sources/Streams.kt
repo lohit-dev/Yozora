@@ -77,17 +77,6 @@ fun List<AnimeVideo>.matching(choice: String?): AnimeVideo? {
     return (same.firstOrNull { it.server == parts[1] } ?: same.firstOrNull())?.video
 }
 
-fun subtitleSummary(video: AnimeVideo): String {
-    val languages = video.subtitles.mapNotNull { languageName(it.language) }.distinct()
-    return when {
-        languages.isNotEmpty() ->
-            "Subtitles: " + languages.take(3).joinToString() + if (languages.size > 3) " +${languages.size - 3}" else ""
-        video.subtitles.isNotEmpty() -> "Subtitles available"
-        streamOf(video).kind == StreamKind.HardSub -> "Subtitles are part of the picture"
-        else -> "No selectable subtitles"
-    }
-}
-
 /** "English (AI)" is English; a track that only says "Unknown (...)" has no language to show. */
 internal fun languageName(language: String): String? {
     val name = language.substringBefore('(').substringBefore('[').trim()

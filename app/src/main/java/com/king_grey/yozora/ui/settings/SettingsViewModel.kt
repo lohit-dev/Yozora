@@ -36,6 +36,8 @@ class SettingsViewModel @Inject constructor(
 
     fun removeDownload(id: String) = downloadRepository.remove(id)
 
+    fun retryDownload(record: AnimeDownloadRecord) = downloadRepository.retry(record)
+
     fun removeAllDownloads() = downloadRepository.removeAll()
 
     fun setTheme(theme: AppTheme) {

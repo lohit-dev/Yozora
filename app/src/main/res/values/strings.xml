@@ -200,8 +200,8 @@
     <string name="settings_playback">PLAYBACK</string>
     <string name="settings_autoplay">Autoplay next episode</string>
     <string name="settings_autoplay_note">Starts 10 seconds after the credits</string>
-    <string name="settings_skip_intros">Skip intros</string>
-    <string name="settings_skip_intros_note">Show a skip button</string>
+    <string name="settings_skip_intros">Skip button</string>
+    <string name="settings_skip_intros_note">+85 s in the player, for openings and endings</string>
     <string name="settings_audio">Default audio</string>
     <string name="settings_subtitles">Subtitles</string>
     <string name="settings_downloads">DOWNLOADS</string>
@@ -263,7 +263,7 @@
     <string name="downloads_other">Other %1$s</string>
     <string name="downloads_free">Free %1$s</string>
     <string name="downloads_remove_watched">Remove after watching</string>
-    <string name="downloads_remove_watched_note">Delete episodes 24 hours after you finish them</string>
+    <string name="downloads_remove_watched_note">Delete episodes a day after you finish them</string>
     <string name="downloads_next">Download next episode</string>
     <string name="downloads_next_note">Keeps the next one ready</string>
     <string name="downloads_location">Download location</string>
@@ -421,7 +421,7 @@
     <string name="downloads_queued">Queued</string>
     <string name="downloads_failed">Failed</string>
     <string name="downloads_removing">Removing</string>
-    <string name="downloads_paused">Waiting for network</string>
+    <string name="downloads_paused">Waiting for Wi-Fi or network</string>
     <string name="downloads_play">Play</string>
     <string name="downloads_remove">Remove</string>
     <string name="download_queued">Episode added to downloads</string>
@@ -477,4 +477,10 @@
     <string name="details_looking">Finding sources\u2026</string>
     <string name="details_watch_again">Watch again</string>
     <string name="details_rewatch_episode">Rewatch episode %1$d</string>
+    <string name="stream_send_to">Download with %1$s</string>
+    <string name="stream_no_player">No other video player is installed</string>
+    <string name="player_skip_85">+85 s</string>
+    <string name="player_brightness">Brightness %1$d%%</string>
+    <string name="player_volume">Volume %1$d%%</string>
+    <string name="details_show_all">Show all %1$d episodes</string>
 </resources>

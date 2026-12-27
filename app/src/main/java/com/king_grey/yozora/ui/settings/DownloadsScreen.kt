@@ -17,11 +17,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.offline.Download
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -132,7 +132,9 @@ fun DownloadsScreen(
                     val status = when (item.state) {
                         Download.STATE_COMPLETED -> stringResource(R.string.downloads_done)
                         Download.STATE_DOWNLOADING -> stringResource(R.string.downloads_progress, item.percent.toInt().coerceIn(0, 100))
-                        Download.STATE_QUEUED, Download.STATE_RESTARTING -> stringResource(R.string.downloads_queued)
+                        Download.STATE_QUEUED, Download.STATE_RESTARTING -> stringResource(
+                            if (item.waitingForNetwork) R.string.downloads_paused else R.string.downloads_queued,
+                        )
                         Download.STATE_FAILED -> item.error ?: stringResource(R.string.downloads_failed)
                         Download.STATE_REMOVING -> stringResource(R.string.downloads_removing)
                         else -> stringResource(R.string.downloads_paused)
@@ -142,14 +144,31 @@ fun DownloadsScreen(
                         icon = R.drawable.ic_download,
                         note = "${item.metadata.sourceName} · ${item.metadata.video.quality} · $status",
                         trailing = {
-                            if (item.completed) {
-                                TextButton(onClick = { onPlay(item) }) { Text(stringResource(R.string.downloads_play)) }
-                            }
-                            TextButton(onClick = { viewModel.removeDownload(item.id) }) {
-                                Text(stringResource(R.string.downloads_remove), color = Yozora.colors.err)
+                            Row {
+                                if (item.completed) {
+                                    IconButton(onClick = { onPlay(item) }) {
+                                        Icon(painterResource(R.drawable.ic_play), stringResource(R.string.downloads_play), Modifier.size(20.dp))
+                                    }
+                                }
+                                if (item.state == Download.STATE_FAILED) {
+                                    IconButton(onClick = { viewModel.retryDownload(item) }) {
+                                        Icon(painterResource(R.drawable.ic_retry), stringResource(R.string.action_retry), Modifier.size(20.dp))
+                                    }
+                                }
+                                IconButton(onClick = { viewModel.removeDownload(item.id) }) {
+                                    Icon(painterResource(R.drawable.ic_trash), stringResource(R.string.downloads_remove), Modifier.size(20.dp), Yozora.colors.text2)
+                                }
                             }
                         },
                     )
+                    if (item.state == Download.STATE_DOWNLOADING) {
+                        LinearProgressIndicator(
+                            progress = { item.percent / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Yozora.colors.btn,
+                            trackColor = Yozora.colors.surface2,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(24.dp))

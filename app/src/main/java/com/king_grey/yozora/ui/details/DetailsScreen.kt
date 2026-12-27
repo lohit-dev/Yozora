@@ -76,7 +76,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -103,6 +102,10 @@ import com.king_grey.yozora.data.models.TitleStatus
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.MorphIcon
 import com.king_grey.yozora.ui.components.Poster
+import com.king_grey.yozora.ui.components.PillButton
+import com.king_grey.yozora.ui.components.WatchedBar
+import com.king_grey.yozora.ui.components.openLink
+import com.king_grey.yozora.data.PlaybackPositions
 import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.components.contentWidth
@@ -158,7 +161,7 @@ fun DetailsScreen(
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     // Plain remember: a trailer does not resume after rotation or a process death, it just stops.
     var trailerPlaying by remember { mutableStateOf(false) }
-    val uri = LocalUriHandler.current
+    val context = LocalContext.current
     val details = ui.fetch.value
     val enabledSourceIds = remember(sources) { sources.filter { it.enabled }.mapTo(mutableSetOf()) { it.id } }
     // Null while the sources are still being asked, so the watch button does not offer one place and then swap.
@@ -191,7 +194,7 @@ fun DetailsScreen(
         // Played in place when the site gives an embed page for it, else handed to the system.
         onTrailer = {
             val trailer = details?.trailer
-            if (trailer?.embed != null) trailerPlaying = true else if (trailer != null) uri.openUri(trailer.url)
+            if (trailer?.embed != null) trailerPlaying = true else if (trailer != null) openLink(context, trailer.url)
         },
         onCast = { onOpenCast(viewModel.id) },
         onCharacter = onOpenCharacter,
@@ -246,7 +249,10 @@ private fun DetailsContent(
 ) {
     val c = Yozora.colors
     val details = ui.fetch.value
-    val match = sourceMatches?.firstOrNull()
+    // The user's first source until they pick another from the chips.
+    var picked by rememberSaveable(details?.id) { mutableStateOf<String?>(null) }
+    val match = sourceMatches?.firstOrNull { it.sourceId == picked } ?: sourceMatches?.firstOrNull()
+    val pickSource: (SourceTitleMatch) -> Unit = { picked = it.sourceId }
     LaunchedEffect(match?.sourceId, match?.titleUrl) {
         if (match != null) {
             sourcesViewModel.loadEpisodes(match.sourceId, match.titleUrl)
@@ -256,7 +262,7 @@ private fun DetailsContent(
     val source = sourcesState.sources.firstOrNull { it.id == match?.sourceId }
     val sourceEpisodes = source?.shows?.firstOrNull { it.id == match?.titleUrl }?.episodes.orEmpty()
     // One list from one place: nothing until it is known which, so rows never swap under a finger.
-    val displayEpisodes = remember(sourceMatches, sourceEpisodes, source?.error, details?.episodeList) {
+    val displayEpisodes = remember(sourceMatches, match, sourceEpisodes, source?.error, details?.episodeList) {
         when {
             sourceMatches == null -> emptyList()
             match != null && sourceEpisodes.isNotEmpty() -> sourceEpisodes.map {
@@ -268,14 +274,16 @@ private fun DetailsContent(
     }
     // A source's episode plays here; a streaming site's opens there. Keyed by the address in [displayEpisodes].
     val playable = remember(sourceEpisodes) { sourceEpisodes.associate { it.url to it.number } }
-    val uri = LocalUriHandler.current
+    val context = LocalContext.current
+    // Waiting on the picked source's list.
+    val listing = sourceMatches == null || (match != null && sourceEpisodes.isEmpty() && source?.error == null)
     val openEpisode: (StreamingEpisode) -> Unit = { episode ->
         val number = playable[episode.url]
         if (match != null && number != null) {
             actions.onWatch(match, number)
         } else {
             // No app for the link, or a malformed one, must not take the app down.
-            runCatching { uri.openUri(episode.url) }
+            runCatching { openLink(context, episode.url) }
         }
     }
     // Keep the scroll position while the ready Body switches in and out of Crossfade to show the player.
@@ -300,7 +308,7 @@ private fun DetailsContent(
         if (phase == Phase.Ready && trailerPlaying) {
             // Crossfade draws its content in an animated graphics layer. WebView video uses a separate surface and can
             // stay black when that surface is placed under the layer, even though the player UI and audio work.
-            details?.let { Body(it, ui.entry, ui.friends, sourceMatches, displayEpisodes, openEpisode, onOpenSourceTitle, opening, actions, overscroll, page, button, listState, trailerPlaying = true) }
+            details?.let { Body(it, ui.entry, ui.friends, sourceMatches, match, pickSource, listing, sourceEpisodes.isNotEmpty(), displayEpisodes, openEpisode, onOpenSourceTitle, opening, actions, overscroll, page, button, listState, trailerPlaying = true) }
         } else {
             Crossfade(
                 targetState = phase,
@@ -319,7 +327,7 @@ private fun DetailsContent(
                         )
                     }
                     // `details` is null only while another phase is fading out, so the last one is kept on screen by Crossfade.
-                    Phase.Ready -> details?.let { Body(it, ui.entry, ui.friends, sourceMatches, displayEpisodes, openEpisode, onOpenSourceTitle, opening, actions, overscroll, page, button, listState, trailerPlaying = false) }
+                    Phase.Ready -> details?.let { Body(it, ui.entry, ui.friends, sourceMatches, match, pickSource, listing, sourceEpisodes.isNotEmpty(), displayEpisodes, openEpisode, onOpenSourceTitle, opening, actions, overscroll, page, button, listState, trailerPlaying = false) }
                 }
             }
         }
@@ -386,6 +394,11 @@ private fun Body(
     entry: LibraryEntry?,
     friends: List<Friend>,
     sourceMatches: List<SourceTitleMatch>?,
+    match: SourceTitleMatch?,
+    onPickSource: (SourceTitleMatch) -> Unit,
+    listing: Boolean,
+    /** The rows come from [match] rather than a streaming site, so they have a full page of their own. */
+    fromSource: Boolean,
     displayEpisodes: List<StreamingEpisode>,
     openEpisode: (StreamingEpisode) -> Unit,
     onOpenSourceTitle: (SourceTitleMatch) -> Unit,
@@ -406,6 +419,7 @@ private fun Body(
         }
         if (isOngoing) sorted.reversed() else sorted
     }
+    var showAll by rememberSaveable(details.id) { mutableStateOf(false) }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().contentWidth(max = 640.dp),
@@ -416,7 +430,7 @@ private fun Body(
         item(key = "hero", contentType = "hero") {
             Hero(
                 details, entry, actions.onList, actions.onTrailer, overscroll, page, button, Modifier,
-                match = sourceMatches?.firstOrNull(),
+                match = match,
                 looking = sourceMatches == null,
                 opening = opening,
                 onWatch = actions.onWatch,
@@ -441,7 +455,7 @@ private fun Body(
             item(key = "watch", contentType = "watch") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_where_to_watch))
-                    WatchLinks(details, sourceMatches.orEmpty(), onOpenSourceTitle, Modifier.padding(top = Space.Header))
+                    WatchLinks(details, sourceMatches.orEmpty(), match?.sourceId, onPickSource, Modifier.padding(top = Space.Header))
                 }
             }
         }
@@ -453,12 +467,30 @@ private fun Body(
                 }
             }
         }
-        if (sortedEpisodes.isNotEmpty()) {
+        if (sortedEpisodes.isNotEmpty() || (listing && match != null)) {
             item(key = "episodes-title", contentType = "sectionTitle") {
                 SectionHeader(stringResource(R.string.details_episodes_title), Modifier.padding(top = 28.dp))
             }
-            items(sortedEpisodes, key = { "episode-" + it.url }, contentType = { "episode" }) { episode ->
-                EpisodeRow(episode, { openEpisode(episode) }, Modifier.padding(horizontal = Space.Page).padding(top = 12.dp))
+            if (sortedEpisodes.isEmpty()) {
+                item(key = "episodes-loading", contentType = "loading") {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(24.dp), color = button, strokeWidth = 2.dp)
+                    }
+                }
+            }
+            val visible = if (showAll) sortedEpisodes else sortedEpisodes.take(EpisodePreview)
+            items(visible, key = { "episode-" + it.url }, contentType = { "episode" }) { episode ->
+                EpisodeRow(episode, match?.sourceId, { openEpisode(episode) }, Modifier.padding(horizontal = Space.Page).padding(top = 12.dp))
+            }
+            if (sortedEpisodes.size > visible.size) {
+                item(key = "episodes-all", contentType = "button") {
+                    PillButton(
+                        stringResource(R.string.details_show_all, sortedEpisodes.size),
+                        { if (fromSource && match != null) onOpenSourceTitle(match) else showAll = true },
+                        Modifier.fillMaxWidth().padding(horizontal = Space.Page).padding(top = 16.dp),
+                        height = 48.dp,
+                    )
+                }
             }
         }
         if (details.cast.isNotEmpty()) {
@@ -491,23 +523,27 @@ private fun Body(
 /** How many a shelf shows before "See all". */
 private const val ShelfSize = 10
 
-/** Chips for each site AniList knows the show is on; each hands its link to the system. */
+/** How many episodes the page lists before "Show all". */
+private const val EpisodePreview = 12
+
+/** A chip per source to list episodes from, then one per streaming site, which opens that site's app. */
 @Composable
 private fun WatchLinks(
     details: TitleDetails,
     sourceMatches: List<SourceTitleMatch>,
-    onOpenSourceTitle: (SourceTitleMatch) -> Unit,
+    selected: String?,
+    onPickSource: (SourceTitleMatch) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val uri = LocalUriHandler.current
+    val context = LocalContext.current
     Row(
         modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         sourceMatches.forEach { match ->
-            YozoraFilterChip(label = match.sourceName, selected = false, onClick = { onOpenSourceTitle(match) })
+            YozoraFilterChip(label = match.sourceName, selected = match.sourceId == selected, onClick = { onPickSource(match) })
         }
-        details.watch.forEach { link -> YozoraFilterChip(label = link.site, selected = false, onClick = { uri.openUri(link.url) }) }
+        details.watch.forEach { link -> YozoraFilterChip(label = link.site, selected = false, onClick = { openLink(context, link.url) }) }
     }
 }
 
@@ -536,7 +572,7 @@ private fun TrailerCard(trailer: Trailer, playing: Boolean, onPlay: () -> Unit, 
             Poster(url = trailer.thumbnail.orEmpty(), radius = 16.dp, modifier = Modifier.fillMaxSize())
             Box(Modifier.size(56.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
                 // A triangle's weight sits left of its box, so it is nudged right to look centred in the circle.
-                Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = OnArt, modifier = Modifier.size(28.dp).offset(x = 2.dp))
+                Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = OnArt, modifier = Modifier.size(28.dp))
             }
         }
     }
@@ -544,8 +580,10 @@ private fun TrailerCard(trailer: Trailer, playing: Boolean, onPlay: () -> Unit, 
 
 /** An episode a streaming site lists: its picture, its title and the site; tapping opens it there. */
 @Composable
-private fun EpisodeRow(episode: StreamingEpisode, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun EpisodeRow(episode: StreamingEpisode, sourceId: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
+    val context = LocalContext.current
+    val progress = remember(sourceId, episode.url) { PlaybackPositions.fraction(context, "$sourceId|${episode.url}") }
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -554,7 +592,9 @@ private fun EpisodeRow(episode: StreamingEpisode, onClick: () -> Unit, modifier:
     ) {
         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             // 16 outside, 8 padding, 8 inside: concentric corners.
-            Poster(url = episode.thumbnail.orEmpty(), radius = 8.dp, modifier = Modifier.width(128.dp).height(72.dp))
+            Poster(url = episode.thumbnail.orEmpty(), radius = 8.dp, modifier = Modifier.width(128.dp).height(72.dp)) {
+                if (progress > 0f) WatchedBar(progress, Modifier.align(Alignment.BottomCenter))
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     episode.title,
@@ -607,7 +647,6 @@ private fun Hero(
         else -> stringResource(R.string.details_continue_episode, next)
     }
     val context = LocalContext.current
-    val uri = LocalUriHandler.current
     val density = LocalDensity.current
     val windowInfo = LocalWindowInfo.current
     val containerHeightDp = with(density) { windowInfo.containerSize.height.toDp() }
@@ -704,7 +743,7 @@ private fun Hero(
                 } else if (primary != null) {
                     val (site, url) = primary
                     Button(
-                        onClick = { if (site == null) onTrailer() else uri.openUri(url) },
+                        onClick = { if (site == null) onTrailer() else openLink(context, url) },
                         modifier = Modifier.weight(1f).height(48.dp),
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = button, contentColor = c.onBtn),

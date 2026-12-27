@@ -1,5 +1,8 @@
 package com.king_grey.yozora.navigation
 
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -162,8 +165,11 @@ fun NavGraphBuilder.sourcesGraph(
             LaunchedEffect(Unit) { back() }
             return@detail
         }
+        val downloads by viewModel.downloads.collectAsStateWithLifecycle()
+        val downloaded = remember(downloads) { downloads.filter { it.completed }.mapNotNullTo(mutableSetOf()) { it.metadata.sourceEpisodeUrl } }
         StreamHost(viewModel, onPlay = { go(Routes.AnimePlayer) }) { streams ->
             SourceShowScreen(
+                downloaded = downloaded,
                 show = show,
                 sources = having,
                 selectedSource = current.id,
@@ -178,18 +184,26 @@ fun NavGraphBuilder.sourcesGraph(
             )
         }
     }
-    detail(Routes.AnimePlayer) {
+    composable(
+        route = Routes.AnimePlayer,
+        enterTransition = { fadeIn(tween(200)) },
+        popExitTransition = { fadeOut(tween(200)) },
+    ) {
         val state by viewModel.state.collectAsStateWithLifecycle()
         val video = state.selectedVideo
         if (video == null) {
             LaunchedEffect(Unit) { back() }
-            return@detail
+            return@composable
         }
         // A download plays on its own: no episode list or other qualities to offer.
         val online = state.selectedDownloadId == null
         val show = state.sources.firstOrNull { online && it.id == state.resolvedSourceId }
             ?.shows?.firstOrNull { show -> show.episodes.any { it.url == state.resolvedEpisode } }
         var asked by remember { mutableStateOf(false) }
+        // Tied to the link being played, so it cannot run ahead to the next episode while that one loads.
+        val resumeKey = remember(video.url) {
+            state.selectedDownloadId ?: state.resolvedEpisode?.let { "${state.resolvedSourceId}|$it" }
+        }
         AnimePlayerScreen(
             video = video,
             title = state.resolvedTitle ?: "Anime",
@@ -213,6 +227,7 @@ fun NavGraphBuilder.sourcesGraph(
             loadingEpisode = asked && state.busy,
             episodeError = state.error.takeIf { asked && !state.busy },
             downloadId = state.selectedDownloadId,
+            resumeKey = resumeKey,
         )
     }
 }
