@@ -17,8 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -31,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.media3.exoplayer.offline.Download
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +48,9 @@ import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
 import com.king_grey.yozora.ui.components.SegmentedControl
+import com.king_grey.yozora.ui.downloads.DownloadActions
+import com.king_grey.yozora.ui.downloads.DownloadGroup
+import com.king_grey.yozora.ui.downloads.byShow
 import com.king_grey.yozora.ui.settings.components.SettingsPage
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
@@ -94,6 +94,16 @@ fun DownloadsScreen(
         // One child, so the page's own spacing does not add to the captions'.
         Column {
             StorageCard(storage)
+            // What is saved comes first; the options sit under it.
+            if (downloads.isEmpty()) {
+                PageCaption(stringResource(R.string.downloads_queue))
+                Text(stringResource(R.string.library_downloads_empty), style = MaterialTheme.typography.bodyMedium, color = Yozora.colors.text2)
+            } else {
+                val actions = DownloadActions(onPlay, viewModel::removeDownload, viewModel::setDownloadPaused, viewModel::retryDownload)
+                downloads.byShow().forEach { (show, items) ->
+                    DownloadGroup(show, items, actions, Modifier.padding(top = 24.dp))
+                }
+            }
             PageCaption(stringResource(R.string.downloads_quality))
             SegmentedControl(
                 labels = DownloadQuality.entries.map { it.label },
@@ -111,66 +121,21 @@ fun DownloadsScreen(
                 settings.isOn(Toggle.WifiOnly),
             ) { viewModel.setToggle(Toggle.WifiOnly, it) }
             FlatSwitchRow(
-                stringResource(R.string.downloads_remove_watched), stringResource(R.string.downloads_remove_watched_note), R.drawable.ic_check,
+                stringResource(R.string.downloads_remove_watched), stringResource(R.string.downloads_remove_watched_note), R.drawable.ic_eye,
                 settings.isOn(Toggle.RemoveWatched),
             ) { viewModel.setToggle(Toggle.RemoveWatched, it) }
             FlatSwitchRow(
-                stringResource(R.string.downloads_next), stringResource(R.string.downloads_next_note), R.drawable.ic_download,
+                stringResource(R.string.downloads_next), stringResource(R.string.downloads_next_note), R.drawable.ic_skip,
                 settings.isOn(Toggle.DownloadNext),
             ) { viewModel.setToggle(Toggle.DownloadNext, it) }
             FlatRow(stringResource(R.string.downloads_location), R.drawable.ic_storage, note = stringResource(R.string.downloads_internal))
             val cached = storage?.let { Formatter.formatShortFileSize(context, it.cache) }.orEmpty()
             FlatRow(
                 stringResource(R.string.downloads_cache),
-                R.drawable.ic_trash,
+                R.drawable.ic_broom,
                 Modifier.clickable { delete(context.cacheDir) },
                 note = stringResource(R.string.settings_storage_note, cached),
             )
-            if (downloads.isNotEmpty()) {
-                PageCaption(stringResource(R.string.downloads_queue))
-                downloads.forEach { item ->
-                    val status = when (item.state) {
-                        Download.STATE_COMPLETED -> stringResource(R.string.downloads_done)
-                        Download.STATE_DOWNLOADING -> stringResource(R.string.downloads_progress, item.percent.toInt().coerceIn(0, 100))
-                        Download.STATE_QUEUED, Download.STATE_RESTARTING -> stringResource(
-                            if (item.waitingForNetwork) R.string.downloads_paused else R.string.downloads_queued,
-                        )
-                        Download.STATE_FAILED -> item.error ?: stringResource(R.string.downloads_failed)
-                        Download.STATE_REMOVING -> stringResource(R.string.downloads_removing)
-                        else -> stringResource(R.string.downloads_paused)
-                    }
-                    FlatRow(
-                        title = "${item.metadata.showTitle} · ${item.metadata.episodeTitle}",
-                        icon = R.drawable.ic_download,
-                        note = "${item.metadata.sourceName} · ${item.metadata.video.quality} · $status",
-                        trailing = {
-                            Row {
-                                if (item.completed) {
-                                    IconButton(onClick = { onPlay(item) }) {
-                                        Icon(painterResource(R.drawable.ic_play), stringResource(R.string.downloads_play), Modifier.size(20.dp))
-                                    }
-                                }
-                                if (item.state == Download.STATE_FAILED) {
-                                    IconButton(onClick = { viewModel.retryDownload(item) }) {
-                                        Icon(painterResource(R.drawable.ic_retry), stringResource(R.string.action_retry), Modifier.size(20.dp))
-                                    }
-                                }
-                                IconButton(onClick = { viewModel.removeDownload(item.id) }) {
-                                    Icon(painterResource(R.drawable.ic_trash), stringResource(R.string.downloads_remove), Modifier.size(20.dp), Yozora.colors.text2)
-                                }
-                            }
-                        },
-                    )
-                    if (item.state == Download.STATE_DOWNLOADING) {
-                        LinearProgressIndicator(
-                            progress = { item.percent / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = Yozora.colors.btn,
-                            trackColor = Yozora.colors.surface2,
-                        )
-                    }
-                }
-            }
             Spacer(Modifier.height(24.dp))
             DangerButton(
                 stringResource(R.string.downloads_remove_all),

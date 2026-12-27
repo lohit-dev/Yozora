@@ -437,6 +437,8 @@ fun AppNavigation(
                         go(Routes.AnimePlayer)
                     },
                     onRemoveDownload = downloadsViewModel::removeDownload,
+                    onPauseDownload = downloadsViewModel::setPaused,
+                    onRetryDownload = downloadsViewModel::retry,
                     modifier = tabModifier,
                 )
             }

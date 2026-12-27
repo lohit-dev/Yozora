@@ -55,6 +55,8 @@ data class AnimeDownloadMetadata(
     val sourcePackage: String? = null,
     val sourceKey: Long? = null,
     val sourceEpisodeUrl: String? = null,
+    /** A copy of the episode's picture saved with it. */
+    val thumbnail: String? = null,
 )
 
 data class AnimeDownloadRecord(
@@ -127,7 +129,25 @@ class AnimeDownloadRepository @Inject constructor(
         DownloadService.sendAddDownload(context, YozoraDownloadService::class.java, download.request, true)
     }
 
+    /** Holds what is saved beside one download. */
     private fun subtitleFolder(id: String) = File(context.filesDir, "downloads/subtitles/$id")
+
+    fun setPaused(id: String, paused: Boolean) {
+        val reason = if (paused) PausedByUser else Download.STOP_REASON_NONE
+        DownloadService.sendSetStopReason(context, YozoraDownloadService::class.java, id, reason, false)
+    }
+
+    private suspend fun keepThumbnail(id: String, url: String?): String? = withContext(Dispatchers.IO) {
+        if (url.isNullOrBlank()) return@withContext null
+        runCatching {
+            val connection = URL(url).openConnection()
+            connection.connectTimeout = SubtitleTimeoutMillis
+            connection.readTimeout = SubtitleTimeoutMillis
+            val file = File(subtitleFolder(id).apply { mkdirs() }, "thumbnail")
+            connection.getInputStream().use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+            Uri.fromFile(file).toString()
+        }.getOrNull()
+    }
 
     /** Saves the subtitle files beside the download, so it has them with no network. */
     private suspend fun keepSubtitles(id: String, video: AnimeVideo): AnimeVideo = withContext(Dispatchers.IO) {
@@ -157,11 +177,13 @@ class AnimeDownloadRepository @Inject constructor(
         sourcePackage: String? = null,
         sourceKey: Long? = null,
         sourceEpisodeUrl: String? = null,
+        thumbnailUrl: String? = null,
     ): String {
         val settings = settingsRepository.settings.first()
         withContext(Dispatchers.Main.immediate) { setWifiOnly(settings.isOn(Toggle.WifiOnly)) }
         val id = "anime-${java.util.UUID.randomUUID()}"
         val stored = keepSubtitles(id, video)
+        val thumbnail = keepThumbnail(id, thumbnailUrl)
         val metadata = AnimeDownloadMetadata(
             showTitle,
             episodeTitle,
@@ -170,6 +192,7 @@ class AnimeDownloadRepository @Inject constructor(
             sourcePackage,
             sourceKey,
             sourceEpisodeUrl,
+            thumbnail,
         )
         val request = DownloadRequest.Builder(id, Uri.parse(video.url))
             .setMimeType(video.videoType ?: MimeTypes.APPLICATION_M3U8.takeIf { video.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true) })
@@ -244,6 +267,7 @@ class AnimeDownloadRepository @Inject constructor(
 
 private const val KeepWatchedMillis = 24 * 60 * 60 * 1000L
 private const val SubtitleTimeoutMillis = 8_000
+private const val PausedByUser = 1
 
 internal object AnimeDownloadRuntime {
     private var database: StandaloneDatabaseProvider? = null

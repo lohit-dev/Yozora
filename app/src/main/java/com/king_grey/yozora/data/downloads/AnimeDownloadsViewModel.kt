@@ -22,6 +22,10 @@ class AnimeDownloadsViewModel @Inject constructor(
 
     fun removeDownload(id: String) = repository.remove(id)
 
+    fun setPaused(id: String, paused: Boolean) = repository.setPaused(id, paused)
+
+    fun retry(record: AnimeDownloadRecord) = repository.retry(record)
+
     fun onPlaybackCompleted(downloadId: String?) {
         if (downloadId != null && settings.value.isOn(Toggle.RemoveWatched)) repository.markWatched(downloadId)
     }

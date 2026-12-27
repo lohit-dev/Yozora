@@ -1,7 +1,6 @@
 package com.king_grey.yozora.ui.sources
 
 import android.app.Activity
-import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
@@ -12,7 +11,6 @@ import android.media.AudioManager
 import android.net.Uri
 import android.provider.Settings
 import android.text.Layout
-import android.util.Rational
 import android.util.TypedValue
 import android.view.View
 import android.view.WindowManager
@@ -115,6 +113,7 @@ import com.king_grey.yozora.ui.player.EpisodeList
 import com.king_grey.yozora.ui.player.OnVideo
 import com.king_grey.yozora.ui.player.OnVideoDim
 import com.king_grey.yozora.ui.player.PanelChoice
+import com.king_grey.yozora.ui.player.PictureInPictureControls
 import com.king_grey.yozora.ui.player.PanelLabel
 import com.king_grey.yozora.ui.player.PanelNote
 import com.king_grey.yozora.ui.player.PanelScroll
@@ -129,6 +128,7 @@ import com.king_grey.yozora.ui.player.SkipButton
 import com.king_grey.yozora.ui.player.Times
 import com.king_grey.yozora.ui.player.Transport
 import com.king_grey.yozora.ui.player.cutoutSide
+import com.king_grey.yozora.ui.player.enterPlayerPip
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -367,6 +367,17 @@ fun AnimePlayerScreen(
         touched++
     }
 
+    if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true) {
+        PictureInPictureControls(
+            activity = activity,
+            playing = playing && playbackState != Player.STATE_ENDED,
+            active = !leaving && failure == null,
+            onRewind = { seekBy(-10) },
+            onPlayPause = ::toggle,
+            onForward = { seekBy(10) },
+        )
+    }
+
     val isLocked by rememberUpdatedState(locked)
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -497,9 +508,7 @@ fun AnimePlayerScreen(
                             unlockShown = true
                         })
                         if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true) {
-                            BareIcon(R.drawable.ic_pip, stringResource(R.string.player_pip), {
-                                activity.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
-                            })
+                            BareIcon(R.drawable.ic_pip, stringResource(R.string.player_pip), { activity.enterPlayerPip(playing) })
                         }
                         // Speed, picture size and quality.
                         BareIcon(R.drawable.ic_more, stringResource(R.string.player_playback), { panel = Panel.Playback })

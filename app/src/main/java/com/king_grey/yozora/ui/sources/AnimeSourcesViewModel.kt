@@ -614,6 +614,7 @@ class AnimeSourcesViewModel @Inject constructor(
                     sourcePackage = source?.packageName,
                     sourceKey = source?.sourceKey,
                     sourceEpisodeUrl = state.resolvedEpisode,
+                    thumbnailUrl = thumbnailOf(sourceId, state.resolvedEpisode),
                 )
                 val settings = settingsRepository.settings.first()
                 if (settings.isOn(Toggle.DownloadNext) && sourceId != null) {
@@ -625,6 +626,12 @@ class AnimeSourcesViewModel @Inject constructor(
             }
         }
     }
+
+    /** The picture the episode lists show for it, whichever place it came from. */
+    private fun thumbnailOf(sourceId: String?, episodeUrl: String?): String? = mutableState.value.sources
+        .firstOrNull { it.id == sourceId }
+        ?.shows?.firstNotNullOfOrNull { show -> show.episodes.firstOrNull { it.url == episodeUrl } }
+        ?.thumbnail?.takeIf(String::isNotBlank)
 
     private suspend fun enqueueNextEpisodeDownload(
         state: AnimeSourcesUiState,
@@ -665,6 +672,7 @@ class AnimeSourcesViewModel @Inject constructor(
             sourcePackage = sourceId.substringBefore('|'),
             sourceKey = sourceId.substringAfter('|').toLongOrNull(),
             sourceEpisodeUrl = next.url,
+            thumbnailUrl = thumbnailOf(sourceId, next.url),
         )
     }
 
