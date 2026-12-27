@@ -78,24 +78,28 @@ fun List<AnimeVideo>.matching(choice: String?): AnimeVideo? {
 }
 
 fun subtitleSummary(video: AnimeVideo): String {
-    val languages = video.subtitles.map { languageName(it.language) }.filter(String::isNotBlank).distinct()
-    val listed = languages.take(3).joinToString() + if (languages.size > 3) " +${languages.size - 3}" else ""
-    val stream = streamOf(video)
+    val languages = video.subtitles.mapNotNull { languageName(it.language) }.distinct()
     return when {
-        stream.kind == StreamKind.HardSub && languages.isEmpty() -> "Subtitles are part of the picture"
-        languages.isEmpty() -> "No selectable subtitles"
-        stream.kind == StreamKind.Dub -> "Dubbed audio · subtitles: $listed"
-        else -> "Subtitles: $listed"
+        languages.isNotEmpty() ->
+            "Subtitles: " + languages.take(3).joinToString() + if (languages.size > 3) " +${languages.size - 3}" else ""
+        video.subtitles.isNotEmpty() -> "Subtitles available"
+        streamOf(video).kind == StreamKind.HardSub -> "Subtitles are part of the picture"
+        else -> "No selectable subtitles"
     }
 }
 
-private fun languageName(language: String): String = when (language.trim().lowercase().replace('_', '-')) {
-    "en", "eng", "english" -> "English"
-    "ja", "jpn", "japanese" -> "Japanese"
-    "es", "spa", "spanish" -> "Spanish"
-    "fr", "fra", "fre", "french" -> "French"
-    "de", "deu", "ger", "german" -> "German"
-    "pt", "por", "portuguese" -> "Portuguese"
-    "ar", "ara", "arabic" -> "Arabic"
-    else -> language.trim()
+/** "English (AI)" is English; a track that only says "Unknown (...)" has no language to show. */
+internal fun languageName(language: String): String? {
+    val name = language.substringBefore('(').substringBefore('[').trim()
+    return when (name.lowercase().replace('_', '-')) {
+        "", "unknown", "und" -> null
+        "en", "eng", "english" -> "English"
+        "ja", "jpn", "japanese" -> "Japanese"
+        "es", "spa", "spanish" -> "Spanish"
+        "fr", "fra", "fre", "french" -> "French"
+        "de", "deu", "ger", "german" -> "German"
+        "pt", "por", "portuguese" -> "Portuguese"
+        "ar", "ara", "arabic" -> "Arabic"
+        else -> name
+    }
 }

@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.ui.components.fadeTop
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -88,10 +90,11 @@ fun CatalogLinkScreen(
     Column(modifier.fillMaxSize().background(c.bg).imePadding()) {
         SettingsTopBar(stringResource(R.string.source_catalog), onBack)
         var filter by rememberSaveable { mutableStateOf(AllExtensions) }
-        val extensions = preview?.extensions.orEmpty().filter { it.passes(filter) }
+        val extensions = preview?.extensions.orEmpty().filter { it.passes(filter) }.distinctBy { it.packageName }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val viewportHeight = maxHeight
-            LazyColumn(Modifier.contentWidth().fillMaxHeight()) {
+            val list = rememberLazyListState()
+            LazyColumn(Modifier.contentWidth().fillMaxHeight().fadeTop(list), state = list) {
                 item(key = "field") {
                     // Centred in the screen until there is something to list under it.
                     Column(

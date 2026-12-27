@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.ui.components.fadeTop
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,7 +52,7 @@ fun CatalogInstallScreen(
     val c = Yozora.colors
     var query by rememberSaveable(url) { mutableStateOf("") }
     var filter by rememberSaveable(url) { mutableStateOf(AllExtensions) }
-    val extensions = preview?.extensions.orEmpty().filter { it.name.contains(query.trim(), ignoreCase = true) && it.passes(filter) }
+    val extensions = preview?.extensions.orEmpty().filter { it.name.contains(query.trim(), ignoreCase = true) && it.passes(filter) }.distinctBy { it.packageName }
 
     Column(modifier.fillMaxSize().background(c.bg)) {
         SettingsTopBar(preview?.name ?: stringResource(R.string.catalog_install_title), onBack)
@@ -68,10 +70,12 @@ fun CatalogInstallScreen(
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }
+            val list = rememberLazyListState()
             ExtensionFilters(preview.extensions, filter, { filter = it }, Modifier.padding(bottom = 4.dp))
             when {
                 extensions.isNotEmpty() -> LazyColumn(
-                    modifier = Modifier.weight(1f),
+                    state = list,
+                    modifier = Modifier.weight(1f).fadeTop(list),
                     contentPadding = PaddingValues(bottom = Space.ScreenBottom),
                 ) {
                     items(extensions, key = { it.packageName }, contentType = { "extension" }) { extension ->

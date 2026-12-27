@@ -55,16 +55,18 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
         query: String,
         page: Int,
     ): List<AnimeSourceTitle> = withContext(Dispatchers.IO) {
-        require(query.isNotBlank()) { "Search query must not be blank" }
-        require(page > 0) { "Search page must be positive" }
-        source(extension, source).getSearchAnime(page, query, AnimeFilterList()).animes.map { anime ->
-            AnimeSourceTitle(
-                url = anime.url,
-                title = anime.title,
-                thumbnailUrl = anime.thumbnail_url,
-                description = anime.description,
-                genres = anime.getGenres().orEmpty(),
-            )
+        guarded {
+            require(query.isNotBlank()) { "Search query must not be blank" }
+            require(page > 0) { "Search page must be positive" }
+            source(extension, source).getSearchAnime(page, query, AnimeFilterList()).animes.map { anime ->
+                AnimeSourceTitle(
+                    url = anime.url,
+                    title = anime.title,
+                    thumbnailUrl = anime.thumbnail_url,
+                    description = anime.description,
+                    genres = anime.getGenres().orEmpty(),
+                )
+            }.distinctBy { it.url }
         }
     }
 
@@ -73,22 +75,24 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
         source: AnimeExtensionSource,
         animeUrl: String,
     ): List<AnimeEpisode> = withContext(Dispatchers.IO) {
-        val animeSource = source(extension, source)
-        val anime = SAnime.create().apply {
-            url = animeUrl
-            title = animeUrl
-        }
-        animeSource.getAnimeEpisodeUpdate(anime, emptyList(), fetchDetails = false, fetchEpisodes = true)
-            .episodes.map { episode ->
-                AnimeEpisode(
-                    url = episode.url,
-                    name = episode.name,
-                    episodeNumber = episode.episode_number.takeIf(Float::isFinite),
-                    thumbnailUrl = episode.preview_url,
-                    description = episode.summary,
-                    dateUploadEpochMillis = episode.date_upload.takeIf { it > 0L },
-                )
+        guarded {
+            val animeSource = source(extension, source)
+            val anime = SAnime.create().apply {
+                url = animeUrl
+                title = animeUrl
             }
+            animeSource.getAnimeEpisodeUpdate(anime, emptyList(), fetchDetails = false, fetchEpisodes = true)
+                .episodes.map { episode ->
+                    AnimeEpisode(
+                        url = episode.url,
+                        name = episode.name,
+                        episodeNumber = episode.episode_number.takeIf(Float::isFinite),
+                        thumbnailUrl = episode.preview_url,
+                        description = episode.summary,
+                        dateUploadEpochMillis = episode.date_upload.takeIf { it > 0L },
+                    )
+                }.distinctBy { it.url }
+        }
     }
 
     override suspend fun videos(
@@ -96,55 +100,67 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
         source: AnimeExtensionSource,
         episodeUrl: String,
     ): List<AnimeVideo> = withContext(Dispatchers.IO) {
-        val animeSource = source(extension, source)
-        val episode = SEpisode.create().apply {
-            url = episodeUrl
-            name = episodeUrl
-        }
-        @Suppress("DEPRECATION")
-        val candidates: List<Pair<Video, String?>> = if (animeSource is AnimeHttpSource) {
-            val hosters = try {
-                animeSource.getHosterList(episode)
-            } catch (error: Exception) {
-                if (error is kotlinx.coroutines.CancellationException) throw error
-                emptyList()
+        guarded {
+            val animeSource = source(extension, source)
+            val episode = SEpisode.create().apply {
+                url = episodeUrl
+                name = episodeUrl
             }
-            if (hosters.isEmpty()) {
-                animeSource.getVideoList(episode).map { it to null }
-            } else {
-                hosters.flatMap { hoster ->
-                    (hoster.videoList ?: run {
-                        if (hoster.hosterName == "no_hoster_list") animeSource.getVideoList(episode)
-                        else animeSource.getVideoList(hoster)
-                    }).map { video ->
-                        video to hoster.hosterName.takeUnless { it.isBlank() || it == "no_hoster_list" }
+            @Suppress("DEPRECATION")
+            val candidates: List<Pair<Video, String?>> = if (animeSource is AnimeHttpSource) {
+                val hosters = try {
+                    animeSource.getHosterList(episode)
+                } catch (error: Throwable) {
+                    // Some extensions leave hosters unimplemented, which is an Error rather than an Exception.
+                    if (error is kotlinx.coroutines.CancellationException || error is OutOfMemoryError) throw error
+                    emptyList()
+                }
+                if (hosters.isEmpty()) {
+                    animeSource.getVideoList(episode).map { it to null }
+                } else {
+                    hosters.flatMap { hoster ->
+                        (hoster.videoList ?: run {
+                            if (hoster.hosterName == "no_hoster_list") animeSource.getVideoList(episode)
+                            else animeSource.getVideoList(hoster)
+                        }).map { video ->
+                            video to hoster.hosterName.takeUnless { it.isBlank() || it == "no_hoster_list" }
+                        }
                     }
                 }
+            } else {
+                animeSource.getVideoList(episode).map { it to null }
             }
-        } else {
-            animeSource.getVideoList(episode).map { it to null }
-        }
 
-        candidates.mapNotNull { (candidate, hosterName) ->
-            val resolved = resolveVideo(animeSource, candidate)
-            resolved.videoUrl.takeIf(String::isNotBlank)?.takeUnless { it == "null" }?.let { url ->
-                AnimeVideo(
-                    url = playerStreamUrl(url),
-                    quality = resolved.videoTitle.ifBlank { "Unknown quality" },
-                    serverName = hosterName,
-                    videoType = if (isExtensionProxyUrl(url)) MimeTypes.APPLICATION_M3U8 else null,
-                    headers = videoRequestHeaders(animeSource, resolved, episodeUrl),
-                    subtitles = resolved.subtitleTracks.map { track ->
-                        com.king_grey.yozora.data.models.AnimeSubtitle(
-                            language = track.lang,
-                            url = playerStreamUrl(track.url),
-                            mimeType = subtitleMimeType(track.url),
-                        )
-                    },
-                    audioLanguages = resolved.audioTracks.map { it.lang }.filter(String::isNotBlank).distinct(),
-                )
-            }
-        }.distinctBy { it.url to it.headers }
+            candidates.mapNotNull { (candidate, hosterName) ->
+                val resolved = resolveVideo(animeSource, candidate)
+                resolved.videoUrl.takeIf(String::isNotBlank)?.takeUnless { it == "null" }?.let { url ->
+                    AnimeVideo(
+                        url = playerStreamUrl(url),
+                        quality = resolved.videoTitle.ifBlank { "Unknown quality" },
+                        serverName = hosterName,
+                        videoType = if (isExtensionProxyUrl(url)) MimeTypes.APPLICATION_M3U8 else null,
+                        headers = videoRequestHeaders(animeSource, resolved, episodeUrl),
+                        subtitles = resolved.subtitleTracks.map { track ->
+                            com.king_grey.yozora.data.models.AnimeSubtitle(
+                                language = track.lang,
+                                url = playerStreamUrl(track.url),
+                                mimeType = subtitleMimeType(track.url),
+                            )
+                        },
+                        audioLanguages = resolved.audioTracks.map { it.lang }.filter(String::isNotBlank).distinct(),
+                    )
+                }
+            }.distinctBy { it.url to it.headers }
+        }
+    }
+
+    /** Extensions are third party code: a missing class or an unfinished method must fail that request, not the app. */
+    private inline fun <T> guarded(block: () -> T): T = try {
+        block()
+    } catch (error: OutOfMemoryError) {
+        throw error
+    } catch (error: Error) {
+        throw IOException("The extension failed: ${error.javaClass.simpleName}", error)
     }
 
     private suspend fun resolveVideo(source: AnimeSource, video: Video): Video {

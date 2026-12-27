@@ -278,6 +278,7 @@ fun AppNavigation(
                         onSeeAllTitles = { kind, id -> go(Routes.titles(kind.key, id)) },
                         onSignIn = signIn,
                         sources = sources.sources,
+                        sourcesReady = sources.ready,
                         sourcesViewModel = sourcesViewModel,
                         onOpenSourceTitle = { match ->
                             sourcesViewModel.openTitleMatch(match) { go(Routes.sourceShow(match.sourceId, match.titleUrl)) }

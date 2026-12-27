@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.ui.player.SeekBar
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
@@ -40,8 +41,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,8 +63,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -169,6 +166,7 @@ fun AnimePlayerScreen(
     var chosen by remember(player) { mutableStateOf(emptySet<Int>()) }
     var position by remember(player) { mutableLongStateOf(savedPosition) }
     var duration by remember(player) { mutableLongStateOf(0L) }
+    var buffered by remember(player) { mutableLongStateOf(0L) }
 
     var controls by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf<Panel?>(null) }
@@ -233,6 +231,7 @@ fun AnimePlayerScreen(
                 savedPosition = position
             }
             duration = player.duration.coerceAtLeast(0L)
+            buffered = player.bufferedPosition
             delay(250)
         }
     }
@@ -381,26 +380,25 @@ fun AnimePlayerScreen(
                 Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = side + 12.dp, vertical = 8.dp)) {
                     val shown = scrub?.let { (it * duration).toLong() } ?: position
                     val jump = if (scrub != null) "  " + signedTime(shown - position) else ""
-                    val seekLabel = stringResource(R.string.player_seek)
                     Column(Modifier.padding(horizontal = 12.dp)) {
                         Times(formatPlayerTime(shown) + jump, formatPlayerTime(duration))
-                        Slider(
-                            value = scrub ?: fraction(position, duration),
-                            onValueChange = { if (duration > 0) scrub = it },
-                            onValueChangeFinished = {
-                                scrub?.let {
+                    }
+                    Column(Modifier.padding(horizontal = 12.dp)) {
+                        SeekBar(
+                            fraction = scrub ?: fraction(position, duration),
+                            buffered = fraction(buffered, duration),
+                            playing = playing && playbackState == Player.STATE_READY,
+                            scrubbing = scrub != null,
+                            label = stringResource(R.string.player_seek),
+                            onScrub = { if (duration > 0) scrub = it },
+                            onScrubEnd = {
+                                if (duration > 0) {
                                     player.seekTo((it * duration).toLong())
                                     position = player.currentPosition
                                 }
                                 scrub = null
                                 touched++
                             },
-                            modifier = Modifier.semantics { contentDescription = seekLabel },
-                            colors = SliderDefaults.colors(
-                                thumbColor = OnVideo,
-                                activeTrackColor = OnVideo,
-                                inactiveTrackColor = OnVideo.copy(alpha = 0.24f),
-                            ),
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -725,17 +723,6 @@ private fun String.isEnglishSubtitle(): Boolean {
     return language == "en" || language == "eng" || language == "english" || language.startsWith("en-")
 }
 
-private fun String.playerLanguageName(): String? = when (trim().lowercase().replace('_', '-')) {
-    "en", "eng", "english" -> "English"
-    "ja", "jpn", "japanese" -> "Japanese"
-    "es", "spa", "spanish" -> "Spanish"
-    "fr", "fra", "fre", "french" -> "French"
-    "de", "deu", "ger", "german" -> "German"
-    "pt", "por", "portuguese" -> "Portuguese"
-    "ar", "ara", "arabic" -> "Arabic"
-    else -> trim().takeIf(String::isNotBlank)
-}
-
 private fun String.hasHardSubMarker(): Boolean = Regex(
     "\\b(?:hard[ -]?sub(?:bed)?|hardcoded|burned[ -]?in)\\b|\\bhcsub\\b",
     RegexOption.IGNORE_CASE,
@@ -744,7 +731,7 @@ private fun String.hasHardSubMarker(): Boolean = Regex(
 private fun AnimeVideo.sourceTagText(): String = listOfNotNull(serverName, quality).joinToString(" ")
 
 private fun AnimeVideo.playerAudioSummary(): String {
-    val languages = audioLanguages.mapNotNull(String::playerLanguageName).distinct().take(2)
+    val languages = audioLanguages.mapNotNull(::languageName).distinct().take(2)
     val tags = sourceTagText()
     val isDub = tags.containsMarker("dub", "dubbed")
     return when {
@@ -759,7 +746,7 @@ private fun AnimeVideo.playerAudioSummary(): String {
 private fun AnimeVideo.isDubVariant(): Boolean = sourceTagText().containsMarker("dub", "dubbed")
 
 private fun AnimeVideo.playerSubtitleSummary(): String {
-    val languages = subtitles.mapNotNull { it.language.playerLanguageName() }.distinct().take(2)
+    val languages = subtitles.mapNotNull { languageName(it.language) }.distinct().take(2)
     val tags = sourceTagText()
     return when {
         tags.hasHardSubMarker() && languages.isNotEmpty() -> "Hard-sub marked · soft tracks ${languages.joinToString()}"

@@ -254,7 +254,7 @@ private fun Fact(text: String) {
 private fun RoleCard(role: VoiceRole, onClick: () -> Unit) {
     val c = Yozora.colors
     // Only the poster is rounded: clipping the whole card would shave the first letters off the names.
-    Column(Modifier.clickable(onClick = onClick)) {
+    Column(Modifier.clip(RoundedCornerShape(Corners.Poster)).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
             Poster(url = role.cover, radius = 14.dp, modifier = Modifier.fillMaxSize())
             Avatar(

@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.sources
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +69,8 @@ fun StreamSheet(
     onDismiss: () -> Unit,
 ) {
     val c = Yozora.colors
-    val streams = remember(videos) { videos.map(::streamOf) }
+    // A link listed again under another name is not another choice.
+    val streams = remember(videos) { videos.distinctBy { it.url }.map(::streamOf) }
     val kinds = remember(streams) { streams.map { it.kind }.distinct().sortedBy { it.ordinal } }
     var pickedKind by remember { mutableStateOf<StreamKind?>(null) }
     val kind = pickedKind?.takeIf { it in kinds } ?: kinds.firstOrNull()
@@ -166,7 +168,8 @@ fun StreamSheet(
                                 { Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")) }
                             },
                             trailingContent = {
-                                IconButton(onClick = { onDownload(stream.video) }) {
+                                // Pushed out so the glyph sits on the page margin like the text opposite.
+                                IconButton(onClick = { onDownload(stream.video) }, modifier = Modifier.offset(x = 9.dp)) {
                                     Icon(painterResource(R.drawable.ic_download), stringResource(R.string.stream_download), Modifier.size(22.dp))
                                 }
                             },

@@ -1,5 +1,8 @@
 package com.king_grey.yozora.ui.sources
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.async
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -60,6 +63,8 @@ data class AnimeSourcesUiState(
     val selectedDownloadId: String? = null,
     /** "Always use this" choices, keyed by source and show. */
     val streamChoices: Map<String, String> = emptyMap(),
+    /** False until the installed extensions have been read, when "no source has this" cannot be said yet. */
+    val ready: Boolean = false,
 )
 
 /** What AniList knows about a show, to fill in what a source leaves out. */
@@ -147,31 +152,34 @@ class AnimeSourcesViewModel @Inject constructor(
     suspend fun findTitleMatches(title: String, enabledSourceIds: Set<String>): List<SourceTitleMatch> {
         val query = title.trim()
         if (query.isBlank()) return emptyList()
-        val matches = mutableListOf<SourceTitleMatch>()
-        for (extension in installed.filterNot { it.packageName in failedPackages }) {
-            for (source in extension.sources) {
-                val sourceId = "${extension.packageName}|${source.id}"
-                if (sourceId !in enabledSourceIds) continue
-                try {
-                    val cacheKey = sourceId to normalizeTitle(query)
-                    val found = searchResults[cacheKey]
-                        ?: withContext(Dispatchers.IO) { repository.search(extension, source, query) }.also {
-                            searchResults[cacheKey] = it
-                            searches[sourceId] = it
-                            queryBySource[sourceId] = query
-                        }
-                    found
-                        .firstOrNull { normalizeTitle(it.title) == normalizeTitle(query) }
-                        ?.let { matches += SourceTitleMatch(sourceId, source.name.withoutAniyomiPrefix(), it.url, query) }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    // A failed source should not prevent matches from other installed sources.
-                }
-            }
-        }
+        val lookups = installed.filterNot { it.packageName in failedPackages }
+            .flatMap { extension -> extension.sources.map { extension to it } }
+            .filter { (extension, source) -> "${extension.packageName}|${source.id}" in enabledSourceIds }
+            .map { (extension, source) -> viewModelScope.async { findIn(extension, source, query) } }
+        // A source that hangs must not keep the screen waiting. Its search carries on and is cached for next time.
+        withTimeoutOrNull(TitleLookupMillis) { lookups.joinAll() }
+        val matches = lookups.mapNotNull { if (it.isCompleted) it.await() else null }
         publish()
         return matches
+    }
+
+    private suspend fun findIn(extension: InstalledAnimeExtension, source: AnimeExtensionSource, query: String): SourceTitleMatch? {
+        val sourceId = "${extension.packageName}|${source.id}"
+        return try {
+            val found = searchResults[sourceId to normalizeTitle(query)]
+                ?: withContext(Dispatchers.IO) { repository.search(extension, source, query) }.also {
+                    searchResults[sourceId to normalizeTitle(query)] = it
+                    searches[sourceId] = it
+                    queryBySource[sourceId] = query
+                }
+            found.firstOrNull { normalizeTitle(it.title) == normalizeTitle(query) }
+                ?.let { SourceTitleMatch(sourceId, source.name.withoutAniyomiPrefix(), it.url, query) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // A failed source should not prevent matches from other installed sources.
+            null
+        }
     }
 
     fun openTitleMatch(match: SourceTitleMatch, onFailed: () -> Unit = {}, onLoaded: () -> Unit) {
@@ -462,7 +470,16 @@ class AnimeSourcesViewModel @Inject constructor(
     fun loadEpisodes(sourceId: String, showId: String, onFailed: () -> Unit = {}, onLoaded: () -> Unit = {}) {
         val target = resolveSource(sourceId)
         val title = searches[sourceId]?.firstOrNull { it.url == showId }
-        if (target == null || title == null || mediaFetchJob?.isActive == true) {
+        val running = mediaFetchJob
+        // The same episodes are already on their way (the details screen asks as it opens): wait for those.
+        if (running?.isActive == true && mediaFetchKey == "$sourceId|episodes|$showId") {
+            viewModelScope.launch {
+                running.join()
+                if (episodes.containsKey(sourceId to showId)) onLoaded() else onFailed()
+            }
+            return
+        }
+        if (target == null || title == null || running?.isActive == true) {
             onFailed()
             return
         }
@@ -637,11 +654,11 @@ class AnimeSourcesViewModel @Inject constructor(
             failedPackages = installed.mapNotNull { extension ->
                 runCatching { runtime.prepare(extension) }.exceptionOrNull()?.let { extension.packageName }
             }.toSet()
-            mutableState.value = mutableState.value.copy(busy = false, error = null)
+            mutableState.value = mutableState.value.copy(busy = false, error = null, ready = true)
             publish()
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            mutableState.value = mutableState.value.copy(busy = false, error = error.message ?: "Could not load anime sources")
+            mutableState.value = mutableState.value.copy(busy = false, error = error.message ?: "Could not load anime sources", ready = true)
         }
     }
 
@@ -814,6 +831,7 @@ class AnimeSourcesViewModel @Inject constructor(
     private fun normalizeTitle(value: String): String = value.trim().lowercase().replace(Regex("\\s+"), " ")
 
     private companion object {
+        const val TitleLookupMillis = 10_000L
         val DisabledSources = stringPreferencesKey("disabled_anime_sources")
         val SourceOrder = stringPreferencesKey("anime_source_order")
         val StreamChoices = stringPreferencesKey("anime_stream_choices")

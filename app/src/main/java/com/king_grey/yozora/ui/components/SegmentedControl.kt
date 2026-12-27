@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.components
 
+import androidx.compose.material3.ripple
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -33,7 +34,7 @@ import com.king_grey.yozora.ui.theme.Yozora
 
 /**
  * The design's segmented control, iPhone style: a surface2 tray and one raised page-coloured thumb that slides to the
- * chosen segment on a spring (and can be turned around mid-way). Segments have no ripple: the thumb is the feedback.
+ * chosen segment on a spring (and can be turned around mid-way). The ripple is clipped to the thumb's shape.
  * [selected] may be null when nothing is chosen; the thumb then fades out where it was.
  */
 @Composable
@@ -84,7 +85,7 @@ fun SegmentedControl(
                 maxLines = 1,
                 modifier = Modifier.weight(1f)
                     .clip(RoundedCornerShape(thumbRadius))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSelect(index) }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = ripple(), role = Role.Tab) { onSelect(index) }
                     .padding(vertical = if (compact) 8.5.dp else 11.dp),
             )
         }

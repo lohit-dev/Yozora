@@ -170,7 +170,7 @@ fun SourceDetailsScreen(
                         horizontalArrangement = Arrangement.spacedBy(Space.Gap),
                     ) {
                     items(source.shows, key = { it.id }, contentType = { "show" }) { show ->
-                            Column(Modifier.fillParentMaxWidth(0.31f).clickable { onOpenShow(show.id) }) {
+                            Column(Modifier.fillParentMaxWidth(0.31f).clip(RoundedCornerShape(Corners.Poster)).clickable { onOpenShow(show.id) }) {
                                 Poster(url = show.poster, radius = 14.dp, modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f))
                                 Text(
                                     show.title,

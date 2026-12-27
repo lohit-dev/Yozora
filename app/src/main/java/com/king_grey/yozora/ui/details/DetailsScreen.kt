@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.details
 
+import com.king_grey.yozora.ui.sources.episodeLabel
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
@@ -142,6 +143,8 @@ fun DetailsScreen(
     onSeeAllTitles: (TitleList, Long) -> Unit,
     onSignIn: () -> Unit,
     sources: List<SourceUi>,
+    /** Whether [sources] has been read yet. */
+    sourcesReady: Boolean,
     sourcesViewModel: AnimeSourcesViewModel,
     onOpenSourceTitle: (SourceTitleMatch) -> Unit,
     /** Plays the given episode from a source that has this show. */
@@ -158,12 +161,13 @@ fun DetailsScreen(
     val uri = LocalUriHandler.current
     val details = ui.fetch.value
     val enabledSourceIds = remember(sources) { sources.filter { it.enabled }.mapTo(mutableSetOf()) { it.id } }
-    val sourceMatches by produceState(emptyList<SourceTitleMatch>(), details?.id, enabledSourceIds) {
-        value = if (details == null) emptyList() else sourcesViewModel.findTitleMatches(details.title, enabledSourceIds)
+    // Null while the sources are still being asked, so the watch button does not offer one place and then swap.
+    val sourceMatches by produceState<List<SourceTitleMatch>?>(null, details?.id, enabledSourceIds, sourcesReady) {
+        value = if (details == null || !sourcesReady) null else sourcesViewModel.findTitleMatches(details.title, enabledSourceIds)
     }
     // Sources are listed in the user's order of preference, so the first match is the one to play from.
     val preferredMatches = remember(sourceMatches, sources) {
-        sourceMatches.sortedBy { match ->
+        sourceMatches?.sortedBy { match ->
             val index = sources.indexOfFirst { it.id == match.sourceId }
             if (index == -1) Int.MAX_VALUE else index
         }
@@ -230,7 +234,7 @@ private enum class Phase { Loading, Failed, Ready }
 @Composable
 private fun DetailsContent(
     ui: DetailsUiState,
-    sourceMatches: List<SourceTitleMatch>,
+    sourceMatches: List<SourceTitleMatch>?,
     sourcesViewModel: AnimeSourcesViewModel,
     onOpenSourceTitle: (SourceTitleMatch) -> Unit,
     opening: Boolean,
@@ -242,36 +246,36 @@ private fun DetailsContent(
 ) {
     val c = Yozora.colors
     val details = ui.fetch.value
-    val match = sourceMatches.firstOrNull()
+    val match = sourceMatches?.firstOrNull()
     LaunchedEffect(match?.sourceId, match?.titleUrl) {
         if (match != null) {
             sourcesViewModel.loadEpisodes(match.sourceId, match.titleUrl)
         }
     }
-    val extensionEpisodes = match?.let { sourcesViewModel.getEpisodes(it.sourceId, it.titleUrl) }
-    val anilistThumbnails = remember(details?.episodeList) {
-        details?.episodeList?.mapNotNull { episode ->
-            val number = EpisodeNumber.find(episode.title)?.groupValues?.get(1)?.toIntOrNull()
-                ?: Regex("(\\d+)").find(episode.title)?.groupValues?.get(1)?.toIntOrNull()
-            val picture = episode.thumbnail
-            if (number != null && picture != null) number to picture else null
-        }?.toMap().orEmpty()
-    }
-    val displayEpisodes = remember(extensionEpisodes, details?.episodeList, match, anilistThumbnails) {
-        if (!extensionEpisodes.isNullOrEmpty() && match != null) {
-            extensionEpisodes.map { ep ->
-                val epNumber = EpisodeNumber.find(ep.name)?.groupValues?.get(1)?.toIntOrNull()
-                    ?: Regex("(\\d+)").find(ep.name)?.groupValues?.get(1)?.toIntOrNull()
-                val thumb = ep.thumbnailUrl?.takeIf { it.isNotBlank() } ?: (epNumber?.let { anilistThumbnails[it] })
-                StreamingEpisode(
-                    title = ep.name,
-                    thumbnail = thumb,
-                    url = ep.url,
-                    site = match.sourceName,
-                )
+    val sourcesState by sourcesViewModel.state.collectAsStateWithLifecycle()
+    val source = sourcesState.sources.firstOrNull { it.id == match?.sourceId }
+    val sourceEpisodes = source?.shows?.firstOrNull { it.id == match?.titleUrl }?.episodes.orEmpty()
+    // One list from one place: nothing until it is known which, so rows never swap under a finger.
+    val displayEpisodes = remember(sourceMatches, sourceEpisodes, source?.error, details?.episodeList) {
+        when {
+            sourceMatches == null -> emptyList()
+            match != null && sourceEpisodes.isNotEmpty() -> sourceEpisodes.map {
+                StreamingEpisode(title = episodeLabel(it), thumbnail = it.thumbnail, url = it.url, site = match.sourceName)
             }
+            match != null && source?.error == null -> emptyList()
+            else -> details?.episodeList.orEmpty().distinctBy { it.url }
+        }
+    }
+    // A source's episode plays here; a streaming site's opens there. Keyed by the address in [displayEpisodes].
+    val playable = remember(sourceEpisodes) { sourceEpisodes.associate { it.url to it.number } }
+    val uri = LocalUriHandler.current
+    val openEpisode: (StreamingEpisode) -> Unit = { episode ->
+        val number = playable[episode.url]
+        if (match != null && number != null) {
+            actions.onWatch(match, number)
         } else {
-            details?.episodeList.orEmpty()
+            // No app for the link, or a malformed one, must not take the app down.
+            runCatching { uri.openUri(episode.url) }
         }
     }
     // Keep the scroll position while the ready Body switches in and out of Crossfade to show the player.
@@ -296,7 +300,7 @@ private fun DetailsContent(
         if (phase == Phase.Ready && trailerPlaying) {
             // Crossfade draws its content in an animated graphics layer. WebView video uses a separate surface and can
             // stay black when that surface is placed under the layer, even though the player UI and audio work.
-            details?.let { Body(it, ui.entry, ui.friends, sourceMatches, displayEpisodes, onOpenSourceTitle, opening, actions, overscroll, page, button, listState, trailerPlaying = true) }
+            details?.let { Body(it, ui.entry, ui.friends, sourceMatches, displayEpisodes, openEpisode, onOpenSourceTitle, opening, actions, overscroll, page, button, listState, trailerPlaying = true) }
         } else {
             Crossfade(
                 targetState = phase,
@@ -315,7 +319,7 @@ private fun DetailsContent(
                         )
                     }
                     // `details` is null only while another phase is fading out, so the last one is kept on screen by Crossfade.
-                    Phase.Ready -> details?.let { Body(it, ui.entry, ui.friends, sourceMatches, displayEpisodes, onOpenSourceTitle, opening, actions, overscroll, page, button, listState, trailerPlaying = false) }
+                    Phase.Ready -> details?.let { Body(it, ui.entry, ui.friends, sourceMatches, displayEpisodes, openEpisode, onOpenSourceTitle, opening, actions, overscroll, page, button, listState, trailerPlaying = false) }
                 }
             }
         }
@@ -381,8 +385,9 @@ private fun Body(
     details: TitleDetails,
     entry: LibraryEntry?,
     friends: List<Friend>,
-    sourceMatches: List<SourceTitleMatch>,
+    sourceMatches: List<SourceTitleMatch>?,
     displayEpisodes: List<StreamingEpisode>,
+    openEpisode: (StreamingEpisode) -> Unit,
     onOpenSourceTitle: (SourceTitleMatch) -> Unit,
     opening: Boolean,
     actions: Actions,
@@ -409,13 +414,12 @@ private fun Body(
         overscrollEffect = if (trailerPlaying) null else overscroll,
     ) {
         item(key = "hero", contentType = "hero") {
-            val match = sourceMatches.firstOrNull()
             Hero(
                 details, entry, actions.onList, actions.onTrailer, overscroll, page, button, Modifier,
-                match = match,
+                match = sourceMatches?.firstOrNull(),
+                looking = sourceMatches == null,
                 opening = opening,
                 onWatch = actions.onWatch,
-                onAllEpisodes = onOpenSourceTitle,
             )
         }
         if (details.synopsis.isNotEmpty()) {
@@ -433,11 +437,11 @@ private fun Body(
             }
         }
         item(key = "facts", contentType = "facts") { Facts(details, friends, Modifier.padding(horizontal = Space.Page).padding(top = 18.dp)) }
-        if (sourceMatches.isNotEmpty() || details.watch.isNotEmpty()) {
+        if (!sourceMatches.isNullOrEmpty() || details.watch.isNotEmpty()) {
             item(key = "watch", contentType = "watch") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_where_to_watch))
-                    WatchLinks(details, sourceMatches, onOpenSourceTitle, Modifier.padding(top = Space.Header))
+                    WatchLinks(details, sourceMatches.orEmpty(), onOpenSourceTitle, Modifier.padding(top = Space.Header))
                 }
             }
         }
@@ -454,7 +458,7 @@ private fun Body(
                 SectionHeader(stringResource(R.string.details_episodes_title), Modifier.padding(top = 28.dp))
             }
             items(sortedEpisodes, key = { "episode-" + it.url }, contentType = { "episode" }) { episode ->
-                EpisodeRow(episode, Modifier.padding(horizontal = Space.Page).padding(top = 12.dp))
+                EpisodeRow(episode, { openEpisode(episode) }, Modifier.padding(horizontal = Space.Page).padding(top = 12.dp))
             }
         }
         if (details.cast.isNotEmpty()) {
@@ -540,11 +544,10 @@ private fun TrailerCard(trailer: Trailer, playing: Boolean, onPlay: () -> Unit, 
 
 /** An episode a streaming site lists: its picture, its title and the site; tapping opens it there. */
 @Composable
-private fun EpisodeRow(episode: StreamingEpisode, modifier: Modifier = Modifier) {
+private fun EpisodeRow(episode: StreamingEpisode, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    val uri = LocalUriHandler.current
     Surface(
-        onClick = { uri.openUri(episode.url) },
+        onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(Corners.Card),
         color = c.surface,
@@ -582,14 +585,27 @@ private fun Hero(
     button: Color,
     modifier: Modifier = Modifier,
     match: SourceTitleMatch? = null,
+    looking: Boolean = false,
     opening: Boolean = false,
     onWatch: (SourceTitleMatch, Int) -> Unit = { _, _ -> },
-    onAllEpisodes: (SourceTitleMatch) -> Unit = {},
 ) {
     val c = Yozora.colors
     val watched = entry?.progress ?: 0
-    // The one after the last watched; a finished show starts again.
-    val next = if (watched >= (details.episodes ?: Int.MAX_VALUE)) 1 else watched + 1
+    // How many are out: while airing, those before the next one.
+    val out = details.next?.let { it.number - 1 } ?: details.episodes
+    val finished = details.episodes != null && watched >= details.episodes
+    val caughtUp = !finished && out != null && out > 0 && watched >= out
+    val next = when {
+        finished -> 1
+        caughtUp -> out ?: 1
+        else -> watched + 1
+    }
+    val watchLabel = when {
+        finished -> stringResource(R.string.details_watch_again)
+        caughtUp -> stringResource(R.string.details_rewatch_episode, next)
+        watched == 0 -> stringResource(R.string.details_watch_episode, next)
+        else -> stringResource(R.string.details_continue_episode, next)
+    }
     val context = LocalContext.current
     val uri = LocalUriHandler.current
     val density = LocalDensity.current
@@ -655,15 +671,15 @@ private fun Hero(
                 Text(facts(details), style = MaterialTheme.typography.bodyMedium, color = c.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Row(Modifier.padding(top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (match != null) {
+                if (match != null || looking) {
                     Button(
-                        onClick = { onWatch(match, next) },
+                        onClick = { if (match != null) onWatch(match, next) },
                         modifier = Modifier.weight(1f).height(48.dp),
-                        enabled = !opening,
+                        enabled = !opening && !looking,
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = button, contentColor = c.onBtn),
                     ) {
-                        if (opening) {
+                        if (opening || looking) {
                             CircularProgressIndicator(Modifier.size(18.dp), color = c.text, strokeWidth = 2.dp)
                         } else {
                             Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
@@ -671,8 +687,9 @@ private fun Hero(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             when {
+                                looking -> stringResource(R.string.details_looking)
                                 opening -> stringResource(R.string.details_finding)
-                                else -> stringResource(R.string.details_continue_episode, next)
+                                else -> watchLabel
                             },
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             maxLines = 1,
@@ -722,24 +739,6 @@ private fun Hero(
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
-                }
-            }
-            if (match != null) {
-                Row(
-                    Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(Corners.Control))
-                        .clickable(role = Role.Button) { onAllEpisodes(match) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.details_playing_from, match.sourceName),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.text2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(stringResource(R.string.details_all_episodes), style = MaterialTheme.typography.labelLarge, color = c.text)
                 }
             }
         }

@@ -124,7 +124,11 @@ fun FiltersSheet(
             }
 
             Label(R.string.filters_season)
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Season.entries.forEach { season ->
                     val on = draft.season == season
                     YozoraFilterChip(season.label(), on, { draft = draft.copy(season = if (on) null else season) })
@@ -151,9 +155,20 @@ fun FiltersSheet(
                 steps = last - first - 1,
                 trackRange = first.toFloat()..last.toFloat(),
             )
+            // Reset changes the draft from outside the slider.
+            LaunchedEffect(draft.years) {
+                val wanted = draft.years ?: (first..last)
+                // Opened fully first, so neither thumb is held back by where the other one was.
+                rangeState.endValue = last.toFloat()
+                rangeState.startValue = wanted.first.toFloat()
+                rangeState.endValue = wanted.last.toFloat()
+            }
             RangeSlider(
                 state = rangeState,
                 onValueChange = { range ->
+                    // With a callback given, the slider leaves moving the thumbs to us.
+                    rangeState.startValue = range.start
+                    rangeState.endValue = range.endInclusive
                     val low = range.start.toInt()
                     val high = range.endInclusive.toInt()
                     draft = draft.copy(years = if (low == first && high == last) null else low..high)

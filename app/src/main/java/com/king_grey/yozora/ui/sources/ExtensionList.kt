@@ -1,7 +1,11 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.ui.components.fadeEdges
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -61,13 +64,16 @@ private fun languageLabel(code: String): String = if (code == "all") {
 internal fun ExtensionFilters(extensions: List<CatalogExtensionUi>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     // Commonest languages first.
     val languages = extensions.groupingBy { it.language }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-    Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page),
+    val row = rememberLazyListState()
+    LazyRow(
+        state = row,
+        modifier = modifier.fillMaxWidth().fadeEdges(row),
+        contentPadding = PaddingValues(horizontal = Space.Page),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        YozoraFilterChip(stringResource(R.string.catalog_all), selected == AllExtensions, { onSelect(AllExtensions) })
-        YozoraFilterChip(stringResource(R.string.catalog_installed), selected == InstalledExtensions, { onSelect(InstalledExtensions) })
-        languages.forEach { code -> YozoraFilterChip(languageLabel(code), selected == code, { onSelect(code) }) }
+        item { YozoraFilterChip(stringResource(R.string.catalog_all), selected == AllExtensions, { onSelect(AllExtensions) }) }
+        item { YozoraFilterChip(stringResource(R.string.catalog_installed), selected == InstalledExtensions, { onSelect(InstalledExtensions) }) }
+        items(languages) { code -> YozoraFilterChip(languageLabel(code), selected == code, { onSelect(code) }) }
     }
 }
 

@@ -1,8 +1,13 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.ui.components.fadeTop
+import com.king_grey.yozora.ui.components.fadeEdges
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items as rowItems
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -121,21 +125,28 @@ fun SourceShowScreen(
         )
         Column(Modifier.contentWidth()) {
             if (sources.size > 1) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page, vertical = 4.dp).selectableGroup(),
+                val row = rememberLazyListState()
+                LazyRow(
+                    state = row,
+                    modifier = Modifier.fillMaxWidth().fadeEdges(row).selectableGroup(),
+                    contentPadding = PaddingValues(horizontal = Space.Page, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    sources.forEach { source ->
+                    rowItems(sources, key = { it.id }) { source ->
                         SourceChip(source, source.id == selectedSource, enabled = !loading, onClick = { onSelectSource(source.id) })
                     }
                 }
             }
             if (ranges.size > 1) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page, vertical = 4.dp),
+                // Opens with the chosen range in view.
+                val row = rememberLazyListState(initialFirstVisibleItemIndex = (range - 1).coerceAtLeast(0))
+                LazyRow(
+                    state = row,
+                    modifier = Modifier.fillMaxWidth().fadeEdges(row),
+                    contentPadding = PaddingValues(horizontal = Space.Page, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ranges.forEachIndexed { index, episodes ->
+                    itemsIndexed(ranges) { index, episodes ->
                         YozoraFilterChip(
                             label = "${episodes.first().number}–${episodes.last().number}",
                             selected = index == range,
@@ -151,7 +162,7 @@ fun SourceShowScreen(
         LazyVerticalGrid(
             columns = if (numbers) GridCells.Adaptive(60.dp) else GridCells.Fixed(1),
             state = grid,
-            modifier = Modifier.weight(1f).contentWidth().navigationBarsPadding(),
+            modifier = Modifier.weight(1f).contentWidth().navigationBarsPadding().fadeTop(grid),
             contentPadding = PaddingValues(
                 start = if (numbers) Space.Page else 8.dp,
                 end = if (numbers) Space.Page else 8.dp,
