@@ -42,7 +42,7 @@ or `YozoraText`. They never use raw hex values.
 
 ## Build and test
 
-```
+```sh
 ./gradlew assembleDebug
 ./gradlew test
 ```
