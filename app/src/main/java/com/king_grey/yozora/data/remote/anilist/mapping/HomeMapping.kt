@@ -26,6 +26,7 @@ class Browse(
 fun JsonObject.toBrowse(json: Json, genres: List<String>): Browse {
     fun page(key: String): MediaPage = json.decodeFromJsonElement(MediaPage.serializer(), getValue(key))
     val season = page("season")
+    val usedCovers = HashSet<String>()
     return Browse(
         trending = page("trending").media,
         top = page("top").media,
@@ -33,7 +34,9 @@ fun JsonObject.toBrowse(json: Json, genres: List<String>): Browse {
         seasonCount = season.pageInfo.total,
         seasonCover = season.media.firstOrNull()?.coverImage?.extraLarge.orEmpty(),
         genres = genres.mapIndexedNotNull { i, name ->
-            val cover = page("g$i").media.firstOrNull()?.coverImage?.extraLarge ?: return@mapIndexedNotNull null
+            // The first of its posters no tile has yet.
+            val cover = page("g$i").media.mapNotNull { it.coverImage?.extraLarge }.firstOrNull { usedCovers.add(it) }
+                ?: return@mapIndexedNotNull null
             GenreTile(name, cover)
         },
     )

@@ -166,10 +166,10 @@ fun NavGraphBuilder.sourcesGraph(
             return@detail
         }
         val downloads by viewModel.downloads.collectAsStateWithLifecycle()
-        val downloaded = remember(downloads) { downloads.filter { it.completed }.mapNotNullTo(mutableSetOf()) { it.metadata.sourceEpisodeUrl } }
         StreamHost(viewModel, onPlay = { go(Routes.AnimePlayer) }) { streams ->
             SourceShowScreen(
-                downloaded = downloaded,
+                downloads = downloads,
+                onDownload = streams.download,
                 show = show,
                 sources = having,
                 selectedSource = current.id,

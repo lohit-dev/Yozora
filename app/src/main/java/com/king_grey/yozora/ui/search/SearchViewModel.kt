@@ -6,6 +6,7 @@ import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.data.models.CatalogSource
 import com.king_grey.yozora.data.models.SearchFilters
 import com.king_grey.yozora.data.models.StudioHit
+import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.repositories.CatalogRepository
 import com.king_grey.yozora.data.repositories.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,6 +48,7 @@ data class SearchUiState(
     /** What is offered while nothing is typed. */
     val recent: List<String> = emptyList(),
     val trending: List<HomeTitle> = emptyList(),
+    val trendingLoading: Boolean = true,
     val genreCovers: Map<String, String> = emptyMap(),
     /** This season's most popular shows. */
     val airing: List<HomeTitle> = emptyList(),
@@ -65,6 +67,7 @@ private data class Browse(
     val covers: Map<String, String> = emptyMap(),
     val airing: List<HomeTitle> = emptyList(),
     val popular: List<HomeTitle> = emptyList(),
+    val trendingLoading: Boolean = true,
 )
 
 /**
@@ -89,9 +92,12 @@ class SearchViewModel @Inject constructor(
         typed.debounce { text -> if (text.isBlank()) 0L else DebounceMillis }.map { it.trim() }.distinctUntilChanged(),
         filters,
         studioMode,
-    ) { text, filters, studios -> Triple(text, filters, studios) }
+        // Turning 18+ on or off searches again.
+        settings.settings.map { it.isOn(Toggle.Adult) }.distinctUntilChanged(),
+    ) { text, filters, studios, adult -> Triple(text, filters, studios) to adult }
         .distinctUntilChanged()
-        .flatMapLatest { (text, filters, studios) ->
+        .flatMapLatest { (search, _) ->
+            val (text, filters, studios) = search
             when {
                 studios -> studioResults(text)
                 text.isEmpty() && !filters.active -> flowOf(SearchUiState())
@@ -105,18 +111,20 @@ class SearchViewModel @Inject constructor(
             filters = filters,
             recent = recent,
             trending = browse.trending,
+            trendingLoading = browse.trendingLoading,
             genreCovers = browse.covers,
             airing = browse.airing,
             popular = browse.popular,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
+        // Lazily, not WhileSubscribed: stopping while a title is open would reload from page 1 and lose the place.
+    }.stateIn(viewModelScope, SharingStarted.Lazily, SearchUiState())
 
     init {
         // The idle screen's extras are a bonus: when they cannot be fetched it is just the field and the recent searches.
         // This view model lives as long as the tab's entry does, so these run once however often the tab is opened.
         viewModelScope.launch {
             val trending = shelf(CatalogSource.Trending).take(TrendingRows)
-            browse.update { it.copy(trending = trending) }
+            browse.update { it.copy(trending = trending, trendingLoading = false) }
         }
         viewModelScope.launch {
             val airing = shelf(CatalogSource.CurrentSeason)
@@ -137,7 +145,8 @@ class SearchViewModel @Inject constructor(
     }
 
     private suspend fun shelf(source: CatalogSource): List<HomeTitle> = try {
-        catalog.page(source, null, 1).items
+        // The start page stays clean: nothing there was asked for.
+        catalog.page(source, null, 1, familyOnly = true).items
     } catch (_: IOException) {
         emptyList()
     }

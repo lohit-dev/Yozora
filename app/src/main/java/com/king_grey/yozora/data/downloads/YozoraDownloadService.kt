@@ -6,7 +6,6 @@ import javax.inject.Inject
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
-import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Scheduler
 import com.king_grey.yozora.data.repositories.AnimeExtensionRepository
@@ -21,13 +20,12 @@ import kotlinx.serialization.json.Json
 class YozoraDownloadService : DownloadService(
     FOREGROUND_ID,
     DEFAULT_FOREGROUND_NOTIFICATION_UPDATE_INTERVAL,
-    CHANNEL_ID,
+    DownloadNotifications.ChannelId,
     R.string.download_notification_channel,
     R.string.download_notification_description,
 ) {
     @Inject lateinit var extensionRepository: AnimeExtensionRepository
     @Inject lateinit var extensionRuntime: AnimeExtensionRuntime
-    private val notifications by lazy { DownloadNotificationHelper(this, CHANNEL_ID) }
 
     override fun getDownloadManager(): DownloadManager {
         val manager = AnimeDownloadRuntime.manager(this)
@@ -60,17 +58,9 @@ class YozoraDownloadService : DownloadService(
     override fun getForegroundNotification(
         downloads: MutableList<Download>,
         notMetRequirements: Int,
-    ): Notification = notifications.buildProgressNotification(
-        this,
-        R.drawable.ic_download,
-        null,
-        getString(R.string.download_notification_title),
-        downloads,
-        notMetRequirements,
-    )
+    ): Notification = DownloadNotifications.progress(this, downloads, notMetRequirements)
 
     private companion object {
         const val FOREGROUND_ID = 2901
-        const val CHANNEL_ID = "anime_downloads"
     }
 }

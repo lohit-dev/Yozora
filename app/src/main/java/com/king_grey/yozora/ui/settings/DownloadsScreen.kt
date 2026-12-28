@@ -49,8 +49,7 @@ import com.king_grey.yozora.data.models.UserSettings
 import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
 import com.king_grey.yozora.ui.components.SegmentedControl
 import com.king_grey.yozora.ui.downloads.DownloadActions
-import com.king_grey.yozora.ui.downloads.DownloadGroup
-import com.king_grey.yozora.ui.downloads.byShow
+import com.king_grey.yozora.ui.downloads.DownloadList
 import com.king_grey.yozora.ui.settings.components.SettingsPage
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
@@ -100,11 +99,15 @@ fun DownloadsScreen(
                 Text(stringResource(R.string.library_downloads_empty), style = MaterialTheme.typography.bodyMedium, color = Yozora.colors.text2)
             } else {
                 val actions = DownloadActions(onPlay, viewModel::removeDownload, viewModel::setDownloadPaused, viewModel::retryDownload)
-                downloads.byShow().forEach { (show, items) ->
-                    DownloadGroup(show, items, actions, Modifier.padding(top = 24.dp))
-                }
+                DownloadList(downloads, actions, Modifier.padding(top = 24.dp))
             }
-            PageCaption(stringResource(R.string.downloads_quality))
+            PageCaption(stringResource(R.string.quality_watching))
+            SegmentedControl(
+                labels = DownloadQuality.entries.map { it.label },
+                selected = settings.watchQuality.ordinal,
+                onSelect = { viewModel.setWatchQuality(DownloadQuality.entries[it]) },
+            )
+            PageCaption(stringResource(R.string.quality_download))
             SegmentedControl(
                 labels = DownloadQuality.entries.map { it.label },
                 selected = settings.downloadQuality.ordinal,

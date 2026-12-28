@@ -114,6 +114,7 @@ import com.king_grey.yozora.ui.player.OnVideo
 import com.king_grey.yozora.ui.player.OnVideoDim
 import com.king_grey.yozora.ui.player.PanelChoice
 import com.king_grey.yozora.ui.player.PictureInPictureControls
+import com.king_grey.yozora.ui.player.PlaybackNotification
 import com.king_grey.yozora.ui.player.PanelLabel
 import com.king_grey.yozora.ui.player.PanelNote
 import com.king_grey.yozora.ui.player.PanelScroll
@@ -259,6 +260,14 @@ fun AnimePlayerScreen(
     }
 
     // Keyed on the setting too: it is still the default for the first frame.
+    // A playlist with several resolutions is held to the preferred one; picking a track by hand still wins.
+    val wanted = settings.watchQualityFor(resumeKey?.substringBeforeLast('|')).height
+    LaunchedEffect(player, wanted) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(Int.MAX_VALUE, wanted)
+            .build()
+    }
+
     LaunchedEffect(player, settings.audio) {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguage(if (settings.audio == AudioLanguage.English) "en" else "ja")
@@ -377,6 +386,21 @@ fun AnimePlayerScreen(
             onForward = { seekBy(10) },
         )
     }
+
+    PlaybackNotification(
+        title = title,
+        showTitle = showTitle,
+        artwork = episodes.firstOrNull { it.url == currentEpisode }?.thumbnail,
+        playing = playing && playbackState != Player.STATE_ENDED,
+        position = { player.currentPosition },
+        duration = duration,
+        onPlayPause = ::toggle,
+        onSeekBy = ::seekBy,
+        onSeekTo = {
+            player.seekTo(it)
+            position = it
+        },
+    )
 
     val isLocked by rememberUpdatedState(locked)
 

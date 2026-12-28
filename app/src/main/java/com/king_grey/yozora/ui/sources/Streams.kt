@@ -3,6 +3,8 @@ package com.king_grey.yozora.ui.sources
 import androidx.annotation.StringRes
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AnimeVideo
+import com.king_grey.yozora.data.models.DownloadQuality
+import kotlin.math.abs
 
 /*
  * Reads the audio type, server, resolution and bitrate out of the free text a source gives each stream,
@@ -75,6 +77,27 @@ fun List<AnimeVideo>.matching(choice: String?): AnimeVideo? {
     if (parts.size != 3) return null
     val same = map(::streamOf).filter { it.kind.name == parts[0] && (it.height ?: 0).toString() == parts[2] }
     return (same.firstOrNull { it.server == parts[1] } ?: same.firstOrNull())?.video
+}
+
+/**
+ * The stream to take without asking: the kind and server of the "Always use this" choice when there is one,
+ * else a dub for those who listen in English, then the resolution closest to [quality].
+ */
+fun List<AnimeVideo>.preferred(quality: DownloadQuality, preferDub: Boolean, choice: String? = null): AnimeVideo? {
+    val streams = map(::streamOf)
+    val parts = choice?.split('|')?.takeIf { it.size == 3 }
+    val kinds = streams.map { it.kind }.toSet()
+    val kind = kinds.firstOrNull { it.name == parts?.get(0) }
+        ?: StreamKind.Dub.takeIf { preferDub && it in kinds }
+        ?: kinds.minByOrNull { it.ordinal }
+    val ofKind = streams.filter { it.kind == kind }
+    val pool = ofKind.filter { it.server == parts?.get(1) }.ifEmpty { ofKind }
+    val best = if (quality == DownloadQuality.Best) {
+        pool.maxByOrNull { it.height ?: 0 }
+    } else {
+        pool.minByOrNull { stream -> stream.height?.let { abs(it - quality.height) } ?: Int.MAX_VALUE }
+    }
+    return best?.video
 }
 
 /** "English (AI)" is English; a track that only says "Unknown (...)" has no language to show. */

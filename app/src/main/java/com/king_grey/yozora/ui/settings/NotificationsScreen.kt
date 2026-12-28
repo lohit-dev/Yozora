@@ -79,6 +79,17 @@ fun NotificationsScreen(
                 )
             }
         }
+        if (allowed) {
+            val sample = stringResource(R.string.notifications_test_title)
+            SettingsGroup {
+                LinkRow(
+                    stringResource(R.string.notifications_test),
+                    onClick = { viewModel.sendTest(sample) },
+                    note = stringResource(R.string.notifications_test_note),
+                    icon = R.drawable.ic_bell,
+                )
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             filters.forEachIndexed { index, (label, _) ->
                 YozoraFilterChip(stringResource(label), index == filter, onClick = { filter = index })

@@ -50,6 +50,9 @@ class SettingsRepository @Inject constructor(
                 subtitles = prefs[Keys.Subtitles].toEnumOr(SubtitleStyle.Outline),
                 subtitleSize = prefs[Keys.SubtitleSize].toEnumOr(SubtitleSize.Medium),
                 downloadQuality = prefs[Keys.Quality].toEnumOr(DownloadQuality.High),
+                watchQuality = prefs[Keys.WatchQuality].toEnumOr(DownloadQuality.Best),
+                sourceWatchQuality = prefs.qualities(WatchPrefix),
+                sourceDownloadQuality = prefs.qualities(DownloadPrefix),
                 onboarded = prefs[Keys.Onboarded] ?: false,
             )
         }
@@ -94,6 +97,23 @@ class SettingsRepository @Inject constructor(
         store.edit { it[Keys.Quality] = quality.name }
     }
 
+    suspend fun setWatchQuality(quality: DownloadQuality) {
+        store.edit { it[Keys.WatchQuality] = quality.name }
+    }
+
+    /** Null goes back to the general setting. */
+    suspend fun setSourceQuality(sourceId: String, watching: Boolean, quality: DownloadQuality?) {
+        val key = stringPreferencesKey((if (watching) WatchPrefix else DownloadPrefix) + sourceId)
+        store.edit { if (quality == null) it.remove(key) else it[key] = quality.name }
+    }
+
+    private fun Preferences.qualities(prefix: String): Map<String, DownloadQuality> = asMap().entries
+        .filter { it.key.name.startsWith(prefix) }
+        .mapNotNull { (key, value) ->
+            DownloadQuality.entries.firstOrNull { it.name == value }?.let { key.name.removePrefix(prefix) to it }
+        }
+        .toMap()
+
     /** What the user searched for last, newest first. */
     val recentSearches: Flow<List<String>> = store.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
@@ -128,10 +148,13 @@ class SettingsRepository @Inject constructor(
         val Subtitles = stringPreferencesKey("subtitle_style")
         val SubtitleSize = stringPreferencesKey("subtitle_size")
         val Quality = stringPreferencesKey("download_quality")
+        val WatchQuality = stringPreferencesKey("watch_quality")
         val Recent = stringPreferencesKey("recent_searches")
     }
 
     private companion object {
         const val MaxRecent = 8
+        const val WatchPrefix = "source_watch_quality:"
+        const val DownloadPrefix = "source_download_quality:"
     }
 }

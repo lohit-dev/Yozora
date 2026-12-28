@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
+import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
+import com.king_grey.yozora.ui.downloads.DownloadButton
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.WatchedBar
 import com.king_grey.yozora.data.PlaybackPositions
@@ -85,8 +88,9 @@ fun SourceShowScreen(
     onChoose: (String, SourceEpisodeUi) -> Unit,
     onCancel: () -> Unit,
     onBack: () -> Unit,
-    /** Addresses of the episodes saved for offline. */
-    downloaded: Set<String>,
+    /** Everything saved or being saved. */
+    downloads: List<AnimeDownloadRecord>,
+    onDownload: (String, SourceEpisodeUi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
@@ -195,11 +199,12 @@ fun SourceShowScreen(
                         episode = episode,
                         pictures = pictures,
                         current = current,
-                        saved = episode.url in downloaded,
+                        record = downloads.firstOrNull { it.isEpisode(show.title, episode.number, episode.url) },
                         positionKey = "$selectedSource|${episode.url}",
                         busy = busy,
                         enabled = !loading || busy,
                         onClick = play,
+                        onDownload = { onDownload(selectedSource, episode) },
                         onStreams = { onChoose(selectedSource, episode) },
                     )
                 }
@@ -236,11 +241,12 @@ private fun EpisodeRow(
     episode: SourceEpisodeUi,
     pictures: Boolean,
     current: Boolean,
-    saved: Boolean,
+    record: AnimeDownloadRecord?,
     positionKey: String,
     busy: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    onDownload: () -> Unit,
     onStreams: () -> Unit,
 ) {
     val c = Yozora.colors
@@ -259,7 +265,7 @@ private fun EpisodeRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(Corners.Card))
             .background(if (current) c.surface else Color.Transparent)
-            .clickable(enabled = enabled, onClick = onClick)
+            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onStreams)
             .padding(start = if (pictures) 8.dp else 12.dp, top = 8.dp, bottom = 8.dp, end = 0.dp)
             .heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -297,14 +303,7 @@ private fun EpisodeRow(
                 CircularProgressIndicator(Modifier.size(20.dp), color = c.btn, strokeWidth = 2.dp)
             }
         } else {
-            IconButton(onClick = onStreams, enabled = enabled) {
-                Icon(
-                    painterResource(if (saved) R.drawable.ic_check else R.drawable.ic_download),
-                    stringResource(R.string.show_streams, episode.number),
-                    tint = c.text2,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            DownloadButton(record, stringResource(R.string.download_episode, episode.number), onDownload, onStreams)
         }
     }
 }

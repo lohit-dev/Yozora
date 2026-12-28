@@ -77,6 +77,7 @@ fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenAiring: () -> Unit,
     onOpenSeeAll: (CatalogSource) -> Unit,
+    onAllGenres: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -139,6 +140,7 @@ fun HomeScreen(
                     onOpenSearch = onOpenSearch,
                     onOpenAiring = onOpenAiring,
                     onOpenSeeAll = onOpenSeeAll,
+                    onAllGenres = onAllGenres,
                 )
             }
         }
@@ -163,6 +165,7 @@ private fun HomeContent(
     onOpenSearch: () -> Unit,
     onOpenAiring: () -> Unit,
     onOpenSeeAll: (CatalogSource) -> Unit,
+    onAllGenres: () -> Unit,
 ) {
     YozoraPullToRefresh(refreshing = state.refreshing, onRefresh = onRefresh, belowStatusBar = true) {
         LazyColumn(
@@ -221,7 +224,11 @@ private fun HomeContent(
                 SeasonBanner(feed.season, onClick = { onOpenSeeAll(CatalogSource.CurrentSeason) })
             }
             section("genres", intro, 5, Modifier.padding(top = Space.Section)) {
-                SectionHeader(title = stringResource(R.string.home_browse_genre))
+                SectionHeader(
+                    title = stringResource(R.string.home_browse_genre),
+                    actionLabel = stringResource(R.string.search_all_genres),
+                    onAction = onAllGenres,
+                )
                 GenreGrid(feed.genres, onOpen = { onOpenSeeAll(CatalogSource.Genre(it.name)) }, modifier = Modifier.padding(top = Space.Header))
             }
             section("top", intro, 6, Modifier.padding(top = Space.Section)) {

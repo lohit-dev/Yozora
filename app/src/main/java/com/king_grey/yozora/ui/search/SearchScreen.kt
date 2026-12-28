@@ -333,10 +333,14 @@ private fun Idle(
                     state.recent.forEach { text -> YozoraFilterChip(label = text, selected = false, onClick = { viewModel.onQueryChange(text) }) }
                 }
             }
-            if (state.trending.isNotEmpty()) {
+            if (state.trendingLoading || state.trending.isNotEmpty()) {
                 SectionRow(stringResource(R.string.search_trending), modifier = Modifier.padding(top = 28.dp))
                 Column(Modifier.padding(top = 6.dp)) {
-                    state.trending.forEach { title -> TrendingRow(title) { onOpenTitle(title.id) } }
+                    if (state.trendingLoading) {
+                        repeat(3) { TrendingPlaceholder() }
+                    } else {
+                        state.trending.forEach { title -> TrendingRow(title) { onOpenTitle(title.id) } }
+                    }
                 }
             }
             SectionRow(stringResource(R.string.search_genres), stringResource(R.string.search_all_genres), onAllGenres, Modifier.padding(top = 24.dp))
@@ -357,6 +361,23 @@ private fun Idle(
                 SectionRow(stringResource(R.string.search_popular), stringResource(R.string.home_see_all), { onSeeAll(CatalogSource.Popular) }, Modifier.padding(top = 28.dp))
                 ShelfBleed { PosterShelf(state.popular, 108.dp, onOpenTitle, Modifier.padding(top = 12.dp)) }
             }
+        }
+    }
+}
+
+/** The shape of a [TrendingRow] not here yet, so nothing below moves when it arrives. */
+@Composable
+private fun TrendingPlaceholder() {
+    val c = Yozora.colors
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(64.dp).height(92.dp).clip(RoundedCornerShape(12.dp)).background(c.surface2))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.width(180.dp).height(14.dp).clip(CircleShape).background(c.surface2))
+            Box(Modifier.width(100.dp).height(10.dp).clip(CircleShape).background(c.surface2))
         }
     }
 }

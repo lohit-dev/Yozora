@@ -17,8 +17,16 @@ data class UserSettings(
     val subtitles: SubtitleStyle = SubtitleStyle.Outline,
     val subtitleSize: SubtitleSize = SubtitleSize.Medium,
     val downloadQuality: DownloadQuality = DownloadQuality.High,
+    val watchQuality: DownloadQuality = DownloadQuality.Best,
+    /** Set on one source, in place of [watchQuality] and [downloadQuality]. Keyed by source id. */
+    val sourceWatchQuality: Map<String, DownloadQuality> = emptyMap(),
+    val sourceDownloadQuality: Map<String, DownloadQuality> = emptyMap(),
     /** Set once the user has picked "Continue with AniList" or "Skip", so onboarding is not shown again. */
     val onboarded: Boolean = false,
 ) {
+    fun watchQualityFor(sourceId: String?): DownloadQuality = sourceWatchQuality[sourceId] ?: watchQuality
+
+    fun downloadQualityFor(sourceId: String?): DownloadQuality = sourceDownloadQuality[sourceId] ?: downloadQuality
+
     fun isOn(toggle: Toggle): Boolean = toggles[toggle] ?: toggle.default
 }

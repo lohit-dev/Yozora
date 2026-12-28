@@ -11,6 +11,8 @@ import com.king_grey.yozora.data.remote.anilist.dto.StudioMediaResponse
 import com.king_grey.yozora.data.remote.anilist.dto.StudioSearchResponse
 import com.king_grey.yozora.data.remote.anilist.queries.StudioMediaQuery
 import com.king_grey.yozora.data.remote.anilist.queries.StudioSearchQuery
+import com.king_grey.yozora.data.models.Toggle
+import kotlinx.coroutines.flow.first
 import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.async
@@ -41,13 +43,19 @@ class AniListCatalogRepository @Inject constructor(
     private val client: AniListClient,
     private val clock: Clock,
     private val snapshots: SnapshotStore,
+    private val settings: SettingsRepository,
 ) : CatalogRepository {
 
-    override suspend fun page(source: CatalogSource, sort: CatalogSort?, page: Int): CatalogPage {
+    /** Leaving AniList's isAdult out returns both kinds. */
+    private suspend fun adultAllowed(): Boolean = settings.settings.first().isOn(Toggle.Adult)
+
+    override suspend fun page(source: CatalogSource, sort: CatalogSort?, page: Int, familyOnly: Boolean): CatalogPage {
         if (source is CatalogSource.Studio) return studioPage(source, sort, page)
         val today = LocalDate.now(clock)
+        val adult = !familyOnly && adultAllowed()
         val variables = buildJsonObject {
             put("page", page)
+            if (!adult) put("isAdult", false)
             val order = sort ?: source.defaultSort
             putJsonArray("sort") { add(order.apiName) }
             // A score means little with a handful of votes, so "top rated" only counts shows enough people have rated.
@@ -109,25 +117,26 @@ class AniListCatalogRepository @Inject constructor(
             }.awaitAll()
         }
         if (parts.all { it == null }) throw IOException("No genre covers")
-        return parts.filterNotNull().fold(emptyMap()) { all, part -> all + part }
-    }
-
-    private suspend fun fetchCovers(genres: List<String>): Map<String, String> {
-        // One request, one aliased lookup per genre: g0, g1, ...
-        val query = genres.withIndex().joinToString(prefix = "query {\n", postfix = "\n}", separator = "\n") { (i, genre) ->
-            "g$i: Page(perPage: 6) { media(type: ANIME, isAdult: false, genre: \"$genre\", sort: POPULARITY_DESC) { coverImage { large extraLarge } } }"
-        }
-        val reply = client.query(query, JsonObject(emptyMap()), MapSerializer(String.serializer(), CoverPage.serializer()))
-        // Popular shows have many genres, so the same poster tops several; each genre takes its best one not used yet.
+        val candidates = parts.filterNotNull().fold(emptyMap<String, List<String>>()) { all, part -> all + part }
+        // Popular shows have many genres, so the same poster tops several. Each genre takes its best one that no
+        // other has, across every request; one left with none stays plain rather than repeat a picture.
         val used = HashSet<String>()
         return buildMap {
-            genres.forEachIndexed { i, genre ->
-                val covers = reply["g$i"]?.media.orEmpty().mapNotNull { it.coverImage?.poster() }
-                (covers.firstOrNull { it !in used } ?: covers.firstOrNull())?.let {
-                    used += it
-                    put(genre, it)
-                }
+            genres.forEach { genre ->
+                candidates[genre].orEmpty().firstOrNull { used.add(it) }?.let { put(genre, it) }
             }
+        }
+    }
+
+    /** The posters of each genre's most popular shows, best first. */
+    private suspend fun fetchCovers(genres: List<String>): Map<String, List<String>> {
+        // One request, one aliased lookup per genre: g0, g1, ...
+        val query = genres.withIndex().joinToString(prefix = "query {\n", postfix = "\n}", separator = "\n") { (i, genre) ->
+            "g$i: Page(perPage: $CoverChoices) { media(type: ANIME, isAdult: false, genre: \"$genre\", sort: POPULARITY_DESC) { coverImage { large extraLarge } } }"
+        }
+        val reply = client.query(query, JsonObject(emptyMap()), MapSerializer(String.serializer(), CoverPage.serializer()))
+        return genres.withIndex().associate { (i, genre) ->
+            genre to reply["g$i"]?.media.orEmpty().mapNotNull { it.coverImage?.poster() }
         }
     }
 
@@ -157,8 +166,10 @@ class AniListCatalogRepository @Inject constructor(
     private fun compact(text: String): String = text.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
 
     private suspend fun searchOnce(text: String, filters: SearchFilters, page: Int): CatalogPage {
+        val adult = adultAllowed()
         val variables = buildJsonObject {
             put("page", page)
+            if (!adult) put("isAdult", false)
             if (text.isNotBlank()) put("search", text)
             if (filters.genres.isNotEmpty()) putJsonArray("genres") { filters.genres.forEach { add(it) } }
             filters.season?.let { put("season", it.apiName) }
@@ -188,7 +199,8 @@ class AniListCatalogRepository @Inject constructor(
         /** A search with fewer matches than this is also tried with the word split. */
         const val FewResults = 8
         const val CoversPerRequest = 6
-        const val CoversKey = "genre-covers"
+        const val CoverChoices = 20
+        const val CoversKey = "genre-covers-2"
         val CoversMaxAge: Duration = Duration.ofDays(30)
         val CoversSerializer = MapSerializer(String.serializer(), String.serializer())
     }

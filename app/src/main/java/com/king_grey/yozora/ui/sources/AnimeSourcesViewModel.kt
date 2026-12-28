@@ -1,9 +1,11 @@
 package com.king_grey.yozora.ui.sources
 
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.async
 import android.content.Context
+import android.widget.Toast
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -18,7 +20,6 @@ import com.king_grey.yozora.data.models.AnimeExtensionSource
 import com.king_grey.yozora.data.models.AnimeSourceTitle
 import com.king_grey.yozora.data.models.AnimeVideo
 import com.king_grey.yozora.data.models.AudioLanguage
-import com.king_grey.yozora.data.models.DownloadQuality
 import com.king_grey.yozora.data.models.InstalledAnimeExtension
 import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.downloads.AnimeDownloadRepository
@@ -69,7 +70,7 @@ data class AnimeSourcesUiState(
 )
 
 /** What AniList knows about a show, to fill in what a source leaves out. */
-private data class ShowInfo(val watched: Int, val thumbnails: Map<Int, String>)
+private data class ShowInfo(val watched: Int, val thumbnails: Map<Int, String>, val names: Map<Int, String>)
 
 data class SourceTitleMatch(val sourceId: String, val sourceName: String, val titleUrl: String, val query: String)
 
@@ -133,8 +134,8 @@ class AnimeSourcesViewModel @Inject constructor(
     fun getEpisodes(sourceId: String, showId: String): List<AnimeEpisode>? = episodes[sourceId to showId]
 
     /** The details screen hands over what AniList has: how far the user is and its episode pictures. */
-    fun offerShowInfo(title: String, watched: Int, thumbnails: Map<Int, String>) {
-        val info = ShowInfo(watched, thumbnails)
+    fun offerShowInfo(title: String, watched: Int, thumbnails: Map<Int, String>, names: Map<Int, String>) {
+        val info = ShowInfo(watched, thumbnails, names)
         if (showInfo.put(normalizeTitle(title), info) != info) publish()
     }
 
@@ -159,18 +160,17 @@ class AnimeSourcesViewModel @Inject constructor(
 
     private fun choiceId(sourceId: String, show: String): String = "$sourceId|${normalizeTitle(show)}"
 
-    suspend fun findTitleMatches(title: String, enabledSourceIds: Set<String>): List<SourceTitleMatch> {
+    /** Whether this one source has the show. Asked only for the source being looked at. */
+    suspend fun findTitleMatch(title: String, sourceId: String): SourceTitleMatch? {
         val query = title.trim()
-        if (query.isBlank()) return emptyList()
-        val lookups = installed.filterNot { it.packageName in failedPackages }
-            .flatMap { extension -> extension.sources.map { extension to it } }
-            .filter { (extension, source) -> "${extension.packageName}|${source.id}" in enabledSourceIds }
-            .map { (extension, source) -> viewModelScope.async { findIn(extension, source, query) } }
+        if (query.isBlank()) return null
+        val (extension, source) = resolveSource(sourceId) ?: return null
+        if (extension.packageName in failedPackages) return null
+        val lookup = viewModelScope.async { findIn(extension, source, query) }
         // A source that hangs must not keep the screen waiting. Its search carries on and is cached for next time.
-        withTimeoutOrNull(TitleLookupMillis) { lookups.joinAll() }
-        val matches = lookups.mapNotNull { if (it.isCompleted) it.await() else null }
+        val match = withTimeoutOrNull(TitleLookupMillis) { lookup.await() }
         publish()
-        return matches
+        return match
     }
 
     private suspend fun findIn(extension: InstalledAnimeExtension, source: AnimeExtensionSource, query: String): SourceTitleMatch? {
@@ -600,81 +600,93 @@ class AnimeSourcesViewModel @Inject constructor(
         job.start()
     }
 
+    /** The stream to take without asking, for watching. */
+    suspend fun watchPick(sourceId: String, show: String, videos: List<AnimeVideo>): AnimeVideo? {
+        videos.matching(streamChoice(sourceId, show))?.let { return it }
+        val quality = settingsRepository.settings.first().watchQualityFor(sourceId)
+        return videos.preferred(quality, prefersDub)
+    }
+
+    /** Downloads an episode straight away, in the preferred quality. */
+    fun quickDownload(sourceId: String, episode: SourceEpisodeUi) {
+        val show = showName(sourceId, episode.url).ifEmpty { episode.title }
+        download(sourceId, show, episode, video = null, andNext = true)
+    }
+
+    /** Downloads the stream picked in the sheet. */
     fun downloadVideo(video: AnimeVideo) {
         val state = mutableState.value
-        val sourceId = state.resolvedSourceId
-        val source = sourceId?.let(::source)
+        val sourceId = state.resolvedSourceId ?: return
+        val url = state.resolvedEpisode ?: return
+        val episode = episodeAt(sourceId, url) ?: return
+        download(sourceId, state.resolvedShowTitle ?: episode.title, episode, video, andNext = true)
+    }
+
+    private fun download(sourceId: String, show: String, episode: SourceEpisodeUi, video: AnimeVideo?, andNext: Boolean) {
+        val source = source(sourceId)
+        val (id, old) = downloadRepository.reserve(
+            showTitle = show,
+            episodeTitle = episodeLabel(episode),
+            episodeNumber = episode.number,
+            sourceName = source?.name ?: "Anime source",
+            sourceEpisodeUrl = episode.url,
+            thumbnailUrl = episode.thumbnail,
+        )
+        if (id == null) {
+            toast(if (old?.completed == true) R.string.download_exists else R.string.download_running)
+            return
+        }
+        toast(R.string.download_started)
         viewModelScope.launch {
             try {
-                downloadRepository.enqueue(
-                    showTitle = state.resolvedShowTitle ?: state.resolvedTitle ?: "Anime",
-                    episodeTitle = state.resolvedTitle ?: "Episode",
-                    sourceName = source?.name ?: "Anime source",
-                    video = video,
-                    sourcePackage = source?.packageName,
-                    sourceKey = source?.sourceKey,
-                    sourceEpisodeUrl = state.resolvedEpisode,
-                    thumbnailUrl = thumbnailOf(sourceId, state.resolvedEpisode),
-                )
                 val settings = settingsRepository.settings.first()
-                if (settings.isOn(Toggle.DownloadNext) && sourceId != null) {
-                    enqueueNextEpisodeDownload(state, sourceId, source?.name ?: "Anime source", settings.downloadQuality)
+                val quality = settings.downloadQualityFor(sourceId)
+                val pick = video ?: videosFor(sourceId, episode.url)
+                    .preferred(quality, prefersDub, streamChoice(sourceId, show))
+                if (pick == null) {
+                    downloadRepository.release(id)
+                    toast(R.string.download_no_stream)
+                    return@launch
                 }
-                android.widget.Toast.makeText(context, R.string.download_queued, android.widget.Toast.LENGTH_SHORT).show()
-            } catch (error: Exception) {
-                mutableState.value = mutableState.value.copy(error = error.message ?: "Could not queue download")
+                downloadRepository.enqueue(id, pick, quality, source?.packageName, source?.sourceKey)
+                if (andNext && settings.isOn(Toggle.DownloadNext)) {
+                    // Some sources list newest first, so "next" goes by number.
+                    val next = episodesOf(sourceId, episode.url)
+                        .filter { it.number > episode.number }
+                        .minByOrNull { it.number }
+                    if (next != null && downloadRepository.downloads.value.none { it.isEpisode(show, next.number, next.url) }) {
+                        download(sourceId, show, next, video = null, andNext = false)
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                downloadRepository.release(id)
+                toast(R.string.download_no_stream)
             }
         }
     }
 
-    /** The picture the episode lists show for it, whichever place it came from. */
-    private fun thumbnailOf(sourceId: String?, episodeUrl: String?): String? = mutableState.value.sources
-        .firstOrNull { it.id == sourceId }
-        ?.shows?.firstNotNullOfOrNull { show -> show.episodes.firstOrNull { it.url == episodeUrl } }
-        ?.thumbnail?.takeIf(String::isNotBlank)
+    // Two at a time: several taps in a row must not all hit a source at once.
+    private val linkFetches = Semaphore(2)
 
-    private suspend fun enqueueNextEpisodeDownload(
-        state: AnimeSourcesUiState,
-        sourceId: String,
-        sourceName: String,
-        quality: DownloadQuality,
-    ) {
-        val currentUrl = state.resolvedEpisode ?: return
-        val episodeList = episodes.entries.firstOrNull { (key, values) ->
-            key.first == sourceId && values.any { it.url == currentUrl }
-        }?.value ?: return
-        // Some sources list newest first, so "next" goes by number.
-        val inOrder = episodeList.sortedBy { ep ->
-            ep.episodeNumber?.takeIf { it > 0f }
-                ?: Regex("(\\d+)").find(ep.name)?.groupValues?.get(1)?.toFloatOrNull()
-                ?: 0f
-        }
-        val currentIndex = inOrder.indexOfFirst { it.url == currentUrl }
-        val next = if (currentIndex >= 0) inOrder.getOrNull(currentIndex + 1) else null
-        if (next == null) return
-        val target = resolveSource(sourceId) ?: return
-        val videos = withContext(Dispatchers.IO) { repository.videos(target.first, target.second, next.url) }
-        val preferred = videos.minByOrNull { video ->
-            val targetHeight = when (quality) {
-                DownloadQuality.Standard -> 480
-                DownloadQuality.High -> 720
-                DownloadQuality.Best -> 1080
-            }
-            val height = Regex("(?<!\\d)(\\d{3,4})p", RegexOption.IGNORE_CASE)
-                .find(video.quality)?.groupValues?.getOrNull(1)?.toIntOrNull()
-            if (height == null) Int.MAX_VALUE else kotlin.math.abs(height - targetHeight)
-        } ?: return
-        downloadRepository.enqueue(
-            showTitle = state.resolvedShowTitle ?: "Anime",
-            episodeTitle = next.name,
-            sourceName = sourceName,
-            video = preferred,
-            sourcePackage = sourceId.substringBefore('|'),
-            sourceKey = sourceId.substringAfter('|').toLongOrNull(),
-            sourceEpisodeUrl = next.url,
-            thumbnailUrl = thumbnailOf(sourceId, next.url),
-        )
+    /** Its own request, so a download never cancels what is being fetched to watch. */
+    private suspend fun videosFor(sourceId: String, episodeUrl: String): List<AnimeVideo> {
+        videoResults[sourceId to episodeUrl]?.takeIf { it.isNotEmpty() }?.let { return it }
+        val target = resolveSource(sourceId) ?: return emptyList()
+        return linkFetches.withPermit {
+            withContext(Dispatchers.IO) { repository.videos(target.first, target.second, episodeUrl) }
+        }.also { videoResults[sourceId to episodeUrl] = it }
     }
+
+    private fun episodesOf(sourceId: String, episodeUrl: String): List<SourceEpisodeUi> = source(sourceId)
+        ?.shows?.firstOrNull { show -> show.episodes.any { it.url == episodeUrl } }
+        ?.episodes.orEmpty()
+
+    private fun episodeAt(sourceId: String, episodeUrl: String): SourceEpisodeUi? =
+        episodesOf(sourceId, episodeUrl).firstOrNull { it.url == episodeUrl }
+
+    private fun toast(message: Int) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
     private suspend fun reload() {
         mutableState.value = mutableState.value.copy(busy = true)
@@ -782,7 +794,7 @@ class AnimeSourcesViewModel @Inject constructor(
                                 val number = parseEpisodeNumber(episode, index, foundEpisodesForTitle.size)
                                 SourceEpisodeUi(
                                     number = number,
-                                    title = episode.name,
+                                    title = titleOf(episode.name, info?.names?.get(number)),
                                     thumbnail = episode.thumbnailUrl?.takeIf(String::isNotBlank)
                                         ?: info?.thumbnails?.get(number)
                                         ?: shared[key]?.get(number).orEmpty(),
@@ -853,6 +865,10 @@ class AnimeSourcesViewModel @Inject constructor(
     private fun String.withoutAniyomiPrefix(): String =
         replace(Regex("^Aniyomi\\s*:\\s*", RegexOption.IGNORE_CASE), "").trim()
 
+    /** A source that only says "Episode 8" takes AniList's name for it. */
+    private fun titleOf(own: String, known: String?): String =
+        if (known != null && GenericName.matches(own.trim())) known else own
+
     private fun parseEpisodeNumber(episode: AnimeEpisode, index: Int, total: Int): Int {
         val num = episode.episodeNumber?.toInt()?.takeIf { it > 0 }
         if (num != null) return num
@@ -866,6 +882,7 @@ class AnimeSourcesViewModel @Inject constructor(
     private fun normalizeTitle(value: String): String = value.trim().lowercase().replace(Regex("\\s+"), " ")
 
     private companion object {
+        val GenericName = Regex("(?:(?:episode|ep)\\.?\\s*)?\\d+(?:\\.0)?", RegexOption.IGNORE_CASE)
         const val TitleLookupMillis = 10_000L
         val DisabledSources = stringPreferencesKey("disabled_anime_sources")
         val SourceOrder = stringPreferencesKey("anime_source_order")

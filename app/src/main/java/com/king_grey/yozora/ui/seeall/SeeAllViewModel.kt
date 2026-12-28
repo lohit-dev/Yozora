@@ -57,7 +57,8 @@ class SeeAllViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<SeeAllUiState> = sort
         .flatMapLatest { pages(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SeeAllUiState(source))
+        // Lazily, not WhileSubscribed: stopping while a title is open would reload from page 1 and lose the place.
+        .stateIn(viewModelScope, SharingStarted.Lazily, SeeAllUiState(source))
 
     fun selectSort(value: CatalogSort) {
         if (sort.value != value) sort.value = value

@@ -81,6 +81,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setDownloadQuality(quality) }
     }
 
+    fun setWatchQuality(quality: DownloadQuality) {
+        viewModelScope.launch { repository.setWatchQuality(quality) }
+    }
+
+    fun setSourceQuality(sourceId: String, watching: Boolean, quality: DownloadQuality?) {
+        viewModelScope.launch { repository.setSourceQuality(sourceId, watching, quality) }
+    }
+
     fun setOnboarded() {
         viewModelScope.launch { repository.setOnboarded() }
     }

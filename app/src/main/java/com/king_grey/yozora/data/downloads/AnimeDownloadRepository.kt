@@ -2,6 +2,7 @@ package com.king_grey.yozora.data.downloads
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import androidx.core.content.edit
 import androidx.media3.common.MimeTypes
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -20,6 +21,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.offline.DownloaderFactory
 import androidx.media3.exoplayer.scheduler.Requirements
 import com.king_grey.yozora.data.models.AnimeVideo
+import com.king_grey.yozora.data.models.DownloadQuality
 import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.repositories.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -29,6 +31,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,6 +60,7 @@ data class AnimeDownloadMetadata(
     val sourceEpisodeUrl: String? = null,
     /** A copy of the episode's picture saved with it. */
     val thumbnail: String? = null,
+    val episodeNumber: Int? = null,
 )
 
 data class AnimeDownloadRecord(
@@ -68,9 +72,26 @@ data class AnimeDownloadRecord(
     val contentLength: Long,
     val error: String?,
     val waitingForNetwork: Boolean = false,
+    val bytesPerSecond: Long = 0,
+    /** Asked for, and its links are still being fetched. */
+    val preparing: Boolean = false,
 ) {
     val completed: Boolean get() = state == Download.STATE_COMPLETED
+
+    /** The episode's number, read from its title for downloads saved without one. */
+    val number: Int?
+        get() = metadata.episodeNumber ?: FirstNumber.find(metadata.episodeTitle)?.value?.toIntOrNull()
+
+    /** Whether this is the given episode, whichever source it was saved from. */
+    fun isEpisode(show: String, episode: Int?, url: String?): Boolean =
+        (url != null && url == metadata.sourceEpisodeUrl) ||
+            (episode != null && episode == number && sameShow(show, metadata.showTitle))
 }
+
+private val FirstNumber = Regex("\\d+")
+private val Spaces = Regex("\\s+")
+
+private fun sameShow(a: String, b: String) = a.trim().replace(Spaces, " ").equals(b.trim().replace(Spaces, " "), ignoreCase = true)
 
 @Singleton
 class AnimeDownloadRepository @Inject constructor(
@@ -85,6 +106,11 @@ class AnimeDownloadRepository @Inject constructor(
     // DownloadManager is only safe to call from the thread that made it.
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var progress: Job? = null
+    // Downloads asked for but not yet known to the download manager. Main thread only.
+    private val pending = linkedMapOf<String, AnimeDownloadRecord>()
+    // Bytes and time at the last look, for the speed.
+    private val samples = mutableMapOf<String, Pair<Long, Long>>()
+    private val speeds = mutableMapOf<String, Long>()
     private val watched by lazy { context.getSharedPreferences("watched_downloads", Context.MODE_PRIVATE) }
 
     init {
@@ -169,44 +195,121 @@ class AnimeDownloadRepository @Inject constructor(
         video.copy(subtitles = kept)
     }
 
-    suspend fun enqueue(
+    /**
+     * Shows the download at once, before its links are known. Returns the id to pass to [enqueue], or null and
+     * the record already there when this episode is saved or on its way.
+     */
+    fun reserve(
         showTitle: String,
         episodeTitle: String,
+        episodeNumber: Int?,
         sourceName: String,
+        sourceEpisodeUrl: String?,
+        thumbnailUrl: String?,
+    ): Pair<String?, AnimeDownloadRecord?> {
+        val old = mutableDownloads.value.firstOrNull { it.isEpisode(showTitle, episodeNumber, sourceEpisodeUrl) }
+        if (old != null && old.state != Download.STATE_FAILED) return null to old
+        // A failed one is replaced by the new attempt.
+        if (old != null) remove(old.id)
+        val id = "anime-${java.util.UUID.randomUUID()}"
+        pending[id] = AnimeDownloadRecord(
+            id = id,
+            metadata = AnimeDownloadMetadata(
+                showTitle = showTitle,
+                episodeTitle = episodeTitle,
+                sourceName = sourceName,
+                video = AnimeVideo(url = "", quality = ""),
+                sourceEpisodeUrl = sourceEpisodeUrl,
+                thumbnail = thumbnailUrl?.takeIf(String::isNotBlank),
+                episodeNumber = episodeNumber,
+            ),
+            state = Download.STATE_QUEUED,
+            percent = 0f,
+            bytesDownloaded = 0,
+            contentLength = 0,
+            error = null,
+            preparing = true,
+        )
+        mutableDownloads.value = mutableDownloads.value.filterNot { it.id == old?.id } + pending.getValue(id)
+        return id to null
+    }
+
+    /** Gives up on a reserved download. */
+    fun release(id: String) {
+        pending.remove(id)
+        mutableDownloads.value = mutableDownloads.value.filterNot { it.id == id && it.preparing }
+    }
+
+    suspend fun enqueue(
+        id: String,
         video: AnimeVideo,
+        quality: DownloadQuality,
         sourcePackage: String? = null,
         sourceKey: Long? = null,
-        sourceEpisodeUrl: String? = null,
-        thumbnailUrl: String? = null,
-    ): String {
+    ) = withContext(Dispatchers.Main.immediate) {
+        // Removed while its links were being fetched.
+        val reserved = pending[id]?.metadata ?: return@withContext
         val settings = settingsRepository.settings.first()
-        withContext(Dispatchers.Main.immediate) { setWifiOnly(settings.isOn(Toggle.WifiOnly)) }
-        val id = "anime-${java.util.UUID.randomUUID()}"
-        val stored = keepSubtitles(id, video)
-        val thumbnail = keepThumbnail(id, thumbnailUrl)
-        val metadata = AnimeDownloadMetadata(
-            showTitle,
-            episodeTitle,
-            sourceName,
-            stored,
-            sourcePackage,
-            sourceKey,
-            sourceEpisodeUrl,
-            thumbnail,
+        setWifiOnly(settings.isOn(Toggle.WifiOnly))
+        val chosen = variantOf(video, quality)
+        val stored = keepSubtitles(id, chosen)
+        val thumbnail = keepThumbnail(id, reserved.thumbnail)
+        if (id !in pending) {
+            subtitleFolder(id).deleteRecursively()
+            return@withContext
+        }
+        val metadata = reserved.copy(
+            video = stored,
+            sourcePackage = sourcePackage,
+            sourceKey = sourceKey,
+            thumbnail = thumbnail,
         )
-        val request = DownloadRequest.Builder(id, Uri.parse(video.url))
-            .setMimeType(video.videoType ?: MimeTypes.APPLICATION_M3U8.takeIf { video.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true) })
+        val request = DownloadRequest.Builder(id, Uri.parse(chosen.url))
+            .setMimeType(chosen.videoType ?: MimeTypes.APPLICATION_M3U8.takeIf { chosen.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true) })
             .setData(Json.encodeToString(AnimeDownloadMetadata.serializer(), metadata).toByteArray())
             .build()
         DownloadService.sendAddDownload(context, YozoraDownloadService::class.java, request, true)
-        return id
+    }
+
+    /**
+     * A playlist that lists several resolutions is narrowed to the one asked for, so only that is fetched.
+     * One whose sound is a separate playlist is left whole, or the download would be silent.
+     */
+    private suspend fun variantOf(video: AnimeVideo, quality: DownloadQuality): AnimeVideo = withContext(Dispatchers.IO) {
+        if (!video.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)) return@withContext video
+        runCatching {
+            val connection = URL(video.url).openConnection()
+            connection.connectTimeout = SubtitleTimeoutMillis
+            connection.readTimeout = SubtitleTimeoutMillis
+            video.headers.forEach { (key, value) -> connection.setRequestProperty(key, value) }
+            val lines = connection.getInputStream().bufferedReader().use { it.readLines() }
+            if (lines.any { it.startsWith("#EXT-X-MEDIA:") && "TYPE=AUDIO" in it && "URI=" in it }) return@runCatching video
+            val variants = lines.mapIndexedNotNull { index, line ->
+                if (!line.startsWith("#EXT-X-STREAM-INF:")) return@mapIndexedNotNull null
+                val height = VariantHeight.find(line)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapIndexedNotNull null
+                val path = lines.drop(index + 1).firstOrNull { it.isNotBlank() && !it.startsWith("#") } ?: return@mapIndexedNotNull null
+                height to URL(connection.url, path.trim()).toString()
+            }
+            val pick = if (quality == DownloadQuality.Best) {
+                variants.maxByOrNull { it.first }
+            } else {
+                variants.minByOrNull { abs(it.first - quality.height) }
+            }
+            if (pick == null) video else video.copy(url = pick.second, quality = "${pick.first}p")
+        }.getOrDefault(video)
     }
 
     fun remove(id: String) {
+        if (pending.containsKey(id)) {
+            release(id)
+            return
+        }
         DownloadService.sendRemoveDownload(context, YozoraDownloadService::class.java, id, true)
     }
 
     fun removeAll() {
+        pending.clear()
+        mutableDownloads.value = mutableDownloads.value.filterNot { it.preparing }
         DownloadService.sendRemoveAllDownloads(context, YozoraDownloadService::class.java, true)
     }
 
@@ -231,6 +334,7 @@ class AnimeDownloadRepository @Inject constructor(
                         download.request.data.toString(Charsets.UTF_8),
                     )
                 }.getOrNull() ?: continue
+                pending.remove(download.request.id)
                 values += AnimeDownloadRecord(
                     id = download.request.id,
                     metadata = metadata,
@@ -240,10 +344,11 @@ class AnimeDownloadRepository @Inject constructor(
                     contentLength = download.contentLength,
                     error = download.failureReason.takeIf { download.state == Download.STATE_FAILED }?.let { "Download failed ($it)" },
                     waitingForNetwork = waitingForNetwork && download.state == Download.STATE_QUEUED,
+                    bytesPerSecond = speedOf(download),
                 )
             }
         }
-        mutableDownloads.value = values.sortedByDescending { it.completed }
+        mutableDownloads.value = values.sortedByDescending { it.completed } + pending.values
         // Nothing announces progress, so it is asked for while something is downloading.
         if (progress?.isActive != true && values.any { it.state == Download.STATE_DOWNLOADING }) {
             progress = settingsScope.launch {
@@ -253,6 +358,23 @@ class AnimeDownloadRepository @Inject constructor(
                 } while (mutableDownloads.value.any { it.state == Download.STATE_DOWNLOADING })
             }
         }
+    }
+
+    private fun speedOf(download: Download): Long {
+        val id = download.request.id
+        if (download.state != Download.STATE_DOWNLOADING) {
+            samples.remove(id)
+            speeds.remove(id)
+            return 0
+        }
+        val now = SystemClock.elapsedRealtime()
+        val last = samples[id]
+        // Changes of state ask in between the ticks; too short a gap would give a wild number.
+        if (last == null || now - last.second >= 900) {
+            if (last != null) speeds[id] = (download.bytesDownloaded - last.first).coerceAtLeast(0) * 1000 / (now - last.second)
+            samples[id] = download.bytesDownloaded to now
+        }
+        return speeds[id] ?: 0
     }
 
     fun cacheDataSourceFactory(headers: Map<String, String> = emptyMap()): CacheDataSource.Factory {
@@ -267,7 +389,8 @@ class AnimeDownloadRepository @Inject constructor(
 
 private const val KeepWatchedMillis = 24 * 60 * 60 * 1000L
 private const val SubtitleTimeoutMillis = 8_000
-private const val PausedByUser = 1
+internal const val PausedByUser = 1
+private val VariantHeight = Regex("RESOLUTION=\\d+x(\\d+)")
 
 internal object AnimeDownloadRuntime {
     private var database: StandaloneDatabaseProvider? = null
@@ -305,6 +428,15 @@ internal object AnimeDownloadRuntime {
             DefaultDownloadIndex(provider),
             downloaderFactory,
         ).apply {
+            addListener(object : DownloadManager.Listener {
+                override fun onDownloadChanged(manager: DownloadManager, download: Download, finalException: Exception?) {
+                    DownloadNotifications.update(appContext, download)
+                }
+
+                override fun onDownloadRemoved(manager: DownloadManager, download: Download) {
+                    DownloadNotifications.remove(appContext, download.request.id)
+                }
+            })
             maxParallelDownloads = 2
             setRequirements(Requirements(Requirements.NETWORK_UNMETERED))
         }.also { manager = it }

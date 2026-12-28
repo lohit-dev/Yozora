@@ -5,12 +5,18 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.king_grey.yozora.MainActivity
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AppNotification
@@ -21,7 +27,7 @@ import javax.inject.Inject
 /** Shows an [AppNotification] in the system tray; tapping it opens the show. */
 class Notifier @Inject constructor(@ApplicationContext private val context: Context) {
 
-    fun post(item: AppNotification) {
+    suspend fun post(item: AppNotification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -46,15 +52,29 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
             context, notificationId, open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val cover = picture(item.cover)
+        val text = context.getString(R.string.notification_aired, item.episode)
         manager.notify(
             notificationId,
             NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_bell)
                 .setContentTitle(item.title)
-                .setContentText(context.getString(R.string.notification_aired, item.episode))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setLargeIcon(cover)
+                .setWhen(item.at.toEpochMilli())
+                .setShowWhen(true)
+                .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
                 .setContentIntent(tap)
                 .setAutoCancel(true)
                 .build(),
         )
+    }
+
+    /** The show's poster; a notification without it is better than none, so a failure is just no picture. */
+    private suspend fun picture(url: String): Bitmap? {
+        if (url.isBlank()) return null
+        val request = ImageRequest.Builder(context).data(url).size(256).allowHardware(false).build()
+        return (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
     }
 }

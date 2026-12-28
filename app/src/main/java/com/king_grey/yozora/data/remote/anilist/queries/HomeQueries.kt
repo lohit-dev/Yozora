@@ -24,7 +24,7 @@ query Browse($season: MediaSeason, $year: Int) {
     pageInfo { total }
     media(type: ANIME, season: $season, seasonYear: $year, sort: POPULARITY_DESC, isAdult: false) { coverImage { extraLarge } }
   }
-$${HomeGenres.mapIndexed { i, genre -> "  g$i: Page(perPage: 1) {\n    media(type: ANIME, genre: \"$genre\", sort: POPULARITY_DESC, isAdult: false) { coverImage { extraLarge } }\n  }" }.joinToString("\n")}
+$${HomeGenres.mapIndexed { i, genre -> "  g$i: Page(perPage: 10) {\n    media(type: ANIME, genre: \"$genre\", sort: POPULARITY_DESC, isAdult: false) { coverImage { extraLarge } }\n  }" }.joinToString("\n")}
 }
 """.trimIndent()
 

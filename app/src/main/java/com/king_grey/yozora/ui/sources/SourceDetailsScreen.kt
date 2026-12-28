@@ -39,6 +39,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.king_grey.yozora.data.models.DownloadQuality
+import com.king_grey.yozora.ui.components.SegmentedControl
+import com.king_grey.yozora.ui.settings.SettingsViewModel
+import com.king_grey.yozora.ui.settings.components.PageCaption
 import com.king_grey.yozora.ui.components.PillButton
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.SurfaceIconButton
@@ -68,7 +74,9 @@ fun SourceDetailsScreen(
     onSearchQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    settingsViewModel: SettingsViewModel = hiltViewModel(),
 ) {
+    val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
     val c = Yozora.colors
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -152,6 +160,16 @@ fun SourceDetailsScreen(
                     if (searchLoading) CircularProgressIndicator(Modifier.padding(top = 12.dp), color = c.btn)
                     searchError?.let {
                         Text(it, color = c.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                    }
+                    // This source's own pick, in place of the one in Settings.
+                    listOf(true, false).forEach { watching ->
+                        val own = (if (watching) settings?.sourceWatchQuality else settings?.sourceDownloadQuality)?.get(source.id)
+                        PageCaption(stringResource(if (watching) R.string.quality_watching else R.string.quality_download))
+                        SegmentedControl(
+                            labels = listOf(stringResource(R.string.quality_default)) + DownloadQuality.entries.map { it.label },
+                            selected = own?.let { it.ordinal + 1 } ?: 0,
+                            onSelect = { settingsViewModel.setSourceQuality(source.id, watching, DownloadQuality.entries.getOrNull(it - 1)) },
+                        )
                     }
                     FlatRow(
                         stringResource(R.string.source_use), R.drawable.ic_check,

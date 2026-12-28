@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.library
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -19,8 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -50,8 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
 import com.king_grey.yozora.ui.downloads.DownloadActions
-import com.king_grey.yozora.ui.downloads.DownloadGroup
-import com.king_grey.yozora.ui.downloads.byShow
+import com.king_grey.yozora.ui.downloads.DownloadList
 import com.king_grey.yozora.data.models.LibraryEntry
 import com.king_grey.yozora.data.models.LibrarySort
 import com.king_grey.yozora.data.models.WatchStatus
@@ -100,6 +99,7 @@ fun LibraryScreen(
     onRemoveDownload: (String) -> Unit = {},
     onPauseDownload: (String, Boolean) -> Unit = { _, _ -> },
     onRetryDownload: (AnimeDownloadRecord) -> Unit = {},
+    onDownloadSettings: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -118,6 +118,7 @@ fun LibraryScreen(
         onRemoveDownload = onRemoveDownload,
         onPauseDownload = onPauseDownload,
         onRetryDownload = onRetryDownload,
+        onDownloadSettings = onDownloadSettings,
         modifier = modifier,
     )
 }
@@ -140,6 +141,7 @@ internal fun LibraryContent(
     onRemoveDownload: (String) -> Unit = {},
     onPauseDownload: (String, Boolean) -> Unit = { _, _ -> },
     onRetryDownload: (AnimeDownloadRecord) -> Unit = {},
+    onDownloadSettings: () -> Unit = {},
 ) {
     val c = Yozora.colors
     val pagerState = rememberPagerState(pageCount = { PageCount })
@@ -251,7 +253,7 @@ internal fun LibraryContent(
                         body = stringResource(R.string.library_history_empty),
                         modifier = Modifier.padding(top = 80.dp),
                     )
-                    else -> DownloadsPage(downloads, DownloadActions(onPlayDownload, onRemoveDownload, onPauseDownload, onRetryDownload))
+                    else -> DownloadsPage(downloads, DownloadActions(onPlayDownload, onRemoveDownload, onPauseDownload, onRetryDownload), onDownloadSettings)
                 }
             }
         }
@@ -267,21 +269,19 @@ internal fun LibraryContent(
 }
 
 @Composable
-private fun DownloadsPage(downloads: List<AnimeDownloadRecord>, actions: DownloadActions) {
+private fun DownloadsPage(downloads: List<AnimeDownloadRecord>, actions: DownloadActions, onSettings: () -> Unit) {
     if (downloads.isEmpty()) {
         EmptyState(
             title = stringResource(R.string.library_nothing_title),
             body = stringResource(R.string.library_downloads_empty),
             modifier = Modifier.padding(top = 80.dp),
+            actionLabel = stringResource(R.string.download_settings),
+            onAction = onSettings,
         )
         return
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        items(downloads.byShow(), key = { it.first }) { (show, items) -> DownloadGroup(show, items, actions) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+        DownloadList(downloads, actions, onSettings = onSettings)
     }
 }
 

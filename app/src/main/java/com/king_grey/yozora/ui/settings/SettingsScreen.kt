@@ -172,6 +172,15 @@ fun SettingsScreen(
                     }
                 }
 
+                SettingsSection(stringResource(R.string.settings_content)) {
+                    SettingsGroup {
+                        SwitchRow(
+                            stringResource(R.string.settings_adult), stringResource(R.string.settings_adult_note), R.drawable.ic_eye,
+                            settings.isOn(Toggle.Adult),
+                        ) { settingsViewModel.setToggle(Toggle.Adult, it) }
+                    }
+                }
+
                 SettingsSection(stringResource(R.string.settings_downloads)) {
                     SettingsGroup {
                         LinkRow(stringResource(R.string.settings_quality), onOpenDownloads, settings.downloadQuality.label, R.drawable.ic_download)

@@ -1,5 +1,8 @@
 package com.king_grey.yozora.navigation
 
+import com.king_grey.yozora.ui.components.rememberAskToNotify
+import androidx.core.content.edit
+import android.content.Context
 import com.king_grey.yozora.ui.sources.StreamHost
 import com.king_grey.yozora.R
 import androidx.compose.runtime.setValue
@@ -94,6 +97,17 @@ fun AppNavigation(
     val sources by sourcesViewModel.state.collectAsStateWithLifecycle()
     val downloadsViewModel: AnimeDownloadsViewModel = hiltViewModel()
     val downloads by downloadsViewModel.downloads.collectAsStateWithLifecycle()
+
+    // Asked once, on reaching the app: with no permission, not one notification is shown.
+    val askToNotify = rememberAskToNotify()
+    val noticeContext = LocalContext.current
+    LaunchedEffect(settings.onboarded) {
+        val kept = noticeContext.getSharedPreferences("notice", Context.MODE_PRIVATE)
+        if (settings.onboarded && !kept.getBoolean("asked", false)) {
+            kept.edit { putBoolean("asked", true) }
+            askToNotify()
+        }
+    }
 
     fun enterApp() {
         onOnboarded()
@@ -215,6 +229,7 @@ fun AppNavigation(
                     onOpenSearch = { openTab(Tab.Search) },
                     onOpenAiring = { openTab(Tab.Airing) },
                     onOpenSeeAll = { source -> go(Routes.seeAll(source)) },
+                    onAllGenres = { go(Routes.Genres) },
                     modifier = tabModifier,
                 )
               }
@@ -299,6 +314,10 @@ fun AppNavigation(
                             }
                         },
                         opening = opening || streams.loading != null,
+                        onPlayEpisode = streams.play,
+                        onDownloadEpisode = streams.download,
+                        onChooseEpisode = streams.choose,
+                        loadingEpisode = streams.loading?.url,
                     )
                 }
               }
@@ -439,6 +458,7 @@ fun AppNavigation(
                     onRemoveDownload = downloadsViewModel::removeDownload,
                     onPauseDownload = downloadsViewModel::setPaused,
                     onRetryDownload = downloadsViewModel::retry,
+                    onDownloadSettings = { go(Routes.Downloads) },
                     modifier = tabModifier,
                 )
             }
