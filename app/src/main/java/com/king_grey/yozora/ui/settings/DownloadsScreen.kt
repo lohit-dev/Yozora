@@ -46,10 +46,7 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.DownloadQuality
 import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.UserSettings
-import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
 import com.king_grey.yozora.ui.components.SegmentedControl
-import com.king_grey.yozora.ui.downloads.DownloadActions
-import com.king_grey.yozora.ui.downloads.DownloadList
 import com.king_grey.yozora.ui.settings.components.SettingsPage
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
@@ -66,11 +63,10 @@ import com.king_grey.yozora.ui.settings.components.PageCaption
 
 private class Storage(val total: Long, val free: Long, val app: Long, val cache: Long, val downloads: Long)
 
-/** Space used, download options, and removing what has been downloaded. */
+/** Space used, download options, and removing what has been downloaded. The downloads themselves are in the Library. */
 @Composable
 fun DownloadsScreen(
     onBack: () -> Unit,
-    onPlay: (AnimeDownloadRecord) -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val saved by viewModel.settings.collectAsStateWithLifecycle()
@@ -89,25 +85,11 @@ fun DownloadsScreen(
         }
     }
 
-    SettingsPage(stringResource(R.string.downloads_title), onBack, roundBack = true) {
+    SettingsPage(stringResource(R.string.download_settings), onBack, roundBack = true) {
         // One child, so the page's own spacing does not add to the captions'.
         Column {
             StorageCard(storage)
-            // What is saved comes first; the options sit under it.
-            if (downloads.isEmpty()) {
-                PageCaption(stringResource(R.string.downloads_queue))
-                Text(stringResource(R.string.library_downloads_empty), style = MaterialTheme.typography.bodyMedium, color = Yozora.colors.text2)
-            } else {
-                val actions = DownloadActions(onPlay, viewModel::removeDownload, viewModel::setDownloadPaused, viewModel::retryDownload)
-                DownloadList(downloads, actions, Modifier.padding(top = 24.dp))
-            }
-            PageCaption(stringResource(R.string.quality_watching))
-            SegmentedControl(
-                labels = DownloadQuality.entries.map { it.label },
-                selected = settings.watchQuality.ordinal,
-                onSelect = { viewModel.setWatchQuality(DownloadQuality.entries[it]) },
-            )
-            PageCaption(stringResource(R.string.quality_download))
+            PageCaption(stringResource(R.string.downloads_quality))
             SegmentedControl(
                 labels = DownloadQuality.entries.map { it.label },
                 selected = settings.downloadQuality.ordinal,

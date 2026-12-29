@@ -1,5 +1,7 @@
 package com.king_grey.yozora.navigation
 
+import com.king_grey.yozora.ui.details.PosterTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.tween
@@ -156,17 +158,16 @@ fun NavGraphBuilder.sourcesGraph(
         }
         BackHandler { leave() }
         var selected by rememberSaveable(sourceId, showId) { mutableStateOf(sourceId) }
-        val having = state.sources.filter { source ->
-            source.enabled && source.shows.any { it.id == showId && it.episodes.isNotEmpty() }
-        }
+        val having = state.sources.filter { source -> source.enabled && source.show(showId)?.episodes?.isNotEmpty() == true }
         val current = having.firstOrNull { it.id == selected } ?: having.firstOrNull()
-        val show = current?.shows?.firstOrNull { it.id == showId }
+        val show = current?.show(showId)
         if (current == null || show == null) {
             LaunchedEffect(Unit) { back() }
             return@detail
         }
         val downloads by viewModel.downloads.collectAsStateWithLifecycle()
         StreamHost(viewModel, onPlay = { go(Routes.AnimePlayer) }) { streams ->
+          PosterTheme(viewModel.coverOf(sourceId, showId), viewModel.posterColors) {
             SourceShowScreen(
                 downloads = downloads,
                 onDownload = streams.download,
@@ -182,6 +183,7 @@ fun NavGraphBuilder.sourcesGraph(
                 onCancel = streams.cancel,
                 onBack = leave,
             )
+          }
         }
     }
     composable(
@@ -198,11 +200,16 @@ fun NavGraphBuilder.sourcesGraph(
         // A download plays on its own: no episode list or other qualities to offer.
         val online = state.selectedDownloadId == null
         val show = state.sources.firstOrNull { online && it.id == state.resolvedSourceId }
-            ?.shows?.firstOrNull { show -> show.episodes.any { it.url == state.resolvedEpisode } }
+            ?.showWithEpisode(state.resolvedEpisode)
         var asked by remember { mutableStateOf(false) }
         // Tied to the link being played, so it cannot run ahead to the next episode while that one loads.
         val resumeKey = remember(video.url) {
             state.selectedDownloadId ?: state.resolvedEpisode?.let { "${state.resolvedSourceId}|$it" }
+        }
+        // Noted on opening and again on leaving, so History keeps the order things were watched in.
+        DisposableEffect(resumeKey) {
+            resumeKey?.let(viewModel::recordWatch)
+            onDispose { resumeKey?.let(viewModel::recordWatch) }
         }
         AnimePlayerScreen(
             video = video,

@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.settings
 
+import com.king_grey.yozora.data.models.DownloadQuality
+import com.king_grey.yozora.ui.components.SegmentedControl
 import android.content.pm.PackageManager
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
@@ -168,6 +170,15 @@ fun SettingsScreen(
                             LinkRow(stringResource(R.string.settings_audio), onOpenAudio, settings.audio.label, R.drawable.ic_audio)
                             RowDivider(afterIcon = true)
                         }
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(stringResource(R.string.settings_watch_quality), style = MaterialTheme.typography.bodyLarge, color = c.text)
+                            SegmentedControl(
+                                labels = DownloadQuality.entries.map { it.label },
+                                selected = settings.watchQuality.ordinal,
+                                onSelect = { settingsViewModel.setWatchQuality(DownloadQuality.entries[it]) },
+                            )
+                        }
+                        RowDivider()
                         LinkRow(stringResource(R.string.settings_subtitles), onOpenSubtitles, "English \u00B7 " + settings.subtitles.label, R.drawable.ic_subs)
                     }
                 }
@@ -183,14 +194,7 @@ fun SettingsScreen(
 
                 SettingsSection(stringResource(R.string.settings_downloads)) {
                     SettingsGroup {
-                        LinkRow(stringResource(R.string.settings_quality), onOpenDownloads, settings.downloadQuality.label, R.drawable.ic_download)
-                        RowDivider(afterIcon = true)
-                        SwitchRow(
-                            stringResource(R.string.settings_wifi), stringResource(R.string.settings_wifi_note), R.drawable.ic_wifi,
-                            settings.isOn(Toggle.WifiOnly),
-                        ) { settingsViewModel.setToggle(Toggle.WifiOnly, it) }
-                        RowDivider(afterIcon = true)
-                        LinkRow(stringResource(R.string.settings_storage), onOpenDownloads, stringResource(R.string.settings_storage_open), R.drawable.ic_storage)
+                        LinkRow(stringResource(R.string.download_settings), onOpenDownloads, settings.downloadQuality.label, R.drawable.ic_download)
                     }
                 }
 

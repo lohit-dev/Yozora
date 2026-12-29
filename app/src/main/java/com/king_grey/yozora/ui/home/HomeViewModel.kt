@@ -1,5 +1,19 @@
 package com.king_grey.yozora.ui.home
 
+import com.king_grey.yozora.data.repositories.NotificationRepository
+import com.king_grey.yozora.notifications.NotificationScheduler
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import com.king_grey.yozora.data.PlaybackPositions
+import com.king_grey.yozora.data.WatchHistory
+import com.king_grey.yozora.data.WatchedEpisode
+import com.king_grey.yozora.data.models.ContinueEntry
+import com.king_grey.yozora.data.models.LibraryEntry
+import com.king_grey.yozora.data.models.WatchStatus
+import com.king_grey.yozora.data.remote.anilist.mapping.toContinueEntry
+import com.king_grey.yozora.data.repositories.LibraryRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.king_grey.yozora.data.models.AiringEpisode
@@ -39,6 +53,10 @@ data class HomeUiState(
     val now: Instant = Instant.EPOCH,
     /** True while a pull to refresh is waiting for its answer. */
     val refreshing: Boolean = false,
+    /** The AniList "Watching" list, reordered and moved on by what has been played on this phone since. */
+    val continueWatching: List<ContinueEntry> = emptyList(),
+    /** Episodes with a reminder set. */
+    val reminders: Set<Long> = emptySet(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,7 +65,12 @@ class HomeViewModel @Inject constructor(
     home: HomeRepository,
     accounts: AccountRepository,
     schedule: ScheduleRepository,
+    library: LibraryRepository,
+    history: WatchHistory,
+    private val notifications: NotificationRepository,
+    private val scheduler: NotificationScheduler,
     private val clock: Clock,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     val zone: ZoneId = clock.zone
@@ -72,7 +95,15 @@ class HomeViewModel @Inject constructor(
 
     private val feed: Flow<Fetch<HomeFeed>> = pulls.fetch { refresh -> home.feed(refresh) }
 
-    val state: StateFlow<HomeUiState> = combine(feed, airingToday, now, accounts.account) { feed, airing, now, account ->
+    private val entries: Flow<List<LibraryEntry>> = pulls.fetch { refresh -> library.entries(refresh) }
+        .map { fetch -> fetch.value.orEmpty() }
+
+    private val watching: Flow<Pair<List<LibraryEntry>, List<WatchedEpisode>>> =
+        combine(entries, history.items) { list, watched -> list to watched }
+
+    private val pendingReminders = mutableSetOf<Long>()
+
+    private val page: Flow<HomeUiState> = combine(feed, airingToday, now, accounts.account, watching) { feed, airing, now, account, (list, watched) ->
         HomeUiState(
             feed = feed.value,
             failed = feed.failed,
@@ -80,8 +111,74 @@ class HomeViewModel @Inject constructor(
             airingToday = airing,
             now = now,
             refreshing = feed.refreshing,
+            continueWatching = continueWatching(list, watched, feed.value?.continueWatching.orEmpty()),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+    }
+
+    val state: StateFlow<HomeUiState> = combine(page, notifications.reminders) { page, reminders ->
+        page.copy(reminders = reminders.keys)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, HomeUiState())
+
+    /** Whichever was touched last comes first, whether that was on AniList or here. */
+    private fun continueWatching(
+        list: List<LibraryEntry>,
+        watched: List<WatchedEpisode>,
+        saved: List<ContinueEntry>,
+    ): List<ContinueEntry> {
+        val byId = list.associateBy { it.id }
+        val stills = saved.associateBy { it.id }
+        val found = linkedMapOf<Long, Pair<Long, ContinueEntry>>()
+        list.filter { it.status == WatchStatus.Watching }.forEach { entry ->
+            val next = entry.toContinueEntry()
+            val still = stills[entry.id]?.takeIf { it.episode == next.episode }?.still
+            found[entry.id] = entry.updatedAt.toEpochMilli() to next.copy(still = still ?: stills[entry.id]?.still)
+        }
+        // Signed out, or before the list has arrived, the saved shelf stands in.
+        if (list.isEmpty()) saved.forEach { found[it.id] = 0L to it }
+        for (local in watched) {
+            val id = local.titleId ?: continue
+            val entry = byId[id]
+            val old = found[id]
+            if (old != null && old.first > local.at) continue
+            val fraction = PlaybackPositions.fraction(context, local.key)
+            val finished = fraction > 0.9f
+            val episode = if (finished) local.number + 1 else local.number
+            val total = entry?.episodes
+            if (total != null && episode > total) {
+                found.remove(id)
+                continue
+            }
+            val cover = entry?.cover ?: old?.second?.cover ?: local.cover ?: continue
+            found[id] = local.at to ContinueEntry(
+                id = id,
+                title = entry?.title ?: local.showTitle,
+                cover = cover,
+                episode = episode,
+                episodeMinutes = entry?.episodeMinutes,
+                progress = if (finished) old?.second?.progress ?: 0f else fraction,
+                still = if (finished) stills[id]?.still else local.thumbnail?.takeIf(String::isNotBlank) ?: stills[id]?.still,
+                resuming = !finished && fraction > 0f,
+            )
+        }
+        return found.values.sortedByDescending { it.first }.map { it.second }.take(ContinueLimit)
+    }
+
+    fun toggleReminder(episode: AiringEpisode) {
+        if (!pendingReminders.add(episode.id)) return
+        viewModelScope.launch {
+            try {
+                if (episode.id in notifications.reminders.first()) {
+                    notifications.removeReminder(episode.id)
+                    scheduler.cancel(episode.id)
+                } else if (episode.airsAt.isAfter(clock.instant())) {
+                    notifications.setReminder(episode)
+                    scheduler.schedule(episode)
+                }
+            } finally {
+                pendingReminders.remove(episode.id)
+            }
+        }
+    }
 
     /** Pull to refresh: asks AniList again, ignoring the saved feed. */
     fun refresh() {
@@ -90,5 +187,6 @@ class HomeViewModel @Inject constructor(
 
     private companion object {
         const val AiringLimit = 12
+        const val ContinueLimit = 12
     }
 }

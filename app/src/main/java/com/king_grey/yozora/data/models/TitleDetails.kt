@@ -54,4 +54,6 @@ data class TitleDetails(
     /** Sequels, prequels and the like, each with how it relates in its [HomeTitle.meta]. */
     val related: List<HomeTitle>,
     val similar: List<HomeTitle>,
+    /** Every name the show goes by, for sources that list it under another. */
+    val names: List<String> = emptyList(),
 )

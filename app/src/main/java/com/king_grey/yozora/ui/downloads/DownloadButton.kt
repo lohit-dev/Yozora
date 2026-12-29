@@ -1,5 +1,18 @@
 package com.king_grey.yozora.ui.downloads
 
+import android.text.format.Formatter
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,7 +61,15 @@ private val AnimeDownloadRecord?.saving: Saving
         else -> Saving.Waiting
     }
 
-/** Downloads an episode, and shows how far that has got. Holding it offers the choice of streams. */
+/** What a [DownloadButton] can do to a download it already has. Provided once, around the whole app. */
+class DownloadControls(val setPaused: (String, Boolean) -> Unit, val remove: (String) -> Unit)
+
+val LocalDownloadControls = staticCompositionLocalOf<DownloadControls?> { null }
+
+/**
+ * Downloads an episode, and shows how far that has got. While it is on its way a tap offers pause and cancel; once
+ * saved, removal. Holding it offers the choice of streams.
+ */
 @Composable
 fun DownloadButton(
     record: AnimeDownloadRecord?,
@@ -58,15 +79,52 @@ fun DownloadButton(
     modifier: Modifier = Modifier,
 ) {
     val c = Yozora.colors
+    val controls = LocalDownloadControls.current
+    var menu by remember { mutableStateOf(false) }
     val progress by animateFloatAsState((record?.percent ?: 0f) / 100f, tween(900), label = "downloadProgress")
+    val tap = {
+        val saving = record.saving
+        if (controls != null && saving != Saving.No && saving != Saving.Failed) menu = true else onClick()
+    }
     Box(
         modifier
             .size(48.dp)
             .clip(CircleShape)
-            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(role = Role.Button, onClick = tap, onLongClick = onLongClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
+        if (record != null && controls != null) {
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface2) {
+                fun act(action: () -> Unit) {
+                    menu = false
+                    action()
+                }
+                if (record.completed) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.download_remove_one), color = c.text) },
+                        onClick = { act { controls.remove(record.id) } },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_trash), null, Modifier.size(20.dp), c.text) },
+                    )
+                } else {
+                    if (!record.preparing) {
+                        val paused = record.state == Download.STATE_STOPPED
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (paused) R.string.download_resume else R.string.download_pause), color = c.text) },
+                            onClick = { act { controls.setPaused(record.id, !paused) } },
+                            leadingIcon = {
+                                Icon(painterResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause), null, Modifier.size(20.dp), c.text)
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.download_cancel_one), color = c.text) },
+                        onClick = { act { controls.remove(record.id) } },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_close), null, Modifier.size(20.dp), c.text) },
+                    )
+                }
+            }
+        }
         AnimatedContent(
             targetState = record.saving,
             transitionSpec = {
@@ -106,6 +164,32 @@ fun DownloadButton(
             }
         }
     }
+}
+
+/** Where an episode's download stands, said under its title so a saved one reads differently at a glance. */
+@Composable
+fun DownloadNote(record: AnimeDownloadRecord?, modifier: Modifier = Modifier): Boolean {
+    val c = Yozora.colors
+    val context = LocalContext.current
+    val saving = record.saving
+    if (record == null || saving == Saving.No || saving == Saving.Failed) return false
+    val percent = record.percent.toInt().coerceIn(0, 100)
+    val text = when (saving) {
+        Saving.Done -> stringResource(R.string.downloads_complete) + " · " + Formatter.formatShortFileSize(context, record.bytesDownloaded)
+        Saving.Paused -> stringResource(R.string.download_paused) + " · $percent%"
+        Saving.Running -> stringResource(R.string.downloads_progress, percent)
+        else -> stringResource(R.string.downloads_queued)
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (saving == Saving.Done) Icon(painterResource(R.drawable.ic_offline), null, Modifier.size(14.dp), c.ok)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = if (saving == Saving.Done) c.ok else c.text2,
+            maxLines = 1,
+        )
+    }
+    return true
 }
 
 /** Call before starting a download: its progress notification needs the permission on Android 13 and later. */

@@ -1,5 +1,9 @@
 package com.king_grey.yozora.ui.sources
 
+import androidx.media3.exoplayer.offline.Download
+import com.king_grey.yozora.data.WatchHistory
+import com.king_grey.yozora.data.WatchedEpisode
+import com.king_grey.yozora.data.models.UserSettings
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
@@ -72,7 +76,13 @@ data class AnimeSourcesUiState(
 /** What AniList knows about a show, to fill in what a source leaves out. */
 private data class ShowInfo(val watched: Int, val thumbnails: Map<Int, String>, val names: Map<Int, String>)
 
-data class SourceTitleMatch(val sourceId: String, val sourceName: String, val titleUrl: String, val query: String)
+data class SourceTitleMatch(val sourceId: String, val sourceName: String, val titleUrl: String, val query: String, val title: String = query)
+
+/** What searching by a show's other names turned up: a sure [match], or else shows to choose from. */
+data class OtherNames(val match: SourceTitleMatch?, val candidates: List<SourceTitleMatch>)
+
+/** The AniList page a source's show was opened from. */
+private data class ShowMeta(val titleId: Long, val title: String, val cover: String)
 
 @HiltViewModel
 class AnimeSourcesViewModel @Inject constructor(
@@ -80,6 +90,7 @@ class AnimeSourcesViewModel @Inject constructor(
     private val runtime: AnimeExtensionRuntime,
     private val downloadRepository: AnimeDownloadRepository,
     private val settingsRepository: SettingsRepository,
+    private val history: WatchHistory,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AnimeSourcesUiState(busy = true))
@@ -92,6 +103,12 @@ class AnimeSourcesViewModel @Inject constructor(
     private var sourceOrder: List<String> = emptyList()
     private var previewRepository: AnimeExtensionRepoState? = null
     private val searches = mutableMapOf<String, List<AnimeSourceTitle>>()
+    // Apart from [searches], which the next search replaces: these must outlive it, or going back finds nothing.
+    private val openedTitles = mutableMapOf<String, LinkedHashMap<String, AnimeSourceTitle>>()
+    private val episodeJobs = mutableMapOf<Pair<String, String>, Job>()
+    private val shownMatches = mutableMapOf<Long, SourceTitleMatch>()
+    private val showMeta = mutableMapOf<Pair<String, String>, ShowMeta>()
+    private var settings = UserSettings()
     private val searchResults = mutableMapOf<Pair<String, String>, List<AnimeSourceTitle>>()
     private val searchingSources = mutableSetOf<String>()
     private val searchJobs = mutableMapOf<String, Job>()
@@ -111,7 +128,10 @@ class AnimeSourcesViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            settingsRepository.settings.collect { prefersDub = it.audio == AudioLanguage.English }
+            settingsRepository.settings.collect {
+                settings = it
+                prefersDub = it.audio == AudioLanguage.English
+            }
         }
         viewModelScope.launch {
             val preferences = context.animeSourcesPreferences.data
@@ -139,9 +159,34 @@ class AnimeSourcesViewModel @Inject constructor(
         if (showInfo.put(normalizeTitle(title), info) != info) publish()
     }
 
-    fun showName(sourceId: String, episodeUrl: String): String = searches[sourceId]?.firstOrNull { candidate ->
-        episodes[sourceId to candidate.url]?.any { it.url == episodeUrl } == true
-    }?.title.orEmpty()
+    fun showName(sourceId: String, episodeUrl: String): String = showOf(sourceId, episodeUrl)?.title.orEmpty()
+
+    private fun titlesOf(sourceId: String): List<AnimeSourceTitle> =
+        (searches[sourceId].orEmpty() + openedTitles[sourceId]?.values.orEmpty()).distinctBy { it.url }
+
+    private fun showOf(sourceId: String, episodeUrl: String): AnimeSourceTitle? =
+        titlesOf(sourceId).firstOrNull { candidate -> episodes[sourceId to candidate.url]?.any { it.url == episodeUrl } == true }
+
+    private fun keepTitle(sourceId: String, title: AnimeSourceTitle) {
+        openedTitles.getOrPut(sourceId) { LinkedHashMap() }[title.url] = title
+    }
+
+    /** The source a title's page settled on last time, so coming back to it shows the same list at once. */
+    fun matchFor(titleId: Long): SourceTitleMatch? = shownMatches[titleId]
+
+    fun rememberMatch(titleId: Long, match: SourceTitleMatch, title: String, cover: String) {
+        shownMatches[titleId] = match
+        showMeta[match.sourceId to match.titleUrl] = ShowMeta(titleId, title, cover)
+    }
+
+    /** The poster of the title page a show was opened from, for screens that keep its colours. */
+    fun coverOf(sourceId: String, showUrl: String): String? = showMeta[sourceId to showUrl]?.cover
+
+    fun coverForEpisode(sourceId: String, episodeUrl: String): String? =
+        showOf(sourceId, episodeUrl)?.let { coverOf(sourceId, it.url) }
+
+    /** "Colours from the poster", for the sheet and the episode list. */
+    val posterColors: Boolean get() = settings.posterColors
 
     fun streamChoice(sourceId: String, show: String): String? = mutableState.value.streamChoices[choiceId(sourceId, show)]
 
@@ -173,22 +218,70 @@ class AnimeSourcesViewModel @Inject constructor(
         return match
     }
 
+    private suspend fun searchFor(extension: InstalledAnimeExtension, source: AnimeExtensionSource, query: String): List<AnimeSourceTitle> {
+        val key = "${extension.packageName}|${source.id}" to normalizeTitle(query)
+        return searchResults[key]
+            ?: withContext(Dispatchers.IO) { repository.search(extension, source, query) }.also { searchResults[key] = it }
+    }
+
     private suspend fun findIn(extension: InstalledAnimeExtension, source: AnimeExtensionSource, query: String): SourceTitleMatch? {
         val sourceId = "${extension.packageName}|${source.id}"
         return try {
-            val found = searchResults[sourceId to normalizeTitle(query)]
-                ?: withContext(Dispatchers.IO) { repository.search(extension, source, query) }.also {
-                    searchResults[sourceId to normalizeTitle(query)] = it
-                    searches[sourceId] = it
-                    queryBySource[sourceId] = query
-                }
-            found.firstOrNull { normalizeTitle(it.title) == normalizeTitle(query) }
-                ?.let { SourceTitleMatch(sourceId, source.name.withoutAniyomiPrefix(), it.url, query) }
+            val found = searchFor(extension, source, query)
+            val title = found.firstOrNull { normalizeTitle(it.title) == normalizeTitle(query) }
+                ?: found.firstOrNull { looseKey(it.title) == looseKey(query) }
+            title?.let {
+                keepTitle(sourceId, it)
+                SourceTitleMatch(sourceId, source.name.withoutAniyomiPrefix(), it.url, query, it.title)
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
             // A failed source should not prevent matches from other installed sources.
             null
+        }
+    }
+
+    /** Searches one source by each name a show goes by, for when its main title found nothing. */
+    suspend fun searchOtherNames(names: List<String>, sourceId: String): OtherNames {
+        val (extension, source) = resolveSource(sourceId) ?: return OtherNames(null, emptyList())
+        val sourceName = source.name.withoutAniyomiPrefix()
+        val wanted = names.map(::looseKey).filter(String::isNotEmpty).toSet()
+        // Sources often leave off a subtitle or a season number.
+        val queries = (names + names.map { it.substringBefore(':') } + names.map { it.replace(SeasonSuffix, "") })
+            .map(String::trim).filter { it.length > 2 }.distinctBy(::looseKey).take(MaxNameQueries)
+        val candidates = linkedMapOf<String, Pair<AnimeSourceTitle, String>>()
+        for (query in queries) {
+            val found = try {
+                withTimeoutOrNull(TitleLookupMillis) { searchFor(extension, source, query) }.orEmpty()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val hit = found.firstOrNull { looseKey(it.title) in wanted }
+            if (hit != null) {
+                keepTitle(sourceId, hit)
+                publish()
+                return OtherNames(SourceTitleMatch(sourceId, sourceName, hit.url, query, hit.title), emptyList())
+            }
+            found.forEach { candidates.getOrPut(it.url) { it to query } }
+        }
+        return OtherNames(
+            null,
+            candidates.values.take(MaxCandidates).map { (title, query) ->
+                SourceTitleMatch(sourceId, sourceName, title.url, query, title.title)
+            },
+        )
+    }
+
+    /** Takes a show the user picked by hand as the one their title page means. */
+    fun choose(match: SourceTitleMatch) {
+        val target = resolveSource(match.sourceId) ?: return
+        viewModelScope.launch {
+            val found = searchFor(target.first, target.second, match.query).firstOrNull { it.url == match.titleUrl } ?: return@launch
+            keepTitle(match.sourceId, found)
+            publish()
         }
     }
 
@@ -200,13 +293,11 @@ class AnimeSourcesViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
-                val title = searches[match.sourceId]?.firstOrNull { it.url == match.titleUrl }
-                    ?: withContext(Dispatchers.IO) {
-                        repository.search(target.first, target.second, match.query)
-                            .firstOrNull { it.url == match.titleUrl }
-                    }
+                val title = titlesOf(match.sourceId).firstOrNull { it.url == match.titleUrl }
+                    ?: searchFor(target.first, target.second, match.query).firstOrNull { it.url == match.titleUrl }
                 if (title != null) {
-                    searches[match.sourceId] = searches[match.sourceId].orEmpty().filterNot { it.url == title.url } + title
+                    keepTitle(match.sourceId, title)
+                    publish()
                     loadEpisodes(match.sourceId, title.url, onFailed, onLoaded)
                 } else {
                     onFailed()
@@ -379,6 +470,8 @@ class AnimeSourcesViewModel @Inject constructor(
         searches.remove(sourceId)
         searchResults.keys.removeAll { it.first == sourceId }
         episodes.keys.removeAll { it.first == sourceId }
+        openedTitles.remove(sourceId)
+        shownMatches.values.removeAll { it.sourceId == sourceId }
         videoResults.keys.removeAll { it.first == sourceId }
         sourceErrors.remove(sourceId)
         mutableState.value = mutableState.value.copy(busy = true, error = null)
@@ -405,6 +498,8 @@ class AnimeSourcesViewModel @Inject constructor(
                 searches.keys.removeAll { it.startsWith("$packageName|") }
                 searchResults.keys.removeAll { it.first.startsWith("$packageName|") }
                 episodes.keys.removeAll { it.first.startsWith("$packageName|") }
+                openedTitles.keys.removeAll { it.startsWith("$packageName|") }
+                shownMatches.values.removeAll { it.sourceId.startsWith("$packageName|") }
                 videoResults.keys.removeAll { it.first.startsWith("$packageName|") }
                 disabledSources = disabledSources.filterNot { it.startsWith("$packageName|") }.toSet()
                 sourceOrder = sourceOrder.filterNot { it.startsWith("$packageName|") }
@@ -478,75 +573,45 @@ class AnimeSourcesViewModel @Inject constructor(
         publish()
     }
 
+    /** Each show's list is fetched on its own: opening another never cancels it. */
     fun loadEpisodes(sourceId: String, showId: String, onFailed: () -> Unit = {}, onLoaded: () -> Unit = {}) {
-        val target = resolveSource(sourceId)
-        val title = searches[sourceId]?.firstOrNull { it.url == showId }
-        val running = mediaFetchJob
-        // The same episodes are already on their way (the details screen asks as it opens): wait for those.
-        if (running?.isActive == true && mediaFetchKey == "$sourceId|episodes|$showId") {
-            viewModelScope.launch {
-                running.join()
-                if (episodes.containsKey(sourceId to showId)) onLoaded() else onFailed()
-            }
+        val key = sourceId to showId
+        if (sourceErrors.remove(sourceId) != null) publish()
+        mutableState.value = mutableState.value.copy(error = null)
+        if (episodes.containsKey(key)) {
+            onLoaded()
             return
         }
+        val target = resolveSource(sourceId)
+        val title = titlesOf(sourceId).firstOrNull { it.url == showId }
         if (target == null || title == null) {
             onFailed()
             return
         }
-        if (episodes.containsKey(sourceId to showId)) {
-            mutableState.value = mutableState.value.copy(error = null)
-            publish()
-            onLoaded()
-            return
-        }
-        // Switching source replaces the list being read; streams being fetched are left to finish.
-        if (running?.isActive == true) {
-            if (mediaFetchKey?.contains("|episodes|") != true) {
-                onFailed()
-                return
-            }
-            mediaFetchJob = null
-            mediaFetchKey = null
-            running.cancel()
-        }
-        mutableState.value = mutableState.value.copy(busy = true, error = null)
-        val key = "$sourceId|episodes|$showId"
-        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+        val job = episodeJobs[key] ?: viewModelScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { repository.episodes(target.first, target.second, title.url) }
-                episodes[sourceId to showId] = result
-                mutableState.value = mutableState.value.copy(busy = false)
+                episodes[key] = withContext(Dispatchers.IO) { repository.episodes(target.first, target.second, title.url) }
                 publish()
-                // Released first, so the callback can go on to load an episode's videos.
-                mediaFetchJob = null
-                mediaFetchKey = null
-                onLoaded()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                sourceErrors[sourceId] = error.message ?: "Could not load episodes"
-                mutableState.value = mutableState.value.copy(busy = false, error = sourceErrors[sourceId])
+                val message = error.message ?: "Could not load episodes"
+                sourceErrors[sourceId] = message
+                mutableState.value = mutableState.value.copy(error = message)
                 publish()
-                onFailed()
             } finally {
-                if (mediaFetchJob === currentCoroutineContext()[Job]) {
-                    mediaFetchJob = null
-                    mediaFetchKey = null
-                    mutableState.value = mutableState.value.copy(busy = false)
-                    publish()
-                }
+                episodeJobs.remove(key)
             }
+        }.also { if (it.isActive) episodeJobs[key] = it }
+        viewModelScope.launch {
+            job.join()
+            if (episodes.containsKey(key)) onLoaded() else onFailed()
         }
-        mediaFetchJob = job
-        mediaFetchKey = key
-        job.start()
     }
 
     fun loadVideos(sourceId: String, episode: SourceEpisodeUi, onLoaded: () -> Unit) {
         val target = resolveSource(sourceId) ?: return
         // A newer pick replaces the streams still being fetched; an episode list being read is left to finish.
         mediaFetchJob?.takeIf { it.isActive }?.let { running ->
-            if (mediaFetchKey?.contains("|videos|") != true) return
             mediaFetchJob = null
             mediaFetchKey = null
             running.cancel()
@@ -556,9 +621,7 @@ class AnimeSourcesViewModel @Inject constructor(
                 busy = false,
                 resolvedEpisode = episode.url,
                 resolvedTitle = episode.title,
-                resolvedShowTitle = searches[sourceId]?.firstOrNull { candidate ->
-                    episodes[sourceId to candidate.url]?.any { it.url == episode.url } == true
-                }?.title ?: episode.title,
+                resolvedShowTitle = showOf(sourceId, episode.url)?.title ?: episode.title,
                 resolvedSourceId = sourceId,
                 videos = cached,
                 error = null,
@@ -576,9 +639,7 @@ class AnimeSourcesViewModel @Inject constructor(
                     busy = false,
                     resolvedEpisode = episode.url,
                     resolvedTitle = episode.title,
-                    resolvedShowTitle = searches[sourceId]?.firstOrNull { candidate ->
-                        episodes[sourceId to candidate.url]?.any { it.url == episode.url } == true
-                    }?.title ?: episode.title,
+                    resolvedShowTitle = showOf(sourceId, episode.url)?.title ?: episode.title,
                     resolvedSourceId = sourceId,
                     videos = result,
                 )
@@ -600,14 +661,29 @@ class AnimeSourcesViewModel @Inject constructor(
         job.start()
     }
 
-    /** The stream to take without asking, for watching. */
+    /** The stream to take without asking: only ever asked for when "Always use this" is on for the show. */
     suspend fun watchPick(sourceId: String, show: String, videos: List<AnimeVideo>): AnimeVideo? {
-        videos.matching(streamChoice(sourceId, show))?.let { return it }
+        val choice = streamChoice(sourceId, show) ?: return null
         val quality = settingsRepository.settings.first().watchQualityFor(sourceId)
+        return videos.matching(choice) ?: videos.preferred(quality, prefersDub, choice)
+    }
+
+    /** The stream the sheet points out: the one nearest the quality set in Settings. */
+    fun suggested(sourceId: String, videos: List<AnimeVideo>, downloading: Boolean): AnimeVideo? {
+        val quality = if (downloading) settings.downloadQualityFor(sourceId) else settings.watchQualityFor(sourceId)
         return videos.preferred(quality, prefersDub)
     }
 
-    /** Downloads an episode straight away, in the preferred quality. */
+    /** Says so, and returns true, when the episode is already saved or on its way. */
+    fun alreadyHas(sourceId: String, episode: SourceEpisodeUi): Boolean {
+        val show = showName(sourceId, episode.url).ifEmpty { episode.title }
+        val old = downloadRepository.downloads.value.firstOrNull { it.isEpisode(show, episode.number, episode.url) }
+        if (old == null || old.state == Download.STATE_FAILED) return false
+        toast(if (old.completed) R.string.download_exists else R.string.download_running)
+        return true
+    }
+
+    /** Downloads an episode with the stream the user said to always use. */
     fun quickDownload(sourceId: String, episode: SourceEpisodeUi) {
         val show = showName(sourceId, episode.url).ifEmpty { episode.title }
         download(sourceId, show, episode, video = null, andNext = true)
@@ -620,6 +696,84 @@ class AnimeSourcesViewModel @Inject constructor(
         val url = state.resolvedEpisode ?: return
         val episode = episodeAt(sourceId, url) ?: return
         download(sourceId, state.resolvedShowTitle ?: episode.title, episode, video, andNext = true)
+    }
+
+    /** Notes what is being played, for History and Continue watching. [key] is where its position is saved. */
+    fun recordWatch(key: String) {
+        val state = mutableState.value
+        val now = System.currentTimeMillis()
+        val downloadId = state.selectedDownloadId
+        if (downloadId != null) {
+            val record = downloadRepository.downloads.value.firstOrNull { it.id == downloadId } ?: return
+            val known = history.items.value.firstOrNull { it.episodeUrl == record.metadata.sourceEpisodeUrl }
+            history.record(
+                WatchedEpisode(
+                    key = key,
+                    showTitle = known?.showTitle ?: record.metadata.showTitle,
+                    episodeTitle = record.metadata.episodeTitle,
+                    number = record.number ?: 0,
+                    thumbnail = record.metadata.thumbnail,
+                    sourceId = known?.sourceId.orEmpty(),
+                    showUrl = known?.showUrl.orEmpty(),
+                    episodeUrl = record.metadata.sourceEpisodeUrl.orEmpty(),
+                    query = known?.query.orEmpty(),
+                    titleId = known?.titleId,
+                    cover = known?.cover,
+                    downloadId = downloadId,
+                    at = now,
+                ),
+            )
+            return
+        }
+        val sourceId = state.resolvedSourceId ?: return
+        val url = state.resolvedEpisode ?: return
+        val show = showOf(sourceId, url) ?: return
+        val episode = episodeAt(sourceId, url) ?: return
+        val meta = showMeta[sourceId to show.url]
+        history.record(
+            WatchedEpisode(
+                key = key,
+                showTitle = meta?.title ?: show.title,
+                episodeTitle = episodeLabel(episode),
+                number = episode.number,
+                thumbnail = episode.thumbnail.ifEmpty { show.thumbnailUrl },
+                sourceId = sourceId,
+                showUrl = show.url,
+                episodeUrl = url,
+                query = show.title,
+                titleId = meta?.titleId,
+                cover = meta?.cover,
+                downloadId = null,
+                at = now,
+            ),
+        )
+    }
+
+    /** Picks up a History row: the saved copy when there is one, else the episode from its source. */
+    fun resume(
+        entry: WatchedEpisode,
+        onDownloaded: () -> Unit,
+        onEpisode: (String, SourceEpisodeUi) -> Unit,
+        onFailed: () -> Unit,
+    ) {
+        val saved = downloadRepository.downloads.value.firstOrNull {
+            it.completed && (it.id == entry.downloadId || (entry.episodeUrl.isNotEmpty() && it.metadata.sourceEpisodeUrl == entry.episodeUrl))
+        }
+        if (saved != null) {
+            playDownloaded(saved)
+            onDownloaded()
+            return
+        }
+        val name = source(entry.sourceId)?.name
+        if (name == null || entry.showUrl.isEmpty()) {
+            onFailed()
+            return
+        }
+        entry.titleId?.let { id -> showMeta[entry.sourceId to entry.showUrl] = ShowMeta(id, entry.showTitle, entry.cover.orEmpty()) }
+        openTitleMatch(SourceTitleMatch(entry.sourceId, name, entry.showUrl, entry.query), onFailed) {
+            val episode = source(entry.sourceId)?.show(entry.showUrl)?.episodes?.firstOrNull { it.url == entry.episodeUrl }
+            if (episode != null) onEpisode(entry.sourceId, episode) else onFailed()
+        }
     }
 
     private fun download(sourceId: String, show: String, episode: SourceEpisodeUi, video: AnimeVideo?, andNext: Boolean) {
@@ -641,14 +795,17 @@ class AnimeSourcesViewModel @Inject constructor(
             try {
                 val settings = settingsRepository.settings.first()
                 val quality = settings.downloadQualityFor(sourceId)
-                val pick = video ?: videosFor(sourceId, episode.url)
-                    .preferred(quality, prefersDub, streamChoice(sourceId, show))
+                val pick = video ?: videosFor(sourceId, episode.url).let { found ->
+                    val choice = streamChoice(sourceId, show)
+                    found.matching(choice) ?: found.preferred(quality, prefersDub, choice)
+                }
                 if (pick == null) {
                     downloadRepository.release(id)
                     toast(R.string.download_no_stream)
                     return@launch
                 }
-                downloadRepository.enqueue(id, pick, quality, source?.packageName, source?.sourceKey)
+                // A stream that names its resolution was asked for as that; only an unnamed one goes by the setting.
+                downloadRepository.enqueue(id, pick, quality, source?.packageName, source?.sourceKey, streamOf(pick).height)
                 if (andNext && settings.isOn(Toggle.DownloadNext)) {
                     // Some sources list newest first, so "next" goes by number.
                     val next = episodesOf(sourceId, episode.url)
@@ -679,9 +836,8 @@ class AnimeSourcesViewModel @Inject constructor(
         }.also { videoResults[sourceId to episodeUrl] = it }
     }
 
-    private fun episodesOf(sourceId: String, episodeUrl: String): List<SourceEpisodeUi> = source(sourceId)
-        ?.shows?.firstOrNull { show -> show.episodes.any { it.url == episodeUrl } }
-        ?.episodes.orEmpty()
+    private fun episodesOf(sourceId: String, episodeUrl: String): List<SourceEpisodeUi> =
+        source(sourceId)?.showWithEpisode(episodeUrl)?.episodes.orEmpty()
 
     private fun episodeAt(sourceId: String, episodeUrl: String): SourceEpisodeUi? =
         episodesOf(sourceId, episodeUrl).firstOrNull { it.url == episodeUrl }
@@ -748,8 +904,8 @@ class AnimeSourcesViewModel @Inject constructor(
         val extensions = repoStates.flatMap { it.extensions }.associateBy { it.packageName }
         // Pictures any source has for a show, by episode number, for the sources that have none.
         val shared = mutableMapOf<String, MutableMap<Int, String>>()
-        searches.forEach { (sourceId, titles) ->
-            titles.forEach { title ->
+        (searches.keys + openedTitles.keys).forEach { sourceId ->
+            titlesOf(sourceId).forEach { title ->
                 episodes[sourceId to title.url].orEmpty().forEachIndexed { index, episode ->
                     val thumbnail = episode.thumbnailUrl
                     if (!thumbnail.isNullOrBlank()) {
@@ -763,6 +919,33 @@ class AnimeSourcesViewModel @Inject constructor(
             extension.sources.map { source ->
                 val id = "${extension.packageName}|${source.id}"
                 val foundTitles = searches[id].orEmpty()
+                val searched = foundTitles.mapTo(HashSet()) { it.url }
+                fun toShow(title: AnimeSourceTitle): SourceShowUi {
+                    val foundEpisodesForTitle = episodes[id to title.url].orEmpty()
+                    val key = normalizeTitle(title.title)
+                    val info = showInfo[key] ?: showMeta[id to title.url]?.let { showInfo[normalizeTitle(it.title)] }
+                    return SourceShowUi(
+                        id = title.url,
+                        title = title.title,
+                        poster = title.thumbnailUrl.orEmpty(),
+                        description = title.description,
+                        loaded = episodes.containsKey(id to title.url),
+                        episodeCount = foundEpisodesForTitle.size,
+                        episodes = foundEpisodesForTitle.mapIndexed { index, episode ->
+                            val number = parseEpisodeNumber(episode, index, foundEpisodesForTitle.size)
+                            SourceEpisodeUi(
+                                number = number,
+                                title = titleOf(episode.name, info?.names?.get(number)),
+                                thumbnail = episode.thumbnailUrl?.takeIf(String::isNotBlank)
+                                    ?: info?.thumbnails?.get(number)
+                                    ?: shared[key]?.get(number).orEmpty(),
+                                watched = number <= (info?.watched ?: 0),
+                                minutes = 24,
+                                url = episode.url,
+                            )
+                        },
+                    )
+                }
                 val foundEpisodes = foundTitles.sumOf { episodes[id to it.url].orEmpty().size }
                 val broken = extension.packageName in failedPackages
                 SourceUi(
@@ -780,31 +963,8 @@ class AnimeSourcesViewModel @Inject constructor(
                     address = source.baseUrl ?: extensions[extension.packageName]?.apkUrl,
                     titleCount = foundTitles.size,
                     episodeCount = foundEpisodes,
-                    shows = foundTitles.map { title ->
-                        val foundEpisodesForTitle = episodes[id to title.url].orEmpty()
-                        val key = normalizeTitle(title.title)
-                        val info = showInfo[key]
-                        SourceShowUi(
-                            id = title.url,
-                            title = title.title,
-                            poster = title.thumbnailUrl.orEmpty(),
-                            description = title.description,
-                            episodeCount = foundEpisodesForTitle.size,
-                            episodes = foundEpisodesForTitle.mapIndexed { index, episode ->
-                                val number = parseEpisodeNumber(episode, index, foundEpisodesForTitle.size)
-                                SourceEpisodeUi(
-                                    number = number,
-                                    title = titleOf(episode.name, info?.names?.get(number)),
-                                    thumbnail = episode.thumbnailUrl?.takeIf(String::isNotBlank)
-                                        ?: info?.thumbnails?.get(number)
-                                        ?: shared[key]?.get(number).orEmpty(),
-                                    watched = number <= (info?.watched ?: 0),
-                                    minutes = 24,
-                                    url = episode.url,
-                                )
-                            },
-                        )
-                    },
+                    shows = foundTitles.map(::toShow),
+                    opened = openedTitles[id]?.values.orEmpty().filterNot { it.url in searched }.map(::toShow),
                     packageName = extension.packageName,
                     iconPath = extension.apkPath,
                     sourceKey = source.id,
@@ -881,7 +1041,13 @@ class AnimeSourcesViewModel @Inject constructor(
 
     private fun normalizeTitle(value: String): String = value.trim().lowercase().replace(Regex("\\s+"), " ")
 
+    /** Letters and digits only, so "Re:Zero -" and "Re Zero" are the same show. */
+    private fun looseKey(value: String): String = value.lowercase().filter(Char::isLetterOrDigit)
+
     private companion object {
+        val SeasonSuffix = Regex("\\s*(?:season\\s*\\d+|\\d+(?:st|nd|rd|th)\\s+season|part\\s*\\d+)\\s*$", RegexOption.IGNORE_CASE)
+        const val MaxNameQueries = 6
+        const val MaxCandidates = 20
         val GenericName = Regex("(?:(?:episode|ep)\\.?\\s*)?\\d+(?:\\.0)?", RegexOption.IGNORE_CASE)
         const val TitleLookupMillis = 10_000L
         val DisabledSources = stringPreferencesKey("disabled_anime_sources")

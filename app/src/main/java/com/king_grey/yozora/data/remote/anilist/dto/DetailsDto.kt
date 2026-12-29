@@ -22,6 +22,7 @@ class DetailsMedia(
     val description: String? = null,
     val siteUrl: String? = null,
     val title: MediaTitle = MediaTitle(),
+    val synonyms: List<String> = emptyList(),
     val coverImage: MediaCover? = null,
     val nextAiringEpisode: NextAiringDto? = null,
     val studios: StudioNodes? = null,
@@ -96,3 +97,13 @@ class RelationNode(
     val title: MediaTitle = MediaTitle(),
     val coverImage: MediaCover? = null,
 )
+
+/** The reply of SimilarQuery. */
+@Serializable
+class SimilarResponse(@SerialName("Media") val media: SimilarMedia)
+
+@Serializable
+class SimilarMedia(val genres: List<String> = emptyList(), val recommendations: SimilarRecommendations? = null)
+
+@Serializable
+class SimilarRecommendations(val pageInfo: PageInfo = PageInfo(), val nodes: List<RecommendationNode> = emptyList())

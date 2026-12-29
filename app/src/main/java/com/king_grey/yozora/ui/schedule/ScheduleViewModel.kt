@@ -109,7 +109,7 @@ class ScheduleViewModel @Inject constructor(
         }
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
+        started = SharingStarted.Lazily,
         initialValue = LocalDate.now(clock).let { ScheduleUiState(today = it, days = weekContaining(it, firstDayOfWeek)) },
     )
 

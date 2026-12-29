@@ -50,7 +50,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -432,7 +431,7 @@ private fun ShelfBleed(content: @Composable () -> Unit) {
 @Composable
 private fun Results(state: SearchUiState, onLoadMore: () -> Unit, onFilters: (SearchFilters) -> Unit, onOpenTitle: (Long) -> Unit) {
     val c = Yozora.colors
-    val gridState = rememberLazyGridState()
+    val gridState = rememberSaveable(state.query.trim(), state.filters.toString(), saver = LazyGridState.Saver) { LazyGridState() }
     PrefetchWhenNearEnd(gridState, state, onLoadMore)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyVerticalGrid(

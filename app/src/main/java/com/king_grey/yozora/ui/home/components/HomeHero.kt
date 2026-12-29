@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.home.components
 
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
@@ -144,6 +145,16 @@ fun HomeHero(
                     // A user's swipe interrupts the auto-scroll. Keep the timer alive for the next idle period.
                     if (!currentCoroutineContext().isActive) throw cancelled
                 }
+            }
+        }
+    }
+
+    // Auto-advance can be cut off mid-slide (the screen is left, or scrolled away); nothing else would finish it.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.isScrollInProgress }.collectLatest { moving ->
+            if (!moving && abs(pagerState.currentPageOffsetFraction) > 0.001f) {
+                delay(80.milliseconds)
+                pagerState.animateScrollToPage(pagerState.currentPage)
             }
         }
     }

@@ -129,6 +129,8 @@ private fun SeeAllContent(
         else -> Phase.Content
     }
 
+    // One scroll position per chip.
+    val grids = state.source.sorts.associateWith { sort -> key(sort) { rememberLazyGridState() } }
     Column(modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
         Box(Modifier.contentWidth()) {
             SeeAllHeader(title = title(state.source, order), caption = caption(state, order), onBack = onBack)
@@ -153,7 +155,7 @@ private fun SeeAllContent(
                     )
                 }
                 // Keyed by the sort: Crossfade reuses the slot, and a reused grid keeps its scroll, so a new order would open at row 20.
-                Phase.Content -> key(state.sort ?: state.source.defaultSort) { PosterGrid(state, intro, onLoadMore, onOpenTitle) }
+                Phase.Content -> key(order) { PosterGrid(state, grids[order] ?: rememberLazyGridState(), intro, onLoadMore, onOpenTitle) }
             }
         }
     }
@@ -242,8 +244,7 @@ private fun SortChips(sorts: List<CatalogSort>, selected: CatalogSort, onSelect:
 
 /** Every list is the poster grid, which adds columns on wide screens; a ranked list lays its rank over each poster. */
 @Composable
-private fun PosterGrid(state: SeeAllUiState, intro: Boolean, onLoadMore: () -> Unit, onOpenTitle: (Long) -> Unit) {
-    val gridState = rememberLazyGridState()
+private fun PosterGrid(state: SeeAllUiState, gridState: LazyGridState, intro: Boolean, onLoadMore: () -> Unit, onOpenTitle: (Long) -> Unit) {
     PrefetchWhenNearEnd(gridState, state, onLoadMore)
     LazyVerticalGrid(
         state = gridState,

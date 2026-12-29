@@ -36,7 +36,14 @@ data class SourceUi(
     val query: String = "",
     val searching: Boolean = false,
     val error: String? = null,
-)
+    /** Shows opened from outside this source's own search (a title's page, history). Kept so going back finds them. */
+    val opened: List<SourceShowUi> = emptyList(),
+) {
+    fun show(id: String?): SourceShowUi? = shows.firstOrNull { it.id == id } ?: opened.firstOrNull { it.id == id }
+
+    fun showWithEpisode(url: String?): SourceShowUi? =
+        (shows + opened).firstOrNull { show -> show.episodes.any { it.url == url } }
+}
 
 @Immutable
 data class SourceRepositoryUi(
@@ -55,6 +62,8 @@ data class SourceShowUi(
     val episodes: List<SourceEpisodeUi>,
     val episodeCount: Int = episodes.size,
     val description: String? = null,
+    /** True once the source has answered, even with no episodes. */
+    val loaded: Boolean = false,
 )
 
 @Immutable

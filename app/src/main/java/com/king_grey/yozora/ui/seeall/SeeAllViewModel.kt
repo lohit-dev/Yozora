@@ -69,13 +69,26 @@ class SeeAllViewModel @Inject constructor(
         asks.trySend(Unit)
     }
 
+    /** What each order has loaded, so switching chips back and forth neither fetches again nor loses the place. */
+    private val kept = mutableMapOf<CatalogSort?, Pair<SeeAllUiState, Int>>()
+
     private fun pages(sort: CatalogSort?): Flow<SeeAllUiState> = flow {
         asks.tryReceive() // an ask left over from the previous order means nothing for this one
-        var items = emptyList<HomeTitle>()
-        var next = 1
-        var state = SeeAllUiState(source, sort)
+        val old = kept[sort]
+        var items = old?.first?.items.orEmpty()
+        var next = old?.second ?: 1
+        var state = old?.first ?: SeeAllUiState(source, sort)
         emit(state)
+        var waiting = old != null
         while (true) {
+            if (waiting) {
+                do {
+                    asks.receive()
+                } while (!(state.hasNext || state.failed || state.moreFailed))
+                state = state.copy(loading = items.isEmpty(), loadingMore = items.isNotEmpty(), failed = false, moreFailed = false)
+                emit(state)
+            }
+            waiting = true
             state = try {
                 val page = catalog.page(source, sort, next)
                 next++
@@ -86,13 +99,9 @@ class SeeAllViewModel @Inject constructor(
             } catch (_: IOException) {
                 if (items.isEmpty()) state.copy(loading = false, failed = true) else state.copy(loadingMore = false, moreFailed = true)
             }
+            if (!state.failed && !state.moreFailed) kept[sort] = state to next
             emit(state)
             asks.tryReceive() // asked for while this page was loading: the list has grown since
-            do {
-                asks.receive()
-            } while (!(state.hasNext || state.failed || state.moreFailed))
-            state = state.copy(loading = items.isEmpty(), loadingMore = items.isNotEmpty(), failed = false, moreFailed = false)
-            emit(state)
         }
     }
 }

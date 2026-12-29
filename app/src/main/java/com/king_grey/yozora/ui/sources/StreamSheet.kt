@@ -1,5 +1,10 @@
 package com.king_grey.yozora.ui.sources
 
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.king_grey.yozora.ui.theme.Corners
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -64,8 +69,12 @@ fun StreamSheet(
     loading: Boolean,
     error: String?,
     keepByDefault: Boolean,
+    /** Opened by a download button: picking a row downloads it. */
+    downloading: Boolean,
+    /** The stream nearest the quality set in Settings, pointed out but not picked for the user. */
+    suggested: AnimeVideo?,
     onPlay: (AnimeVideo, Boolean) -> Unit,
-    onDownload: (AnimeVideo) -> Unit,
+    onDownload: (AnimeVideo, Boolean) -> Unit,
     downloader: DownloaderApp?,
     preferDub: Boolean,
     onSendToDownloader: (DownloaderApp, AnimeVideo) -> Unit,
@@ -78,11 +87,12 @@ fun StreamSheet(
     val streams = remember(videos) { videos.distinctBy { it.url }.map(::streamOf) }
     val kinds = remember(streams) { streams.map { it.kind }.distinct().sortedBy { it.ordinal } }
     var pickedKind by remember { mutableStateOf<StreamKind?>(null) }
-    val kind = pickedKind?.takeIf { it in kinds } ?: StreamKind.Dub.takeIf { preferDub && it in kinds } ?: kinds.firstOrNull()
+    val hint = streams.firstOrNull { it.video.url == suggested?.url }
+    val kind = pickedKind?.takeIf { it in kinds } ?: hint?.kind ?: StreamKind.Dub.takeIf { preferDub && it in kinds } ?: kinds.firstOrNull()
     val ofKind = streams.filter { it.kind == kind }
     val servers = ofKind.map { it.server }.distinct()
     var pickedServer by remember { mutableStateOf<String?>(null) }
-    val server = pickedServer?.takeIf { it in servers } ?: servers.firstOrNull()
+    val server = pickedServer?.takeIf { it in servers } ?: hint?.server?.takeIf { it in servers } ?: servers.firstOrNull()
     val shown = ofKind.filter { it.server == server }
     var always by remember { mutableStateOf(keepByDefault) }
 
@@ -166,9 +176,16 @@ fun StreamSheet(
                                 { Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")) }
                             },
                             trailingContent = {
-                                // Pushed out so the glyph sits on the page margin like the text opposite.
-                                IconButton(onClick = { onDownload(stream.video) }, modifier = Modifier.offset(x = 9.dp)) {
-                                    Icon(painterResource(R.drawable.ic_download), stringResource(R.string.stream_download), Modifier.size(22.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (downloader != null) {
+                                        TextButton(onClick = { onSendToDownloader(downloader, stream.video) }) {
+                                            Text(downloader.name, style = MaterialTheme.typography.labelLarge, color = c.text, maxLines = 1)
+                                        }
+                                    }
+                                    // Pushed out so the glyph sits on the page margin like the text opposite.
+                                    IconButton(onClick = { onDownload(stream.video, always) }, modifier = Modifier.offset(x = 5.dp)) {
+                                        Icon(painterResource(R.drawable.ic_download), stringResource(R.string.stream_download), Modifier.size(22.dp))
+                                    }
                                 }
                             },
                             colors = ListItemDefaults.colors(
@@ -177,7 +194,12 @@ fun StreamSheet(
                                 supportingColor = c.text2,
                                 trailingIconColor = c.text,
                             ),
-                            modifier = Modifier.clickable { onPlay(stream.video, always) }.padding(start = 4.dp),
+                            modifier = Modifier
+                                // With the item's own 16, the text lines up with the title above.
+                                .padding(horizontal = Space.Page - 16.dp)
+                                .clip(RoundedCornerShape(Corners.Control))
+                                .background(if (stream.video.url == hint?.video?.url) c.surface2 else Color.Transparent)
+                                .clickable { if (downloading) onDownload(stream.video, always) else onPlay(stream.video, always) }
                         )
                     }
                     Row(
@@ -195,14 +217,6 @@ fun StreamSheet(
                     }
                     shown.firstOrNull()?.let { stream ->
                         Column(Modifier.padding(horizontal = Space.Page), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (downloader != null) {
-                                PillButton(
-                                    stringResource(R.string.stream_send_to, downloader.name),
-                                    { onSendToDownloader(downloader, stream.video) },
-                                    Modifier.fillMaxWidth(),
-                                    height = 48.dp,
-                                )
-                            }
                             PillButton(
                                 stringResource(R.string.stream_external),
                                 { onExternal(stream.video) },

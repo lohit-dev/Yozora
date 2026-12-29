@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.library
 
+import com.king_grey.yozora.data.WatchHistory
+import com.king_grey.yozora.data.WatchedEpisode
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.king_grey.yozora.data.models.LibraryEntry
@@ -45,7 +47,16 @@ data class LibraryUiState(
 class LibraryViewModel @Inject constructor(
     repository: LibraryRepository,
     accounts: AccountRepository,
+    private val watchHistory: WatchHistory,
 ) : ViewModel() {
+
+    val history: StateFlow<List<WatchedEpisode>> = watchHistory.items
+
+    fun removeHistory(entry: WatchedEpisode) = watchHistory.remove(entry)
+
+    fun restoreHistory(entry: WatchedEpisode) = watchHistory.restore(entry)
+
+    fun clearHistory() = watchHistory.clear()
 
     private val status = MutableStateFlow(WatchStatus.Watching)
     private val sort = MutableStateFlow(LibrarySort.RecentlyUpdated)
@@ -75,7 +86,7 @@ class LibraryViewModel @Inject constructor(
         }
     }
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
+        .stateIn(viewModelScope, SharingStarted.Lazily, LibraryUiState())
 
     /** Pull to refresh: asks AniList again, ignoring the saved lists. */
     fun refresh() {
@@ -92,8 +103,4 @@ class LibraryViewModel @Inject constructor(
 
     /** The text as typed right now, which the field checks its own copy against. */
     fun currentQuery(): String = query.value
-
-    fun selectSort(value: LibrarySort) {
-        sort.value = value
-    }
 }

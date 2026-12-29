@@ -23,6 +23,7 @@ enum class SubtitleStyle(val label: String) { Plain("Plain"), Outline("Outline")
 enum class SubtitleSize(val label: String, val sp: Int) { Small("Small", 13), Medium("Medium", 17), Large("Large", 21) }
 
 enum class DownloadQuality(val label: String, val detail: String, val height: Int) {
+    Low("Low", "360p, about 120 MB per episode", 360),
     Standard("Standard", "480p, about 190 MB per episode", 480),
     High("High", "720p, about 380 MB per episode", 720),
     Best("Best", "1080p, about 720 MB per episode", 1080),

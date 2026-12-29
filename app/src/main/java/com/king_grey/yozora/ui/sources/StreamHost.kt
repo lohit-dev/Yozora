@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.ui.details.PosterTheme
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,16 +19,22 @@ import kotlinx.coroutines.launch
 class StreamActions(
     /** The episode whose streams are being fetched behind the screen, for a spinner on it. */
     val loading: SourceEpisodeUi?,
-    /** Plays straight away: the saved copy if there is one, else the preferred stream. */
+    /** Plays the saved copy or the stream the user said to always use; else opens the sheet. */
     val play: (sourceId: String, episode: SourceEpisodeUi) -> Unit,
     /** Always opens the sheet, to pick another stream or download one. */
     val choose: (sourceId: String, episode: SourceEpisodeUi) -> Unit,
     val cancel: () -> Unit,
-    /** Downloads in the preferred quality, with nothing to pick. */
+    /** Downloads the stream the user said to always use; else opens the sheet to pick one. */
     val download: (sourceId: String, episode: SourceEpisodeUi) -> Unit,
 )
 
-private data class StreamRequest(val sourceId: String, val episode: SourceEpisodeUi, val autoPlay: Boolean)
+private data class StreamRequest(
+    val sourceId: String,
+    val episode: SourceEpisodeUi,
+    val autoPlay: Boolean,
+    /** Picking a row downloads it instead of playing it. */
+    val downloading: Boolean = false,
+)
 
 /** Gets an episode's streams, plays the kept choice or shows [StreamSheet]. [onPlay] opens the player. */
 @Composable
@@ -56,9 +63,11 @@ fun StreamHost(
             }
         }
         request = next
-        sheet = !next.autoPlay
+        // Nothing to wait behind the screen for unless a choice has been kept.
+        val kept = next.autoPlay && viewModel.streamChoice(next.sourceId, showName(next)) != null
+        sheet = !kept
         viewModel.loadVideos(next.sourceId, next.episode) {
-            if (next.autoPlay) {
+            if (kept) {
                 scope.launch {
                     val pick = viewModel.watchPick(next.sourceId, showName(next), viewModel.state.value.videos)
                     // Another episode may have been tapped in the meantime.
@@ -85,8 +94,15 @@ fun StreamHost(
                 request = null
             },
             download = { source, episode ->
-                askToNotify()
-                viewModel.quickDownload(source, episode)
+                if (!viewModel.alreadyHas(source, episode)) {
+                    val next = StreamRequest(source, episode, autoPlay = false, downloading = true)
+                    if (viewModel.streamChoice(source, showName(next)) != null) {
+                        askToNotify()
+                        viewModel.quickDownload(source, episode)
+                    } else {
+                        load(next)
+                    }
+                }
             },
         ),
     )
@@ -104,6 +120,7 @@ fun StreamHost(
             request = null
             sheet = false
         }
+        PosterTheme(viewModel.coverForEpisode(current.sourceId, current.episode.url), viewModel.posterColors) {
         StreamSheet(
             title = episodeLabel(current.episode),
             sourceName = state.sources.firstOrNull { it.id == current.sourceId }?.name.orEmpty(),
@@ -111,6 +128,8 @@ fun StreamHost(
             loading = state.busy,
             error = state.error,
             keepByDefault = viewModel.streamChoice(current.sourceId, showName(current)) != null,
+            downloading = current.downloading,
+            suggested = if (ready) viewModel.suggested(current.sourceId, state.videos, current.downloading) else null,
             onPlay = { video, always ->
                 viewModel.keepStreamChoice(current.sourceId, showName(current), if (always) streamOf(video).choiceKey() else null)
                 request = null
@@ -118,7 +137,9 @@ fun StreamHost(
                 viewModel.selectVideo(video)
                 onPlay()
             },
-            onDownload = { video ->
+            onDownload = { video, always ->
+                // Ticking "Always use this" counts from a download too; an untouched switch changes nothing.
+                if (always) viewModel.keepStreamChoice(current.sourceId, showName(current), streamOf(video).choiceKey())
                 askToNotify()
                 viewModel.downloadVideo(video)
                 request = null
@@ -137,5 +158,6 @@ fun StreamHost(
             onRetry = { load(current) },
             onDismiss = dismiss,
         )
+        }
     }
 }

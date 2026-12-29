@@ -1,5 +1,8 @@
 package com.king_grey.yozora.data.repositories
 
+import com.king_grey.yozora.data.remote.anilist.mapping.toRecommended
+import com.king_grey.yozora.data.remote.anilist.dto.SimilarResponse
+import com.king_grey.yozora.data.remote.anilist.queries.SimilarQuery
 import com.king_grey.yozora.data.models.ActorDetails
 import com.king_grey.yozora.data.models.CastPage
 import com.king_grey.yozora.data.models.CharacterDetails
@@ -52,6 +55,23 @@ class AniListDetailsRepository @Inject constructor(
         val details = reply.media.toDetails() ?: throw AniListException("AniList has no title for show $id")
         synchronized(cache) { cache[id] = Cached(now, details) }
         return details
+    }
+
+    override suspend fun similar(id: Long, page: Int): SimilarPage {
+        val media = client.query(
+            SimilarQuery,
+            buildJsonObject {
+                put("id", id)
+                put("page", page)
+            },
+            SimilarResponse.serializer(),
+        ).media
+        val found = media.recommendations
+        return SimilarPage(
+            items = found?.nodes.orEmpty().toRecommended(owned = emptySet()),
+            hasNext = found?.pageInfo?.hasNextPage == true,
+            genres = media.genres,
+        )
     }
 
     override suspend fun cast(id: Long, page: Int): CastPage {

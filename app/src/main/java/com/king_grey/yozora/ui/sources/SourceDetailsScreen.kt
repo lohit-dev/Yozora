@@ -166,7 +166,7 @@ fun SourceDetailsScreen(
                         val own = (if (watching) settings?.sourceWatchQuality else settings?.sourceDownloadQuality)?.get(source.id)
                         PageCaption(stringResource(if (watching) R.string.quality_watching else R.string.quality_download))
                         SegmentedControl(
-                            labels = listOf(stringResource(R.string.quality_default)) + DownloadQuality.entries.map { it.label },
+                            labels = listOf(stringResource(R.string.quality_default)) + DownloadQuality.entries.map { "${it.height}p" },
                             selected = own?.let { it.ordinal + 1 } ?: 0,
                             onSelect = { settingsViewModel.setSourceQuality(source.id, watching, DownloadQuality.entries.getOrNull(it - 1)) },
                         )

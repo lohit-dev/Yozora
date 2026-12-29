@@ -155,7 +155,8 @@ internal fun SeekFlash(seconds: Int, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                painterResource(if (seconds > 0) R.drawable.ic_forward10 else R.drawable.ic_replay10),
+                // Without a number of its own: the total under it says how far.
+                painterResource(if (seconds > 0) R.drawable.ic_seek_forward else R.drawable.ic_seek_back),
                 contentDescription = null,
                 tint = OnVideo,
                 modifier = Modifier.size(36.dp),

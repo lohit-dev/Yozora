@@ -30,6 +30,8 @@ data class ContinueEntry(
     val progress: Float,
     /** A wide picture of the episode (or the show) to use in place of the poster; null when there is none. */
     val still: String? = null,
+    /** Stopped part way through [episode] on this phone. */
+    val resuming: Boolean = false,
 )
 
 /** One page of the hero carousel: a featured pick, never something the user is watching (that has its own shelf). */

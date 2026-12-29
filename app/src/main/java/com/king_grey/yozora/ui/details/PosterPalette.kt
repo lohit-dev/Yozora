@@ -1,5 +1,12 @@
 package com.king_grey.yozora.ui.details
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.luminance
+import com.king_grey.yozora.ui.theme.LocalYozoraColors
+import com.king_grey.yozora.ui.theme.Motion
+import com.king_grey.yozora.ui.theme.Yozora
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
@@ -91,4 +98,19 @@ internal fun rememberPosterTint(url: String?, enabled: Boolean): PosterTint? {
         }
     }
     return tint
+}
+
+/** Gives [content] the colours of a show's details screen, for the pages and sheets opened from it. */
+@Composable
+internal fun PosterTheme(url: String?, enabled: Boolean, content: @Composable () -> Unit) {
+    val c = Yozora.colors
+    val tint = rememberPosterTint(url, enabled && c.bg.luminance() < 0.3f)
+    val page by animateColorAsState(tint?.page ?: c.bg, tween(Motion.Medium), label = "posterPage")
+    val button by animateColorAsState(tint?.button ?: c.btn, tween(Motion.Medium), label = "posterButton")
+    val surface by animateColorAsState(tint?.surface ?: c.surface, tween(Motion.Medium), label = "posterSurface")
+    val surface2 by animateColorAsState(tint?.surface2 ?: c.surface2, tween(Motion.Medium), label = "posterSurface2")
+    CompositionLocalProvider(
+        LocalYozoraColors provides c.copy(bg = page, surface = surface, surface2 = surface2, btn = button),
+        content = content,
+    )
 }

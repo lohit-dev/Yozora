@@ -33,7 +33,7 @@ class CharacterViewModel @Inject constructor(
     private val pulls = RefreshRequests()
 
     val state: StateFlow<Fetch<CharacterDetails>> = pulls.fetch { _ -> flow { emit(repository.character(id)) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Fetch())
+        .stateIn(viewModelScope, SharingStarted.Lazily, Fetch())
 
     fun retry() {
         pulls.request()
@@ -63,7 +63,7 @@ class ActorViewModel @Inject constructor(
     private var job: Job? = null
 
     val state: StateFlow<Fetch<ActorDetails>> = pulls.fetch { _ -> flow { emit(repository.actor(id)) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Fetch())
+        .stateIn(viewModelScope, SharingStarted.Lazily, Fetch())
 
     fun retry() {
         job?.cancel()

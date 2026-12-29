@@ -111,6 +111,8 @@ class AnimeDownloadRepository @Inject constructor(
     // Bytes and time at the last look, for the speed.
     private val samples = mutableMapOf<String, Pair<Long, Long>>()
     private val speeds = mutableMapOf<String, Long>()
+    // Swiped or deleted, and still able to come back. Main thread only.
+    private val removing = mutableMapOf<String, Job>()
     private val watched by lazy { context.getSharedPreferences("watched_downloads", Context.MODE_PRIVATE) }
 
     init {
@@ -246,12 +248,14 @@ class AnimeDownloadRepository @Inject constructor(
         quality: DownloadQuality,
         sourcePackage: String? = null,
         sourceKey: Long? = null,
+        /** The resolution of the stream the user picked, when it names one. */
+        height: Int? = null,
     ) = withContext(Dispatchers.Main.immediate) {
         // Removed while its links were being fetched.
         val reserved = pending[id]?.metadata ?: return@withContext
         val settings = settingsRepository.settings.first()
         setWifiOnly(settings.isOn(Toggle.WifiOnly))
-        val chosen = variantOf(video, quality)
+        val chosen = variantOf(video, quality, height)
         val stored = keepSubtitles(id, chosen)
         val thumbnail = keepThumbnail(id, reserved.thumbnail)
         if (id !in pending) {
@@ -275,7 +279,7 @@ class AnimeDownloadRepository @Inject constructor(
      * A playlist that lists several resolutions is narrowed to the one asked for, so only that is fetched.
      * One whose sound is a separate playlist is left whole, or the download would be silent.
      */
-    private suspend fun variantOf(video: AnimeVideo, quality: DownloadQuality): AnimeVideo = withContext(Dispatchers.IO) {
+    private suspend fun variantOf(video: AnimeVideo, quality: DownloadQuality, height: Int?): AnimeVideo = withContext(Dispatchers.IO) {
         if (!video.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)) return@withContext video
         runCatching {
             val connection = URL(video.url).openConnection()
@@ -290,13 +294,26 @@ class AnimeDownloadRepository @Inject constructor(
                 val path = lines.drop(index + 1).firstOrNull { it.isNotBlank() && !it.startsWith("#") } ?: return@mapIndexedNotNull null
                 height to URL(connection.url, path.trim()).toString()
             }
-            val pick = if (quality == DownloadQuality.Best) {
-                variants.maxByOrNull { it.first }
-            } else {
-                variants.minByOrNull { abs(it.first - quality.height) }
-            }
+            val wanted = height ?: quality.height.takeIf { quality != DownloadQuality.Best }
+            val pick = if (wanted == null) variants.maxByOrNull { it.first } else variants.minByOrNull { abs(it.first - wanted) }
             if (pick == null) video else video.copy(url = pick.second, quality = "${pick.first}p")
         }.getOrDefault(video)
+    }
+
+    /** Hides a download at once and deletes it after [UndoMillis], unless [undoRemove] is called first. */
+    fun removeLater(id: String) {
+        removing.remove(id)?.cancel()
+        removing[id] = settingsScope.launch {
+            delay(UndoMillis)
+            removing.remove(id)
+            remove(id)
+        }
+        mutableDownloads.value = mutableDownloads.value.filterNot { it.id == id }
+    }
+
+    fun undoRemove(id: String) {
+        removing.remove(id)?.cancel()
+        refresh()
     }
 
     fun remove(id: String) {
@@ -348,7 +365,7 @@ class AnimeDownloadRepository @Inject constructor(
                 )
             }
         }
-        mutableDownloads.value = values.sortedByDescending { it.completed } + pending.values
+        mutableDownloads.value = (values.sortedByDescending { it.completed } + pending.values).filterNot { it.id in removing }
         // Nothing announces progress, so it is asked for while something is downloading.
         if (progress?.isActive != true && values.any { it.state == Download.STATE_DOWNLOADING }) {
             progress = settingsScope.launch {
@@ -387,6 +404,7 @@ class AnimeDownloadRepository @Inject constructor(
 
 }
 
+private const val UndoMillis = 5_000L
 private const val KeepWatchedMillis = 24 * 60 * 60 * 1000L
 private const val SubtitleTimeoutMillis = 8_000
 internal const val PausedByUser = 1

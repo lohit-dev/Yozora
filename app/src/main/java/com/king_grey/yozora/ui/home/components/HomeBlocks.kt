@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.home.components
 
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.background
@@ -80,6 +82,8 @@ fun AiringTodayRows(
     episodes: List<AiringEpisode>,
     now: Instant,
     zone: ZoneId,
+    reminders: Set<Long>,
+    onToggleReminder: (AiringEpisode) -> Unit,
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -96,7 +100,9 @@ fun AiringTodayRows(
     ) {
         items(pages, key = { it.first().id }, contentType = { "airingPage" }) { page ->
             Column(Modifier.fillParentMaxWidth(if (pages.size > 1) PageWidth else 1f)) {
-                page.forEach { episode -> AiringRow(episode, now, zone, episode.id == nextUpId, onOpen) }
+                page.forEach { episode ->
+                    AiringRow(episode, now, zone, episode.id == nextUpId, episode.id in reminders, { onToggleReminder(episode) }, onOpen)
+                }
             }
         }
     }
@@ -108,6 +114,8 @@ private fun AiringRow(
     now: Instant,
     zone: ZoneId,
     nextUp: Boolean,
+    reminded: Boolean,
+    onBell: () -> Unit,
     onOpen: (Long) -> Unit,
 ) {
     val c = Yozora.colors
@@ -136,12 +144,28 @@ private fun AiringRow(
             )
         },
         trailingContent = {
-            Icon(
-                painterResource(if (aired) R.drawable.ic_check else R.drawable.ic_bell),
-                contentDescription = null,
-                tint = if (nextUp) c.ok else c.text2,
-                modifier = Modifier.size(22.dp),
-            )
+            val tint = if (nextUp) c.ok else c.text2
+            if (aired) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                }
+            } else {
+                // Filled once a reminder is set, so it reads as on.
+                IconButton(
+                    onClick = onBell,
+                    modifier = Modifier.size(48.dp),
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = if (reminded) c.btn else Color.Transparent,
+                        contentColor = if (reminded) c.onBtn else tint,
+                    ),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_bell),
+                        stringResource(if (reminded) R.string.airing_reminder_off else R.string.airing_reminder_on),
+                        Modifier.size(22.dp),
+                    )
+                }
+            }
         },
     ) {
         Text(

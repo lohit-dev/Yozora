@@ -1,5 +1,7 @@
 package com.king_grey.yozora.navigation
 
+import com.king_grey.yozora.ui.downloads.DownloadControls
+import com.king_grey.yozora.ui.downloads.LocalDownloadControls
 import com.king_grey.yozora.ui.components.rememberAskToNotify
 import androidx.core.content.edit
 import android.content.Context
@@ -181,6 +183,8 @@ fun AppNavigation(
         // The root of the shared poster transition: every screen below can hand its picture to the next.
         SharedTransitionLayout {
         CompositionLocalProvider(
+            // Every download button anywhere can pause, cancel and remove what it has started.
+            LocalDownloadControls provides remember { DownloadControls(downloadsViewModel::setPaused, downloadsViewModel::removeDownload) },
             LocalSharedTransitionScope provides this,
             LocalPosterTransition provides posterTransition,
         ) {
@@ -408,13 +412,7 @@ fun AppNavigation(
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
-                DownloadsScreen(
-                    onBack = ::back,
-                    onPlay = { download ->
-                        sourcesViewModel.playDownloaded(download)
-                        go(Routes.AnimePlayer)
-                    },
-                )
+                DownloadsScreen(onBack = ::back)
             }
             composable(
                 route = Routes.Notifications,
@@ -446,21 +444,43 @@ fun AppNavigation(
               }
             }
             composable(Tab.Library.route) {
-                LibraryScreen(
-                    onOpenTitle = ::openTitle,
-                    onAddAnime = { openTab(Tab.Search) },
-                    onSignIn = signIn,
-                    downloads = downloads,
-                    onPlayDownload = { download ->
-                        sourcesViewModel.playDownloaded(download)
-                        go(Routes.AnimePlayer)
-                    },
-                    onRemoveDownload = downloadsViewModel::removeDownload,
-                    onPauseDownload = downloadsViewModel::setPaused,
-                    onRetryDownload = downloadsViewModel::retry,
-                    onDownloadSettings = { go(Routes.Downloads) },
-                    modifier = tabModifier,
-                )
+                val context = LocalContext.current
+                StreamHost(sourcesViewModel, onPlay = { go(Routes.AnimePlayer) }) { streams ->
+                    LibraryScreen(
+                        onOpenTitle = ::openTitle,
+                        onAddAnime = { openTab(Tab.Search) },
+                        onSignIn = signIn,
+                        downloads = downloads,
+                        onPlayDownload = { download ->
+                            sourcesViewModel.playDownloaded(download)
+                            go(Routes.AnimePlayer)
+                        },
+                        onRemoveDownload = downloadsViewModel::removeLater,
+                        onUndoRemoveDownload = downloadsViewModel::undoRemove,
+                        onRemoveAllDownloads = downloadsViewModel::removeAll,
+                        onPauseDownload = downloadsViewModel::setPaused,
+                        onRetryDownload = downloadsViewModel::retry,
+                        onDownloadSettings = { go(Routes.Downloads) },
+                        onResume = { entry, done ->
+                            sourcesViewModel.resume(
+                                entry,
+                                onDownloaded = {
+                                    done()
+                                    go(Routes.AnimePlayer)
+                                },
+                                onEpisode = { source, episode ->
+                                    done()
+                                    streams.play(source, episode)
+                                },
+                                onFailed = {
+                                    done()
+                                    Toast.makeText(context, R.string.history_failed, Toast.LENGTH_SHORT).show()
+                                },
+                            )
+                        },
+                        modifier = tabModifier,
+                    )
+                }
             }
             composable(Tab.Airing.route) {
                 ScheduleScreen(

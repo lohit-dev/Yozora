@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.ui.downloads.DownloadNote
 import com.king_grey.yozora.ui.components.fadeTop
 import com.king_grey.yozora.ui.components.fadeEdges
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -100,6 +101,8 @@ fun SourceShowScreen(
     // The first episode not watched yet is the one the screen opens on.
     val next = ordered.firstOrNull { !it.watched }
     val nextRange = ranges.indexOfFirst { range -> range.any { it.url == next?.url } }.coerceAtLeast(0)
+    // Nothing is pointed out on a show that has not been started.
+    val marked = next?.takeIf { ordered.any { it.watched } }
     var range by rememberSaveable(show.id) { mutableIntStateOf(nextRange) }
     var reversed by rememberSaveable { mutableStateOf(false) }
     var numbers by rememberSaveable { mutableStateOf(false) }
@@ -108,7 +111,12 @@ fun SourceShowScreen(
     val pictures = ordered.any { it.thumbnail.isNotEmpty() }
     val grid = rememberLazyGridState()
 
+    // The list is placed when it changes, never on the way back to it, so returning keeps the reader's place.
+    var placed by rememberSaveable(show.id) { mutableStateOf("") }
     LaunchedEffect(show.id, range, reversed, numbers) {
+        val now = "$range|$reversed|$numbers"
+        if (placed == now) return@LaunchedEffect
+        placed = now
         val target = shown.indexOfFirst { it.url == next?.url }
         // One watched episode stays visible above, so it reads as a list that goes on.
         grid.scrollToItem(if (target > 0 && !numbers) target - 1 else 0)
@@ -190,7 +198,7 @@ fun SourceShowScreen(
         ) {
             items(shown, key = { it.url }) { episode ->
                 val busy = loadingEpisode?.url == episode.url
-                val current = episode.url == next?.url
+                val current = episode.url == marked?.url
                 val play = { if (busy) onCancel() else onPlay(selectedSource, episode) }
                 if (numbers) {
                     NumberCell(episode, current, busy, enabled = !loading || busy, onClick = play)
@@ -296,7 +304,9 @@ private fun EpisodeRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(note, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.text2)
+            if (busy || !DownloadNote(record)) {
+                Text(note, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.text2)
+            }
         }
         if (busy) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {

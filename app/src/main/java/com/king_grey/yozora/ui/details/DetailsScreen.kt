@@ -1,5 +1,10 @@
 package com.king_grey.yozora.ui.details
 
+import android.widget.Toast
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.verticalScroll
+import com.king_grey.yozora.ui.downloads.DownloadNote
 import com.king_grey.yozora.ui.sources.episodeLabel
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.CircularProgressIndicator
@@ -178,19 +183,61 @@ fun DetailsScreen(
     val enabledIds = enabled.map { it.id }
     // The source chosen from the chips; until then, the first that turns out to have the show.
     var picked by rememberSaveable(details?.id) { mutableStateOf<String?>(null) }
-    var match by remember(details?.id) { mutableStateOf<SourceTitleMatch?>(null) }
-    var looking by remember(details?.id) { mutableStateOf(true) }
+    // What was found last time shows at once, so coming back to the page neither empties the list nor moves it.
+    var match by remember(details?.id) { mutableStateOf(details?.let { sourcesViewModel.matchFor(it.id) }) }
+    var looking by remember(details?.id) { mutableStateOf(match == null) }
     LaunchedEffect(details?.id, enabledIds, sourcesReady, picked) {
         if (details == null || !sourcesReady) return@LaunchedEffect
         val wanted = picked?.takeIf { it in enabledIds }
-        if (match?.sourceId != wanted || wanted == null) {
-            match = null
-            looking = true
+        val known = match?.takeIf { if (wanted == null) it.sourceId in enabledIds else it.sourceId == wanted }
+        if (known != null) {
+            looking = false
+            return@LaunchedEffect
         }
+        match = null
+        looking = true
         // One at a time, stopping at the first: a source is not asked until it is needed.
-        match = (if (wanted != null) listOf(wanted) else enabledIds)
+        val found = (if (wanted != null) listOf(wanted) else enabledIds)
             .firstNotNullOfOrNull { sourcesViewModel.findTitleMatch(details.title, it) }
+        if (found != null) sourcesViewModel.rememberMatch(details.id, found, details.title, details.cover)
+        match = found
         looking = false
+    }
+
+    // For a show a source lists under another of its names.
+    val scope = rememberCoroutineScope()
+    var searchingNames by remember(details?.id) { mutableStateOf(false) }
+    var candidates by remember(details?.id) { mutableStateOf<List<SourceTitleMatch>>(emptyList()) }
+    fun use(found: SourceTitleMatch) {
+        val shown = details ?: return
+        sourcesViewModel.rememberMatch(shown.id, found, shown.title, shown.cover)
+        match = found
+        looking = false
+        picked = found.sourceId
+    }
+    val tryOtherNames: () -> Unit = {
+        val shown = details
+        if (shown != null && !searchingNames) {
+            searchingNames = true
+            scope.launch {
+                val ids = picked?.takeIf { it in enabledIds }?.let(::listOf) ?: enabledIds
+                val others = mutableListOf<SourceTitleMatch>()
+                var found: SourceTitleMatch? = null
+                for (id in ids) {
+                    val result = sourcesViewModel.searchOtherNames(listOf(shown.title) + shown.names, id)
+                    found = result.match
+                    if (found != null) break
+                    others += result.candidates
+                }
+                searchingNames = false
+                val sure = found
+                when {
+                    sure != null -> use(sure)
+                    others.isNotEmpty() -> candidates = others
+                    else -> Toast.makeText(context, R.string.details_names_none, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
     val watched = ui.entry?.progress ?: 0
     LaunchedEffect(details?.title, watched) {
@@ -219,6 +266,8 @@ fun DetailsScreen(
         onPlay = onPlayEpisode,
         onDownload = onDownloadEpisode,
         onChoose = onChooseEpisode,
+        searchingNames = searchingNames,
+        onTryOtherNames = tryOtherNames,
     )
     val actions = Actions(
         onOpenTitle = onOpenTitle,
@@ -238,6 +287,17 @@ fun DetailsScreen(
     )
     BackHandler(enabled = trailerPlaying) { trailerPlaying = false }
     DetailsContent(ui, watching, sourcesViewModel, onOpenSourceTitle, opening, trailerPlaying, onBack, actions, viewModel::retry, modifier)
+    if (candidates.isNotEmpty()) {
+        CandidateDialog(
+            candidates = candidates,
+            onPick = { found ->
+                candidates = emptyList()
+                sourcesViewModel.choose(found)
+                use(found)
+            },
+            onDismiss = { candidates = emptyList() },
+        )
+    }
     if (sheetOpen && details != null && ui.signedIn) {
         ListSheet(
             details = details,
@@ -277,7 +337,39 @@ private class Watching(
     val onPlay: (String, SourceEpisodeUi) -> Unit,
     val onDownload: (String, SourceEpisodeUi) -> Unit,
     val onChoose: (String, SourceEpisodeUi) -> Unit,
+    val searchingNames: Boolean,
+    val onTryOtherNames: () -> Unit,
 )
+
+/** Shows that might be this one, for the user to say which. */
+@Composable
+private fun CandidateDialog(candidates: List<SourceTitleMatch>, onPick: (SourceTitleMatch) -> Unit, onDismiss: () -> Unit) {
+    val c = Yozora.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surface,
+        titleContentColor = c.text,
+        title = { Text(stringResource(R.string.details_names_pick), style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                candidates.forEach { found ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Corners.Control))
+                            .clickable { onPick(found) }
+                            .padding(vertical = 10.dp, horizontal = 8.dp),
+                    ) {
+                        Text(found.title, style = MaterialTheme.typography.bodyMedium, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(found.sourceName, style = MaterialTheme.typography.bodySmall, color = c.text2)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel), color = c.text) } },
+    )
+}
 
 private enum class Phase { Loading, Failed, Ready }
 
@@ -304,15 +396,17 @@ private fun DetailsContent(
     }
     val sourcesState by sourcesViewModel.state.collectAsStateWithLifecycle()
     val source = sourcesState.sources.firstOrNull { it.id == match?.sourceId }
-    val sourceEpisodes = source?.shows?.firstOrNull { it.id == match?.titleUrl }?.episodes.orEmpty()
+    val show = match?.let { source?.show(it.titleUrl) }
+    val sourceEpisodes = show?.episodes.orEmpty()
+    val answered = show?.loaded == true
     // One list from one place: nothing until it is known which, so rows never swap under a finger.
-    val displayEpisodes = remember(watching.looking, match, sourceEpisodes, source?.error, details?.episodeList) {
+    val displayEpisodes = remember(watching.looking, match, sourceEpisodes, answered, source?.error, details?.episodeList) {
         when {
             watching.looking -> emptyList()
             match != null && sourceEpisodes.isNotEmpty() -> sourceEpisodes.map {
                 StreamingEpisode(title = episodeLabel(it), thumbnail = it.thumbnail, url = it.url, site = match.sourceName)
             }
-            match != null && source?.error == null -> emptyList()
+            match != null && !answered && source?.error == null -> emptyList()
             else -> details?.episodeList.orEmpty().distinctBy { it.url }
         }
     }
@@ -321,7 +415,7 @@ private fun DetailsContent(
     val downloads by sourcesViewModel.downloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // Waiting on the picked source's list.
-    val listing = watching.looking || (match != null && sourceEpisodes.isEmpty() && source?.error == null)
+    val listing = watching.looking || (match != null && !answered && source?.error == null)
     val openEpisode: (StreamingEpisode) -> Unit = { episode ->
         val own = playable[episode.url]
         if (match != null && own != null) {
@@ -501,7 +595,15 @@ private fun Body(
             item(key = "watch", contentType = "watch") {
                 Column(Modifier.padding(top = 28.dp)) {
                     SectionHeader(stringResource(R.string.details_where_to_watch))
-                    WatchLinks(details, watching.sources, watching.selected, watching.onPickSource, Modifier.padding(top = Space.Header))
+                    WatchLinks(
+                        details,
+                        watching.sources,
+                        watching.selected,
+                        watching.onPickSource,
+                        searchingNames = watching.searchingNames,
+                        onTryOtherNames = watching.onTryOtherNames.takeIf { !watching.looking && match == null && watching.sources.isNotEmpty() },
+                        modifier = Modifier.padding(top = Space.Header),
+                    )
                     val missing = watching.sources.firstOrNull { it.id == watching.selected }
                     if (!watching.looking && match == null && missing != null) {
                         Text(
@@ -599,6 +701,9 @@ private fun WatchLinks(
     sources: List<SourceUi>,
     selected: String?,
     onPickSource: (String) -> Unit,
+    searchingNames: Boolean,
+    /** Null unless a source was searched and did not have the show. */
+    onTryOtherNames: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -606,6 +711,14 @@ private fun WatchLinks(
         modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.Page),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // First, so it is seen without scrolling the row.
+        if (onTryOtherNames != null) {
+            YozoraFilterChip(
+                label = stringResource(if (searchingNames) R.string.details_names_searching else R.string.details_names_try),
+                selected = false,
+                onClick = onTryOtherNames,
+            )
+        }
         sources.forEach { source ->
             YozoraFilterChip(label = source.name, selected = source.id == selected, onClick = { onPickSource(source.id) })
         }
@@ -690,8 +803,11 @@ private fun EpisodeRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val note = if (loading) stringResource(R.string.details_finding) else episode.site
-            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.text2, modifier = Modifier.padding(top = 2.dp)) }
+            // A saved or saving episode says so where the source's name would be.
+            if (loading || !DownloadNote(record, Modifier.padding(top = 2.dp))) {
+                val note = if (loading) stringResource(R.string.details_finding) else episode.site
+                note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.text2, modifier = Modifier.padding(top = 2.dp)) }
+            }
         }
         if (loading) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {

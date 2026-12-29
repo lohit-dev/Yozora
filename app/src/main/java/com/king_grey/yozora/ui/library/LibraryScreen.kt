@@ -1,5 +1,20 @@
 package com.king_grey.yozora.ui.library
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.media3.exoplayer.offline.Download
+import com.king_grey.yozora.data.WatchedEpisode
+import com.king_grey.yozora.ui.components.ConfirmDialog
+import com.king_grey.yozora.ui.library.components.LibraryAction
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedContent
@@ -52,7 +67,6 @@ import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
 import com.king_grey.yozora.ui.downloads.DownloadActions
 import com.king_grey.yozora.ui.downloads.DownloadList
 import com.king_grey.yozora.data.models.LibraryEntry
-import com.king_grey.yozora.data.models.LibrarySort
 import com.king_grey.yozora.data.models.WatchStatus
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Enter
@@ -100,13 +114,16 @@ fun LibraryScreen(
     onPauseDownload: (String, Boolean) -> Unit = { _, _ -> },
     onRetryDownload: (AnimeDownloadRecord) -> Unit = {},
     onDownloadSettings: () -> Unit = {},
+    onUndoRemoveDownload: (String) -> Unit = {},
+    onRemoveAllDownloads: () -> Unit = {},
+    onResume: (WatchedEpisode, () -> Unit) -> Unit = { _, done -> done() },
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val history by viewModel.history.collectAsStateWithLifecycle()
     LibraryContent(
         state = state,
         onSelectStatus = viewModel::selectStatus,
-        onSelectSort = viewModel::selectSort,
         onSearch = viewModel::search,
         currentQuery = viewModel::currentQuery,
         onOpenTitle = onOpenTitle,
@@ -119,6 +136,13 @@ fun LibraryScreen(
         onPauseDownload = onPauseDownload,
         onRetryDownload = onRetryDownload,
         onDownloadSettings = onDownloadSettings,
+        onUndoRemoveDownload = onUndoRemoveDownload,
+        onRemoveAllDownloads = onRemoveAllDownloads,
+        history = history,
+        onResume = onResume,
+        onRemoveHistory = viewModel::removeHistory,
+        onRestoreHistory = viewModel::restoreHistory,
+        onClearHistory = viewModel::clearHistory,
         modifier = modifier,
     )
 }
@@ -128,7 +152,6 @@ fun LibraryScreen(
 internal fun LibraryContent(
     state: LibraryUiState,
     onSelectStatus: (WatchStatus) -> Unit,
-    onSelectSort: (LibrarySort) -> Unit,
     onSearch: (String) -> Unit,
     onOpenTitle: (Long) -> Unit,
     onAddAnime: () -> Unit,
@@ -142,6 +165,13 @@ internal fun LibraryContent(
     onPauseDownload: (String, Boolean) -> Unit = { _, _ -> },
     onRetryDownload: (AnimeDownloadRecord) -> Unit = {},
     onDownloadSettings: () -> Unit = {},
+    onUndoRemoveDownload: (String) -> Unit = {},
+    onRemoveAllDownloads: () -> Unit = {},
+    history: List<WatchedEpisode> = emptyList(),
+    onResume: (WatchedEpisode, () -> Unit) -> Unit = { _, done -> done() },
+    onRemoveHistory: (WatchedEpisode) -> Unit = {},
+    onRestoreHistory: (WatchedEpisode) -> Unit = {},
+    onClearHistory: () -> Unit = {},
 ) {
     val c = Yozora.colors
     val pagerState = rememberPagerState(pageCount = { PageCount })
@@ -172,8 +202,64 @@ internal fun LibraryContent(
         onSearch("")
     }
     BackHandler(enabled = searching, onBack = closeSearch)
+    val focus = LocalFocusManager.current
+    // A tap on nothing in particular puts the keyboard away, and the empty field with it.
+    val dismissSearch by rememberUpdatedState {
+        if (searching) {
+            focus.clearFocus()
+            if (state.query.isBlank()) closeSearch()
+        }
+    }
 
-    Box(modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+    // The search looks through whichever tab is showing.
+    val query = state.query.trim()
+    val shownDownloads = if (query.isEmpty()) downloads else downloads.filter { it.metadata.showTitle.contains(query, ignoreCase = true) }
+    val shownHistory = if (query.isEmpty()) history else history.filter { it.showTitle.contains(query, ignoreCase = true) }
+
+    // Each list keeps its own place, so looking at one does not move another.
+    val grids = WatchStatus.entries.associateWith { key(it) { rememberLazyGridState() } }
+
+    val snackbar = remember { SnackbarHostState() }
+    val undoLabel = stringResource(R.string.action_undo)
+    val removedDownload = stringResource(R.string.download_removed)
+    val removedHistory = stringResource(R.string.history_removed)
+    fun offerUndo(message: String, undo: () -> Unit) {
+        snackbar.currentSnackbarData?.dismiss()
+        scope.launch {
+            val result = snackbar.showSnackbar(message, actionLabel = undoLabel, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) undo()
+        }
+    }
+
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var confirmRemoveAll by rememberSaveable { mutableStateOf(false) }
+    val active = downloads.filter { !it.completed }
+    val running = active.filter { it.state != Download.STATE_STOPPED && it.state != Download.STATE_FAILED }
+    val paused = active.filter { it.state == Download.STATE_STOPPED }
+    val actions = when (pagerState.currentPage) {
+        PageLists -> if (state.signedIn) listOf(LibraryAction(stringResource(R.string.library_sync), R.drawable.ic_retry, onRefresh)) else emptyList()
+        PageHistory -> if (history.isEmpty()) {
+            emptyList()
+        } else {
+            listOf(LibraryAction(stringResource(R.string.history_clear), R.drawable.ic_trash) { confirmClear = true })
+        }
+        else -> buildList {
+            if (running.isNotEmpty()) {
+                add(LibraryAction(stringResource(R.string.download_pause_all), R.drawable.ic_pause) { running.forEach { onPauseDownload(it.id, true) } })
+            } else if (paused.isNotEmpty()) {
+                add(LibraryAction(stringResource(R.string.download_resume_all), R.drawable.ic_play) { paused.forEach { onPauseDownload(it.id, false) } })
+            }
+            add(LibraryAction(stringResource(R.string.download_settings), R.drawable.ic_settings, onDownloadSettings))
+            if (downloads.isNotEmpty()) {
+                add(LibraryAction(stringResource(R.string.downloads_remove_all), R.drawable.ic_trash) { confirmRemoveAll = true })
+            }
+        }
+    }
+
+    Box(
+        modifier.fillMaxSize().background(c.bg).statusBarsPadding().pointerInput(Unit) { detectTapGestures { dismissSearch() } },
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Column(Modifier.contentWidth(max = 900.dp).fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection).clearFocusOnScroll(LocalFocusManager.current)) {
             Enter(delayMs = 0, enabled = intro, modifier = Modifier) {
                 // The search action shares its bounds with the field, so it grows into place instead of being replaced.
@@ -200,13 +286,11 @@ internal fun LibraryContent(
                             query = state.query,
                             latest = currentQuery,
                             onQueryChange = onSearch,
-                            onClose = closeSearch,
                             fieldModifier = searchBounds,
                         )
                     } else {
                         LibraryTopBar(
-                            sort = state.sort,
-                            onSortChange = onSelectSort,
+                            actions = actions,
                             onSearch = { searching = true },
                             searchModifier = searchBounds,
                             scrollBehavior = scrollBehavior,
@@ -218,7 +302,10 @@ internal fun LibraryContent(
                 PagerTabs(
                     labels = tabLabels,
                     position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-                    onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+                    onSelect = {
+                        dismissSearch()
+                        scope.launch { pagerState.animateScrollToPage(it) }
+                    },
                 )
             }
 
@@ -239,6 +326,7 @@ internal fun LibraryContent(
                             YozoraPullToRefresh(refreshing = state.refreshing, onRefresh = onRefresh) {
                                 ListsPage(
                                     state = state,
+                                    grid = grids.getValue(state.status),
                                     intro = intro,
                                     onSelectStatus = onSelectStatus,
                                     onOpenTitle = onOpenTitle,
@@ -248,15 +336,35 @@ internal fun LibraryContent(
                             }
                         }
                     }
-                    PageHistory -> EmptyState(
-                        title = stringResource(R.string.library_nothing_title),
-                        body = stringResource(R.string.library_history_empty),
-                        modifier = Modifier.padding(top = 80.dp),
+                    PageHistory -> if (shownHistory.isEmpty()) {
+                        EmptyState(
+                            title = stringResource(R.string.library_nothing_title),
+                            body = stringResource(R.string.library_history_empty),
+                            modifier = Modifier.padding(top = 80.dp),
+                        )
+                    } else {
+                        HistoryPage(shownHistory, onResume) { entry ->
+                            onRemoveHistory(entry)
+                            offerUndo(removedHistory) { onRestoreHistory(entry) }
+                        }
+                    }
+                    else -> DownloadsPage(
+                        shownDownloads,
+                        DownloadActions(
+                            onPlayDownload,
+                            { id ->
+                                onRemoveDownload(id)
+                                offerUndo(removedDownload) { onUndoRemoveDownload(id) }
+                            },
+                            onPauseDownload,
+                            onRetryDownload,
+                        ),
                     )
-                    else -> DownloadsPage(downloads, DownloadActions(onPlayDownload, onRemoveDownload, onPauseDownload, onRetryDownload), onDownloadSettings)
                 }
             }
         }
+
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
 
         // Only a completely empty library gets the button; an empty list just says so.
         if (state.signedIn && state.loaded && !state.failed && state.total == 0 && pagerState.currentPage == PageLists) {
@@ -266,28 +374,44 @@ internal fun LibraryContent(
             )
         }
     }
+
+    if (confirmClear) {
+        ConfirmDialog(
+            title = stringResource(R.string.history_clear_title),
+            confirm = stringResource(R.string.history_clear),
+            onConfirm = onClearHistory,
+            onDismiss = { confirmClear = false },
+        )
+    }
+    if (confirmRemoveAll) {
+        ConfirmDialog(
+            title = stringResource(R.string.downloads_confirm_title),
+            confirm = stringResource(R.string.downloads_confirm),
+            onConfirm = onRemoveAllDownloads,
+            onDismiss = { confirmRemoveAll = false },
+        )
+    }
 }
 
 @Composable
-private fun DownloadsPage(downloads: List<AnimeDownloadRecord>, actions: DownloadActions, onSettings: () -> Unit) {
+private fun DownloadsPage(downloads: List<AnimeDownloadRecord>, actions: DownloadActions) {
     if (downloads.isEmpty()) {
         EmptyState(
             title = stringResource(R.string.library_nothing_title),
             body = stringResource(R.string.library_downloads_empty),
             modifier = Modifier.padding(top = 80.dp),
-            actionLabel = stringResource(R.string.download_settings),
-            onAction = onSettings,
         )
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
-        DownloadList(downloads, actions, onSettings = onSettings)
+        DownloadList(downloads, actions)
     }
 }
 
 @Composable
 private fun ListsPage(
     state: LibraryUiState,
+    grid: LazyGridState,
     intro: Boolean,
     onSelectStatus: (WatchStatus) -> Unit,
     onOpenTitle: (Long) -> Unit,
@@ -295,6 +419,7 @@ private fun ListsPage(
     onRetry: () -> Unit,
 ) {
     LazyVerticalGrid(
+        state = grid,
         columns = MinColumns(minCellWidth = 150.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = Space.Page, end = Space.Page, top = 14.dp, bottom = Space.ScreenBottom),
@@ -391,5 +516,5 @@ private fun LibraryEntry.meta(): String {
 @Preview(showBackground = true, backgroundColor = 0xFF0B0B0A, widthDp = 390, heightDp = 844)
 @Composable
 private fun LibraryEmptyPreview() {
-    YozoraTheme { LibraryContent(LibraryUiState(loaded = true), {}, {}, {}, {}, {}, {}, {}) }
+    YozoraTheme { LibraryContent(LibraryUiState(loaded = true), {}, {}, {}, {}, {}, {}) }
 }

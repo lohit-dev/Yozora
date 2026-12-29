@@ -22,6 +22,12 @@ class AnimeDownloadsViewModel @Inject constructor(
 
     fun removeDownload(id: String) = repository.remove(id)
 
+    fun removeLater(id: String) = repository.removeLater(id)
+
+    fun undoRemove(id: String) = repository.undoRemove(id)
+
+    fun removeAll() = repository.removeAll()
+
     fun setPaused(id: String, paused: Boolean) = repository.setPaused(id, paused)
 
     fun retry(record: AnimeDownloadRecord) = repository.retry(record)

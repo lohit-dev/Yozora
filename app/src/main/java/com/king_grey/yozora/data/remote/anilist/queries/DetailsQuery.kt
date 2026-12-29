@@ -7,6 +7,7 @@ query Details($id: Int) {
     id format status episodes duration source seasonYear averageScore genres siteUrl
     description(asHtml: false)
     title { romaji english }
+    synonyms
     coverImage { large extraLarge }
     nextAiringEpisode { episode airingAt }
     studios(isMain: true) { nodes { name } }
@@ -24,6 +25,22 @@ query Details($id: Int) {
       }
     }
     recommendations(sort: RATING_DESC, perPage: 30) {
+      nodes {
+        rating
+        mediaRecommendation { id format averageScore duration genres title { romaji english } coverImage { large extraLarge } }
+      }
+    }
+  }
+}
+""".trimIndent()
+
+/** One page of "more like this", past what [DetailsQuery] brought. */
+val SimilarQuery: String = $$"""
+query Similar($id: Int, $page: Int) {
+  Media(id: $id, type: ANIME) {
+    genres
+    recommendations(sort: RATING_DESC, page: $page, perPage: 25) {
+      pageInfo { hasNextPage }
       nodes {
         rating
         mediaRecommendation { id format averageScore duration genres title { romaji english } coverImage { large extraLarge } }

@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.home
 
+import com.king_grey.yozora.ui.components.rememberAskToNotify
+import com.king_grey.yozora.data.models.AiringEpisode
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -82,6 +84,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val askToNotify = rememberAskToNotify()
     val feed = state.feed
     val c = Yozora.colors
     // Saved with the screen, like its scroll position: coming back to the tab must not play the entrance again.
@@ -134,6 +137,10 @@ fun HomeScreen(
                     pastHero = pastHero,
                     zone = viewModel.zone,
                     onRefresh = viewModel::refresh,
+                    onToggleReminder = { episode ->
+                        if (episode.id !in state.reminders) askToNotify()
+                        viewModel.toggleReminder(episode)
+                    },
                     onOpenTitle = onOpenTitle,
                     onOpenProfile = onOpenProfile,
                     onOpenLibrary = onOpenLibrary,
@@ -159,6 +166,7 @@ private fun HomeContent(
     pastHero: Boolean,
     zone: ZoneId,
     onRefresh: () -> Unit,
+    onToggleReminder: (AiringEpisode) -> Unit,
     onOpenTitle: (Long) -> Unit,
     onOpenProfile: () -> Unit,
     onOpenLibrary: () -> Unit,
@@ -183,14 +191,14 @@ private fun HomeContent(
                     autoAdvance = !pastHero,
                 )
             }
-            if (feed.continueWatching.isNotEmpty()) {
+            if (state.continueWatching.isNotEmpty()) {
                 section("continue", intro, 0, Modifier.padding(top = Space.Header)) {
                     SectionHeader(
                         title = stringResource(R.string.home_continue_watching),
                         actionLabel = stringResource(R.string.home_see_all),
                         onAction = onOpenLibrary,
                     )
-                    ContinueShelf(feed.continueWatching, onOpenTitle, Modifier.padding(top = Space.Header))
+                    ContinueShelf(state.continueWatching, onOpenTitle, Modifier.padding(top = Space.Header))
                 }
             }
             section("trending", intro, 1, Modifier.padding(top = Space.Section)) {
@@ -208,7 +216,7 @@ private fun HomeContent(
                         actionLabel = stringResource(R.string.home_airing_link),
                         onAction = onOpenAiring,
                     )
-                    AiringTodayRows(state.airingToday, state.now, zone, onOpenTitle, Modifier)
+                    AiringTodayRows(state.airingToday, state.now, zone, state.reminders, onToggleReminder, onOpenTitle, Modifier)
                 }
             }
             section("because", intro, 3, Modifier.padding(top = Space.Section)) {

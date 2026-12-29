@@ -1,5 +1,14 @@
 package com.king_grey.yozora.ui.titles
 
+import com.king_grey.yozora.data.repositories.CatalogRepository
+import com.king_grey.yozora.data.models.CatalogSource
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -67,19 +76,37 @@ enum class TitleList(val key: String) {
     }
 }
 
-data class TitleListState(val items: List<HomeTitle> = emptyList(), val loading: Boolean = true, val failed: Boolean = false)
+data class TitleListState(
+    val items: List<HomeTitle> = emptyList(),
+    val loading: Boolean = true,
+    val failed: Boolean = false,
+    /** "More like this" goes on; the other shelves are whole. */
+    val hasMore: Boolean = false,
+    val loadingMore: Boolean = false,
+    val moreFailed: Boolean = false,
+)
 
-/** One shelf, whole. It asks for the same show or character the shelf came from, so the grid is the shelf with nothing cut. */
+/**
+ * One shelf, whole. "More like this" then keeps going: further recommendations, and once AniList has no more,
+ * popular shows of the same genre.
+ */
 @HiltViewModel
 class TitleListViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val details: DetailsRepository,
+    private val catalog: CatalogRepository,
 ) : ViewModel() {
     val kind: TitleList = TitleList.parse(savedState.get<String>("kind"))
     private val id: Long = savedState.get<Long>("id") ?: 0L
 
     private val _state = MutableStateFlow(TitleListState())
     val state: StateFlow<TitleListState> = _state
+
+    private var recommendationPage = 1
+    private var genrePage = 1
+    private var genre: String? = null
+    /** Set once recommendations have run out. */
+    private var byGenre = false
 
     init {
         load()
@@ -94,9 +121,50 @@ class TitleListViewModel @Inject constructor(
                     TitleList.Similar -> details.details(id).similar
                     TitleList.Appears -> details.character(id).appearsIn
                 }
-                TitleListState(items, loading = false)
+                TitleListState(items, loading = false, hasMore = kind == TitleList.Similar)
             } catch (_: IOException) {
                 TitleListState(loading = false, failed = true)
+            }
+        }
+    }
+
+    fun loadMore() {
+        val current = _state.value
+        if (!current.hasMore || current.loadingMore) return
+        _state.value = current.copy(loadingMore = true, moreFailed = false)
+        viewModelScope.launch {
+            _state.value = try {
+                val seen = current.items.mapTo(hashSetOf(id)) { it.id }
+                var fresh = emptyList<HomeTitle>()
+                var more = true
+                // A page of nothing new is not the end: ask for the next, a few times over.
+                var tries = 0
+                while (fresh.isEmpty() && more && tries < 5) {
+                    tries++
+                    val items = if (!byGenre) {
+                        val page = details.similar(id, recommendationPage)
+                        recommendationPage++
+                        genre = page.genres.firstOrNull()
+                        if (!page.hasNext) byGenre = true
+                        more = page.hasNext || genre != null
+                        page.items
+                    } else {
+                        val name = genre
+                        if (name == null) {
+                            more = false
+                            emptyList()
+                        } else {
+                            val page = catalog.page(CatalogSource.Genre(name), null, genrePage)
+                            genrePage++
+                            more = page.hasNext
+                            page.items
+                        }
+                    }
+                    fresh = items.filter { seen.add(it.id) }
+                }
+                current.copy(items = current.items + fresh, hasMore = more, loadingMore = false, moreFailed = false)
+            } catch (_: IOException) {
+                current.copy(loadingMore = false, moreFailed = true)
             }
         }
     }
@@ -128,17 +196,28 @@ fun TitleListScreen(
             SurfaceIconButton(R.drawable.ic_back, stringResource(R.string.back), onBack, size = 44.dp, iconSize = 24.dp)
             Column {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
-                if (state.items.isNotEmpty()) {
+                if (state.items.isNotEmpty() && viewModel.kind != TitleList.Similar) {
                     Text(pluralStringResource(R.plurals.title_list_count, state.items.size, state.items.size), style = MaterialTheme.typography.bodySmall, color = c.text2)
                 }
             }
         }
-        Crossfade(targetState = state, modifier = Modifier.weight(1f), animationSpec = tween(Motion.Medium, easing = Motion.Standard), label = "titleList") { shown ->
+        // Asks for the next page a couple of rows before the end.
+        val nearEnd by remember {
+            derivedStateOf {
+                val info = grid.layoutInfo
+                (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 9
+            }
+        }
+        LaunchedEffect(nearEnd, state.items.size, state.hasMore) {
+            if (nearEnd && state.hasMore && !state.moreFailed && !state.loading) viewModel.loadMore()
+        }
+        // Faded between states of the page, not on every page of results, which would start the grid again.
+        Crossfade(targetState = state.loading to state.failed, modifier = Modifier.weight(1f), animationSpec = tween(Motion.Medium, easing = Motion.Standard), label = "titleList") { (loading, failed) ->
             when {
-                shown.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(28.dp), color = c.text2, strokeWidth = 2.dp)
                 }
-                shown.failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(
                         title = stringResource(R.string.search_error_title),
                         body = stringResource(R.string.see_all_error_body),
@@ -154,8 +233,21 @@ fun TitleListScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    items(shown.items, key = { it.id }, contentType = { "title" }) { item ->
+                    items(state.items, key = { it.id }, contentType = { "title" }) { item ->
                         PosterCard(cover = item.cover, title = item.title, meta = item.meta, onClick = { onOpenTitle(item.id) })
+                    }
+                    if (state.loadingMore || state.moreFailed) {
+                        item(key = "footer", span = { GridItemSpan(maxLineSpan) }, contentType = "footer") {
+                            Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
+                                if (state.moreFailed) {
+                                    TextButton(onClick = viewModel::loadMore) {
+                                        Text(stringResource(R.string.see_all_more_failed), style = MaterialTheme.typography.labelLarge, color = c.text)
+                                    }
+                                } else {
+                                    CircularProgressIndicator(Modifier.size(24.dp), color = c.text2, strokeWidth = 2.dp)
+                                }
+                            }
+                        }
                     }
                 }
             }

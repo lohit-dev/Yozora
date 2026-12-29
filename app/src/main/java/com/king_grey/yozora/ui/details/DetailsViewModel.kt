@@ -108,7 +108,7 @@ class DetailsViewModel @Inject constructor(
             posterColors = posterColors,
             friends = friends,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailsUiState())
+    }.stateIn(viewModelScope, SharingStarted.Lazily, DetailsUiState())
 
     /** Asks AniList again, for the retry button. */
     fun retry() {

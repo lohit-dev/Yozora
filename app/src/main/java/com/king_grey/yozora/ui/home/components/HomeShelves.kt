@@ -114,7 +114,9 @@ fun ContinueShelf(
                 // The episode's own picture when there is one, the poster only when there is not.
                 cover = entry.still ?: entry.cover,
                 title = entry.title,
-                meta = if (entry.episodeMinutes != null) {
+                meta = if (entry.resuming) {
+                    stringResource(R.string.home_resume_episode, entry.episode)
+                } else if (entry.episodeMinutes != null) {
                     stringResource(R.string.home_next_episode_minutes, entry.episode, entry.episodeMinutes)
                 } else {
                     stringResource(R.string.home_next_episode, entry.episode)

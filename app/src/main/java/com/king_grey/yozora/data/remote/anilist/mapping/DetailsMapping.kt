@@ -53,6 +53,7 @@ fun DetailsMedia.toDetails(): TitleDetails? {
         cast = characters?.edges.orEmpty().mapNotNull { it.toCastMember() },
         related = relations?.edges.orEmpty().toRelated(),
         similar = recommendations?.nodes.orEmpty().toRecommended(owned = emptySet()),
+        names = (listOfNotNull(title.english, title.romaji) + synonyms).map(String::trim).filter(String::isNotEmpty).distinct(),
     )
 }
 

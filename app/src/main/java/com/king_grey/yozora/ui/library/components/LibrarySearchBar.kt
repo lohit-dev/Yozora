@@ -11,20 +11,18 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
-import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.components.YozoraSearchField
 import com.king_grey.yozora.ui.theme.Space
 
 /**
- * The same field as Search's, with a back arrow in front of it, in the place of the title bar. The matches show in the
- * grid under it as the user types, so there is no second screen. Back closes it and clears the filter.
+ * The same field as Search's, in the place of the title bar. The matches show under it as the user types, so there is
+ * no second screen. The system's Back, or a tap elsewhere while it is empty, closes it.
  */
 @Composable
 fun LibrarySearchBar(
     query: String,
     latest: () -> String,
     onQueryChange: (String) -> Unit,
-    onClose: () -> Unit,
     fieldModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
 ) {
@@ -34,7 +32,6 @@ fun LibrarySearchBar(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SurfaceIconButton(R.drawable.ic_back, stringResource(R.string.library_search_close), onClose, size = 44.dp, iconSize = 24.dp)
         YozoraSearchField(
             query = query,
             latest = latest,
