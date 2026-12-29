@@ -20,8 +20,7 @@ private val Fonts = listOf(
     "Geist" to "OFL-Geist.txt",
     "Geist Mono" to "OFL-Geist-Mono.txt",
     "Inter" to "OFL-Inter.txt",
-    "Roboto" to "OFL-Roboto.txt",
-    "Roboto Mono" to "OFL-Roboto-Mono.txt",
+    "Source Serif 4" to "OFL-Source-Serif-4.txt",
     "Shippori Mincho" to "OFL-Shippori-Mincho.txt",
     "Anton" to "OFL-Anton.txt",
 )

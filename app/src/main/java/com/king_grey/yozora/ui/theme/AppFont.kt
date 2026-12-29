@@ -19,5 +19,5 @@ enum class AppFont(
     System("System", "Your phone's font, the default", FontFamily.Default, FontFamily.Default, monoFeatures = "tnum"),
     Geist("Geist", "Yozora's own", YozoraFonts.Geist, YozoraFonts.GeistMono),
     Inter("Inter", "Neutral and open", YozoraFonts.Inter, YozoraFonts.Inter, monoFeatures = "tnum"),
-    Roboto("Roboto", "Android's own", YozoraFonts.Roboto, YozoraFonts.RobotoMono),
+    SourceSerif4("Source Serif 4", "Classic serif", YozoraFonts.SourceSerif4, YozoraFonts.SourceSerif4, monoFeatures = "tnum"),
 }

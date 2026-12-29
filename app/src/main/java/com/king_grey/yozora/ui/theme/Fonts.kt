@@ -46,17 +46,14 @@ object YozoraFonts {
         variable(R.font.inter, FontWeight.SemiBold),
     )
 
-    /** Roboto, the Android system face, for the same comparison. One variable file. */
-    val Roboto = FontFamily(
-        variable(R.font.roboto, FontWeight.Normal),
-        variable(R.font.roboto, FontWeight.Medium),
-        variable(R.font.roboto, FontWeight.SemiBold),
-    )
-
-    /** Roboto Mono, the numbers face that goes with Roboto. */
-    val RobotoMono = FontFamily(
-        variable(R.font.roboto_mono, FontWeight.Normal),
-        variable(R.font.roboto_mono, FontWeight.Medium),
+    /** Source Serif 4, classic serif face. Variable font. */
+    val SourceSerif4 = FontFamily(
+        variable(R.font.source_serif_4, FontWeight.Normal),
+        variable(R.font.source_serif_4, FontWeight.Medium),
+        variable(R.font.source_serif_4, FontWeight.SemiBold),
+        variable(R.font.source_serif_4_italic, FontWeight.Normal, FontStyle.Italic),
+        variable(R.font.source_serif_4_italic, FontWeight.Medium, FontStyle.Italic),
+        variable(R.font.source_serif_4_italic, FontWeight.SemiBold, FontStyle.Italic),
     )
 
     /** Quiet, literary moments: the end-of-Home card, empty states. */

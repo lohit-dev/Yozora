@@ -97,8 +97,8 @@ contrast in `PaletteContrastTest`.
 
 | Font | Use |
 | --- | --- |
-| System (default), Geist, Inter, Roboto | Text, picked in Settings |
-| Geist Mono, Roboto Mono | Numbers, timers, episode counters |
+| System (default), Geist, Inter, Source Serif 4 | Text, picked in Settings |
+| Geist Mono | Numbers, timers, episode counters |
 | Shippori Mincho | Wordmark and quiet moments |
 | Anton | Outlined rank numerals |
 
