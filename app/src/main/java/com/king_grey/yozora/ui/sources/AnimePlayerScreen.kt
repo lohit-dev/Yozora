@@ -1,6 +1,5 @@
 package com.king_grey.yozora.ui.sources
 
-import android.text.SpannableStringBuilder
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -12,6 +11,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.provider.Settings
 import android.text.Layout
+import android.text.SpannableStringBuilder
 import android.util.TypedValue
 import android.view.View
 import android.view.WindowManager
@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
@@ -126,8 +127,10 @@ import com.king_grey.yozora.ui.player.SeekFlash
 import com.king_grey.yozora.ui.player.Segments
 import com.king_grey.yozora.ui.player.SidePanel
 import com.king_grey.yozora.ui.player.SkipButton
+import com.king_grey.yozora.ui.player.SpeedChoices
 import com.king_grey.yozora.ui.player.Times
 import com.king_grey.yozora.ui.player.Transport
+import com.king_grey.yozora.ui.player.UnlockButton
 import com.king_grey.yozora.ui.player.cutoutSide
 import com.king_grey.yozora.ui.player.enterPlayerPip
 import kotlinx.coroutines.delay
@@ -138,7 +141,7 @@ import kotlin.math.roundToInt
 
 private enum class Panel { Episodes, Tracks, Playback }
 
-private val Speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+private val Speeds = listOf(0.5f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
 
 private val ParsingErrors = setOf(
     PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
@@ -204,14 +207,13 @@ fun AnimePlayerScreen(
     var tracks by remember(player) { mutableStateOf(Tracks.EMPTY) }
     var cues by remember(player) { mutableStateOf(emptyList<Cue>()) }
     var subtitlesOff by remember(player) { mutableStateOf(false) }
-    // Track types where a particular track was picked, rather than left automatic.
-    var chosen by remember(player) { mutableStateOf(emptySet<Int>()) }
     var position by remember(player) { mutableLongStateOf(savedPosition) }
     var duration by remember(player) { mutableLongStateOf(0L) }
     var buffered by remember(player) { mutableLongStateOf(0L) }
 
     var controls by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf<Panel?>(null) }
+    var speedMenu by remember { mutableStateOf(false) }
     var locked by rememberSaveable { mutableStateOf(false) }
     var unlockShown by remember { mutableStateOf(false) }
     var scrub by remember { mutableStateOf<Float?>(null) }
@@ -249,8 +251,15 @@ fun AnimePlayerScreen(
                 }
             }
 
+            // The order lines came on screen, to tell a sign that is staying up from what is being said.
+            private val since = HashMap<String, Int>()
+            private var order = 0
+
             override fun onCues(cueGroup: CueGroup) {
-                cues = cueGroup.cues
+                val texts = cueGroup.cues.mapNotNull { it.text?.toString() }
+                since.keys.retainAll(texts.toSet())
+                texts.forEach { text -> since.getOrPut(text) { ++order } }
+                cues = arrange(cueGroup.cues, since)
             }
 
             override fun onTracksChanged(value: Tracks) {
@@ -322,11 +331,14 @@ fun AnimePlayerScreen(
             readout = null
         }
     }
-    LaunchedEffect(controls, playing, scrub, panel, touched) {
-        if (controls && playing && scrub == null && panel == null) {
+    LaunchedEffect(controls, playing, scrub, panel, speedMenu, touched) {
+        if (controls && playing && scrub == null && panel == null && !speedMenu) {
             delay(3500)
             controls = false
         }
+    }
+    LaunchedEffect(controls) {
+        if (!controls) speedMenu = false
     }
     LaunchedEffect(flash) {
         if (flash != 0) {
@@ -441,13 +453,13 @@ fun AnimePlayerScreen(
                 it.resizeMode = fill
             },
         )
-        val lift by animateDpAsState(if (controls && !locked && panel == null && !inPip) 128.dp else 0.dp, label = "subtitles")
+        val lift by animateDpAsState(if (controls && !locked && panel == null && !inPip) 96.dp else 0.dp, label = "subtitles")
         AndroidView(
             modifier = Modifier.fillMaxSize().padding(bottom = lift),
             factory = { viewContext -> SubtitleView(viewContext) },
             update = {
                 it.applySubtitleSettings(settings, small = inPip, lifted = lift > 0.dp)
-                it.setCues(cues.map(Cue::atBottom).stacked())
+                it.setCues(cues)
             },
         )
         if (inPip) return@Box
@@ -544,6 +556,10 @@ fun AnimePlayerScreen(
             ) {
                 Column(Modifier.align(Alignment.TopCenter).padding(horizontal = side)) {
                     PlayerTopBar(showTitle ?: title, title.takeIf { showTitle != null }, leave) {
+                        BareIcon(R.drawable.ic_subs, stringResource(R.string.player_tracks), { panel = Panel.Tracks })
+                        if (episodes.isNotEmpty()) {
+                            BareIcon(R.drawable.ic_episodes, stringResource(R.string.details_episodes_title), { panel = Panel.Episodes })
+                        }
                         BareIcon(R.drawable.ic_lock, stringResource(R.string.player_lock), {
                             locked = true
                             unlockShown = true
@@ -551,17 +567,37 @@ fun AnimePlayerScreen(
                         if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true) {
                             BareIcon(R.drawable.ic_pip, stringResource(R.string.player_pip), { activity.enterPlayerPip(playing) })
                         }
+                        // Picture size and quality.
+                        BareIcon(R.drawable.ic_more, stringResource(R.string.player_playback), { panel = Panel.Playback })
                     }
                 }
                 // Centred on the picture itself, not on what the cutout leaves.
                 if (!failed && !loadingEpisode && playbackState != Player.STATE_BUFFERING && scrub == null) {
                     Transport(playing && !ended, ::toggle, { seekBy(-10) }, { seekBy(10) }, Modifier.align(Alignment.Center))
                 }
-                // One margin for the times, the slider and the row under it, and equal cells in that row.
-                Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = side + 24.dp).padding(bottom = 8.dp)) {
+                // Everything about time sits on the slider, under the right thumb; nothing is below it.
+                Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = side + 24.dp).padding(bottom = 12.dp)) {
                     val shown = scrub?.let { (it * duration).toLong() } ?: position
                     val jump = if (scrub != null) "  " + signedTime(shown - position) else ""
-                    Times(formatPlayerTime(shown) + jump, formatPlayerTime(duration))
+                    AnimatedVisibility(speedMenu, Modifier.align(Alignment.End), enter = fadeIn(), exit = fadeOut()) {
+                        SpeedChoices(Speeds, speed, ::speedLabel) {
+                            speed = it
+                            player.setPlaybackSpeed(it)
+                            speedMenu = false
+                            touched++
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Times(formatPlayerTime(shown) + jump, formatPlayerTime(duration))
+                        Spacer(Modifier.weight(1f))
+                        PlayerAction(R.drawable.ic_speed, speedLabel(speed)) { speedMenu = !speedMenu }
+                        if (next != null) {
+                            PlayerAction(R.drawable.ic_skip, stringResource(R.string.player_next_short)) { onPlayEpisode(next) }
+                        }
+                        if (settings.isOn(Toggle.SkipIntros)) {
+                            SkipButton(stringResource(R.string.player_skip_85), { seekBy(85) })
+                        }
+                    }
                     SeekBar(
                         fraction = scrub ?: fraction(position, duration),
                         buffered = fraction(buffered, duration),
@@ -578,23 +614,6 @@ fun AnimePlayerScreen(
                             touched++
                         },
                     )
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val cell = Modifier.weight(1f)
-                        PlayerAction(R.drawable.ic_subs, stringResource(R.string.player_subs_short), cell) { panel = Panel.Tracks }
-                        if (episodes.isNotEmpty()) {
-                            PlayerAction(R.drawable.ic_episodes, stringResource(R.string.details_episodes_title), cell) { panel = Panel.Episodes }
-                        }
-                        // Speed, picture size and quality.
-                        PlayerAction(R.drawable.ic_speed, stringResource(R.string.player_playback), cell) { panel = Panel.Playback }
-                        if (settings.isOn(Toggle.SkipIntros)) {
-                            Box(cell, contentAlignment = Alignment.Center) {
-                                SkipButton(stringResource(R.string.player_skip_85), { seekBy(85) })
-                            }
-                        }
-                        if (next != null) {
-                            PlayerAction(R.drawable.ic_skip, stringResource(R.string.player_next_short), cell) { onPlayEpisode(next) }
-                        }
-                    }
                 }
             }
         }
@@ -603,14 +622,14 @@ fun AnimePlayerScreen(
             LoadingIndicator(Modifier.align(Alignment.Center).size(72.dp), color = OnVideo)
         }
 
-        // Only shows after a tap, so unlocking takes two deliberate touches.
+        // Only shows after a tap, so unlocking takes two deliberate touches. At the top, clear of the subtitles.
         AnimatedVisibility(
             locked && unlockShown,
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+            Modifier.align(Alignment.TopCenter).padding(top = 24.dp),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            PlayerAction(R.drawable.ic_unlock, stringResource(R.string.player_unlock)) {
+            UnlockButton {
                 locked = false
                 unlockShown = false
                 controls = true
@@ -642,7 +661,7 @@ fun AnimePlayerScreen(
                         Button(
                             onClick = { onSelectVideo(other) },
                             colors = ButtonDefaults.buttonColors(containerColor = OnVideo, contentColor = Color.Black),
-                        ) { Text(stringResource(R.string.player_try, other.qualityWithServer()), maxLines = 1) }
+                        ) { Text(stringResource(R.string.player_try_other), maxLines = 1) }
                     }
                     TextButton(onClick = {
                         if (episodeError != null && next != null) {
@@ -679,57 +698,34 @@ fun AnimePlayerScreen(
                     }
                 }
 
-                Panel.Tracks -> SidePanel(stringResource(R.string.player_tracks), 420.dp, close) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            PanelScroll {
-                                PanelLabel(stringResource(R.string.player_audio))
-                                PanelNote(video.playerAudioSummary())
-                                PanelChoice(stringResource(R.string.player_automatic), C.TRACK_TYPE_AUDIO !in chosen) {
-                                    player.automatic(C.TRACK_TYPE_AUDIO)
-                                    chosen = chosen - C.TRACK_TYPE_AUDIO
-                                }
-                                TrackChoices(tracks, C.TRACK_TYPE_AUDIO, enabled = C.TRACK_TYPE_AUDIO in chosen) { choice ->
-                                    player.choose(C.TRACK_TYPE_AUDIO, choice)
-                                    chosen = chosen + C.TRACK_TYPE_AUDIO
-                                }
+                Panel.Tracks -> SidePanel(stringResource(R.string.player_tracks), 340.dp, close) {
+                    PanelScroll {
+                        val subtitled = tracks.supported(C.TRACK_TYPE_TEXT) > 0
+                        PanelLabel(stringResource(R.string.settings_subtitles))
+                        if (subtitled) {
+                            PanelChoice(stringResource(R.string.player_off), subtitlesOff) {
+                                subtitlesOff = true
+                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                                    .build()
                             }
+                            TrackChoices(tracks, C.TRACK_TYPE_TEXT, enabled = !subtitlesOff) { choice ->
+                                subtitlesOff = false
+                                player.choose(C.TRACK_TYPE_TEXT, choice)
+                            }
+                        } else {
+                            PanelNote(stringResource(if (video.hasBurnedSubtitles()) R.string.player_subs_burned else R.string.player_subs_none))
                         }
-                        Column(Modifier.weight(1f)) {
-                            PanelScroll {
-                                PanelLabel(stringResource(R.string.settings_subtitles))
-                                PanelNote(video.playerSubtitleSummary())
-                                PanelChoice(
-                                    stringResource(R.string.player_automatic),
-                                    !subtitlesOff && C.TRACK_TYPE_TEXT !in chosen,
-                                ) {
-                                    subtitlesOff = false
-                                    player.automatic(C.TRACK_TYPE_TEXT)
-                                    chosen = chosen - C.TRACK_TYPE_TEXT
-                                }
-                                TrackChoices(tracks, C.TRACK_TYPE_TEXT, enabled = !subtitlesOff && C.TRACK_TYPE_TEXT in chosen) { choice ->
-                                    subtitlesOff = false
-                                    player.choose(C.TRACK_TYPE_TEXT, choice)
-                                    chosen = chosen + C.TRACK_TYPE_TEXT
-                                }
-                                PanelChoice(stringResource(R.string.player_off), subtitlesOff) {
-                                    subtitlesOff = true
-                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                                        .build()
-                                }
-                            }
+                        // One audio track is nothing to choose between.
+                        if (tracks.supported(C.TRACK_TYPE_AUDIO) > 1) {
+                            PanelLabel(stringResource(R.string.player_audio))
+                            TrackChoices(tracks, C.TRACK_TYPE_AUDIO, enabled = true) { player.choose(C.TRACK_TYPE_AUDIO, it) }
                         }
                     }
                 }
 
                 Panel.Playback -> SidePanel(stringResource(R.string.player_playback), 360.dp, close) {
                     PanelScroll {
-                        PanelLabel(stringResource(R.string.player_speed))
-                        Segments(Speeds.map(::speedLabel), Speeds.indexOf(speed)) {
-                            speed = Speeds[it]
-                            player.setPlaybackSpeed(speed)
-                        }
                         PanelLabel(stringResource(R.string.player_picture))
                         val modes = listOf(
                             AspectRatioFrameLayout.RESIZE_MODE_FIT,
@@ -804,46 +800,65 @@ private fun AudioManager.setVolume(level: Float) {
     setStreamVolume(AudioManager.STREAM_MUSIC, (level * getStreamMaxVolume(AudioManager.STREAM_MUSIC)).roundToInt(), 0)
 }
 
-/**
- * Puts a line of dialogue where the Position setting says, whatever place its file asked for. Text placed at
- * the top, such as a translated sign, and picture subtitles are left where they are.
- */
-@androidx.annotation.OptIn(UnstableApi::class)
-private fun Cue.atBottom(): Cue {
-    val top = (lineType == Cue.LINE_TYPE_FRACTION && line != Cue.DIMEN_UNSET && line < 0.4f) ||
-        (lineType == Cue.LINE_TYPE_NUMBER && line >= 0f && line < 4f)
-    if (text == null || top) return this
-    return buildUpon()
-        .setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET)
-        .setLineAnchor(Cue.TYPE_UNSET)
-        .setPosition(Cue.DIMEN_UNSET)
-        .setPositionAnchor(Cue.TYPE_UNSET)
-        .setSize(Cue.DIMEN_UNSET)
-        .setTextAlignment(Layout.Alignment.ALIGN_CENTER)
-        .build()
+/** A sign or a song rather than someone talking: bracketed, all capitals, Japanese writing or a music note. */
+private fun looksLikeSign(text: String): Boolean {
+    val line = text.trim()
+    val letters = line.filter(Char::isLetter)
+    val japanese = letters.count { it in '\u3040'..'\u30FF' || it in '\u4E00'..'\u9FFF' }
+    return (line.startsWith('[') && line.endsWith(']')) ||
+        (line.startsWith('(') && line.endsWith(')')) ||
+        line.startsWith('\u266A') ||
+        japanese * 2 > letters.length ||
+        (letters.length > 1 && letters.all(Char::isUpperCase))
 }
 
+/** Whether the subtitle file placed this text in the top part of the picture. */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun Cue.isTop(): Boolean = (lineType == Cue.LINE_TYPE_FRACTION && line != Cue.DIMEN_UNSET && line < 0.4f) ||
+    (lineType == Cue.LINE_TYPE_NUMBER && line >= 0f && line < 4f)
+
 /**
- * Text cues that would land on the same spot, such as a sign and a line of dialogue at once, become one cue
- * with a line each.
+ * One line of dialogue goes where the Position setting says. Anything else showing with it, such as a
+ * translated sign, goes to the top, as do lines the file already put there. Picture subtitles are left alone.
+ * [since] orders lines by when they came on screen.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
-private fun List<Cue>.stacked(): List<Cue> {
-    if (size < 2) return this
-    val (text, pictures) = partition { it.text != null }
-    return pictures + text.groupBy { listOf(it.line, it.lineType, it.position) }.values.map { same ->
-        if (same.size == 1) {
-            same.first()
-        } else {
-            val joined = SpannableStringBuilder()
-            same.forEach { cue ->
-                if (joined.isNotEmpty()) joined.append('\n')
-                joined.append(cue.text)
-            }
-            same.first().buildUpon().setText(joined).build()
+private fun arrange(cues: List<Cue>, since: Map<String, Int>): List<Cue> {
+    val (text, pictures) = cues.partition { it.text != null }
+    val (top, rest) = text.partition { it.isTop() }
+    // Someone talking beats a sign; of two lines talking, the newer one.
+    val dialogue = rest.maxWithOrNull(
+        compareBy<Cue> { !looksLikeSign(it.text.toString()) }.thenBy { since[it.text.toString()] ?: 0 },
+    )
+    val above = top + rest.filter { it !== dialogue }
+    val shown = pictures.toMutableList()
+    dialogue?.let { shown += it.atBottom() }
+    if (above.isNotEmpty()) {
+        val joined = SpannableStringBuilder()
+        above.forEach { cue ->
+            if (joined.isNotEmpty()) joined.append('\n')
+            joined.append(cue.text)
         }
+        shown += Cue.Builder()
+            .setText(joined)
+            .setTextAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setLine(0.06f, Cue.LINE_TYPE_FRACTION)
+            .setLineAnchor(Cue.ANCHOR_TYPE_START)
+            .build()
     }
+    return shown
 }
+
+/** Drops whatever place the file asked for, so the line follows the setting. */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun Cue.atBottom(): Cue = buildUpon()
+    .setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET)
+    .setLineAnchor(Cue.TYPE_UNSET)
+    .setPosition(Cue.DIMEN_UNSET)
+    .setPositionAnchor(Cue.TYPE_UNSET)
+    .setSize(Cue.DIMEN_UNSET)
+    .setTextAlignment(Layout.Alignment.ALIGN_CENTER)
+    .build()
 
 /** The next episode, starting by itself after eight seconds unless cancelled. */
 @Composable
@@ -889,8 +904,10 @@ private fun TrackChoices(tracks: Tracks, type: Int, enabled: Boolean, onChoose: 
             if (!group.isTrackSupported(i)) continue
             number++
             val format = group.getTrackFormat(i)
-            val name = format.label
-                ?: format.language?.let { Locale.forLanguageTag(it).displayLanguage }?.takeIf { it.isNotBlank() }
+            val name = format.label?.takeIf { it.length > 3 }
+                ?: (format.label ?: format.language)?.let(::languageName)?.let { code ->
+                    Locale.forLanguageTag(code).displayLanguage.takeIf { it.isNotBlank() && code.length <= 3 } ?: code
+                }
                 ?: stringResource(R.string.player_track, number)
             PanelChoice(name, enabled && group.isTrackSelected(i)) {
                 onChoose(TrackSelectionOverride(group.mediaTrackGroup, i))
@@ -899,12 +916,9 @@ private fun TrackChoices(tracks: Tracks, type: Int, enabled: Boolean, onChoose: 
     }
 }
 
-private fun Player.automatic(type: Int) {
-    trackSelectionParameters = trackSelectionParameters.buildUpon()
-        .setTrackTypeDisabled(type, false)
-        .clearOverridesOfType(type)
-        .build()
-}
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun Tracks.supported(type: Int): Int =
+    groups.filter { it.type == type }.sumOf { group -> (0 until group.length).count { group.isTrackSupported(it) } }
 
 private fun Player.choose(type: Int, choice: TrackSelectionOverride) {
     trackSelectionParameters = trackSelectionParameters.buildUpon()
@@ -928,6 +942,7 @@ private fun AnimeVideo.toMediaItem(subtitlesOffByDefault: Boolean, type: String?
         MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle.url))
             .setMimeType(mimeType)
             .setLanguage(subtitle.language)
+            .setLabel(subtitle.language)
             .setSelectionFlags(if (index == preferred) C.SELECTION_FLAG_DEFAULT else 0)
             .build()
     }
@@ -999,35 +1014,9 @@ private fun String.hasHardSubMarker(): Boolean = Regex(
 
 private fun AnimeVideo.sourceTagText(): String = listOfNotNull(serverName, quality).joinToString(" ")
 
-private fun AnimeVideo.playerAudioSummary(): String {
-    val languages = audioLanguages.mapNotNull(::languageName).distinct().take(2)
-    val tags = sourceTagText()
-    val isDub = tags.containsMarker("dub", "dubbed")
-    return when {
-        languages.isNotEmpty() && isDub -> "Dub audio · ${languages.joinToString()}"
-        languages.isNotEmpty() -> "Audio · ${languages.joinToString()}"
-        isDub -> "Dub · audio language not reported"
-        tags.hasHardSubMarker() -> "Japanese audio · hard-sub source"
-        else -> "Audio language not reported by source"
-    }
-}
+private fun AnimeVideo.hasBurnedSubtitles(): Boolean = sourceTagText().hasHardSubMarker()
 
 private fun AnimeVideo.isDubVariant(): Boolean = sourceTagText().containsMarker("dub", "dubbed")
-
-private fun AnimeVideo.playerSubtitleSummary(): String {
-    val languages = subtitles.mapNotNull { languageName(it.language) }.distinct().take(2)
-    val tags = sourceTagText()
-    return when {
-        tags.hasHardSubMarker() && languages.isNotEmpty() -> "Hard-sub marked · soft tracks ${languages.joinToString()}"
-        tags.hasHardSubMarker() -> "Hard-sub marked by source · no selectable soft track"
-        isDubVariant() && languages.isNotEmpty() -> "Dub · soft-sub available: ${languages.joinToString()} · hard-sub unknown"
-        isDubVariant() -> "Dub · no soft-sub track · hard-sub unknown"
-        languages.isNotEmpty() -> "Soft-sub · ${languages.joinToString()} · hard-sub not indicated"
-        tags.containsMarker("soft-sub", "soft sub", "softsub") -> "Soft-sub version · no selectable track provided"
-        tags.containsMarker("sub", "subbed") -> "Sub version · no soft track · hard-sub not indicated"
-        else -> "No selectable soft-sub track · hard-sub not indicated"
-    }
-}
 
 private fun String.containsMarker(vararg markers: String): Boolean = markers.any { marker ->
     Regex("\\b${Regex.escape(marker)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(this)

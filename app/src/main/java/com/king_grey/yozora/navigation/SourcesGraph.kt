@@ -1,5 +1,6 @@
 package com.king_grey.yozora.navigation
 
+import com.king_grey.yozora.ui.sources.SourceEpisodeUi
 import com.king_grey.yozora.ui.details.PosterTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.fadeOut
@@ -197,8 +198,26 @@ fun NavGraphBuilder.sourcesGraph(
             LaunchedEffect(Unit) { back() }
             return@composable
         }
-        // A download plays on its own: no episode list or other qualities to offer.
+        // A download has no other qualities; its episode list is what else of the show is saved.
         val online = state.selectedDownloadId == null
+        val downloads by viewModel.downloads.collectAsStateWithLifecycle()
+        val saved = downloads.firstOrNull { it.id == state.selectedDownloadId }
+        val savedEpisodes = remember(downloads, saved?.metadata?.showTitle) {
+            downloads
+                .filter { it.completed && it.metadata.showTitle == saved?.metadata?.showTitle }
+                .mapNotNull { record ->
+                    record.number?.let { number ->
+                        SourceEpisodeUi(
+                            number = number,
+                            title = record.metadata.episodeTitle,
+                            thumbnail = record.metadata.thumbnail.orEmpty(),
+                            minutes = 0,
+                            url = record.id,
+                        )
+                    }
+                }
+                .sortedBy { it.number }
+        }
         val show = state.sources.firstOrNull { online && it.id == state.resolvedSourceId }
             ?.showWithEpisode(state.resolvedEpisode)
         var asked by remember { mutableStateOf(false) }
@@ -218,9 +237,13 @@ fun NavGraphBuilder.sourcesGraph(
             showTitle = state.resolvedShowTitle?.takeIf { it != state.resolvedTitle },
             videos = if (online) state.videos else emptyList(),
             onSelectVideo = viewModel::selectVideo,
-            episodes = show?.episodes.orEmpty(),
+            episodes = if (online) show?.episodes.orEmpty() else savedEpisodes,
             currentEpisode = if (online) state.resolvedEpisode else state.selectedDownloadId,
             onPlayEpisode = { episode ->
+                if (!online) {
+                    downloads.firstOrNull { it.id == episode.url }?.let(viewModel::playDownloaded)
+                    return@AnimePlayerScreen
+                }
                 val sourceId = state.resolvedSourceId ?: return@AnimePlayerScreen
                 asked = true
                 viewModel.loadVideos(sourceId, episode) {

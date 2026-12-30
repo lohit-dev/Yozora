@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Some sources are played through a small server inside the app, at http://127.0.0.1. Android blocks plain
-  http by default, so it is allowed for this phone only. Everything on the internet still has to be https.
+  Video hosts that sources point at are sometimes plain http, as is the small server inside the app that some
+  streams go through (http://127.0.0.1). Android blocks both unless told otherwise. The app's own requests,
+  to AniList and Kitsu, are https and stay that way.
 -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">localhost</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

@@ -1,11 +1,11 @@
 package com.king_grey.yozora.ui.components
 
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Icon
@@ -22,16 +22,13 @@ import androidx.compose.ui.res.painterResource
 import com.king_grey.yozora.navigation.Tab
 
 /**
- * A tab's icon. Choosing the tab fills it in and gives it a short move of its own: the house hops, the lens
- * swings, the books lean and the calendar turns a page.
+ * A tab's icon. Choosing the tab fills it in, on the theme's expressive spring, with a short move: the house
+ * hops, the lens swings and the other two swell.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TabIcon(tab: Tab, selected: Boolean, tint: Color, modifier: Modifier = Modifier) {
-    val fill by animateFloatAsState(
-        if (selected) 1f else 0f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "tabFill",
-    )
+    val fill by animateFloatAsState(if (selected) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "tabFill")
     // 0 to 1 and back to rest. Only a change plays it, not the bar appearing with a tab already chosen.
     val move = remember { Animatable(0f) }
     val was = remember { mutableStateOf(selected) }
@@ -66,11 +63,10 @@ internal fun TabIcon(tab: Tab, selected: Boolean, tint: Color, modifier: Modifie
                     transformOrigin = TransformOrigin(0.4f, 0.4f)
                     rotationZ = -18f * m
                 }
-                Tab.Library -> {
-                    transformOrigin = TransformOrigin(0.5f, 1f)
-                    rotationZ = 12f * m
+                Tab.Library, Tab.Airing -> {
+                    scaleX = 1f + 0.12f * m
+                    scaleY = 1f + 0.12f * m
                 }
-                Tab.Airing -> rotationY = 50f * m
             }
         },
     ) {

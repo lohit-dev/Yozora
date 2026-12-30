@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.player
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,8 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -93,7 +92,7 @@ internal fun PanelNote(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = Yozora.colors.text2, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp))
 }
 
-/** One of several choices, as Material's radio row. */
+/** One of several choices: the chosen one is shaded and ticked. */
 @Composable
 internal fun PanelChoice(title: String, selected: Boolean, onClick: () -> Unit) {
     val c = Yozora.colors
@@ -102,19 +101,21 @@ internal fun PanelChoice(title: String, selected: Boolean, onClick: () -> Unit) 
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(Corners.Control))
+            .background(if (selected) c.surface2 else c.surface)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = c.text, unselectedColor = c.text2))
         Text(
             title,
             style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
             color = if (selected) c.text else c.text2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        if (selected) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -167,12 +168,12 @@ internal fun EpisodeList(episodes: List<SourceEpisodeUi>, current: Int, onPlay: 
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Poster(url = episode.thumbnail, radius = PanelRadius - PanelInset - RowInset, modifier = Modifier.size(width = 112.dp, height = 63.dp))
+                Poster(url = episode.thumbnail, radius = PanelRadius - PanelInset - RowInset, modifier = Modifier.size(width = 112.dp, height = 63.dp).alpha(if (episode.watched && index != current) 0.4f else 1f))
                 Column(Modifier.weight(1f)) {
                     Text(
                         episodeLabel(episode),
                         style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                        color = c.text,
+                        color = if (episode.watched && index != current) c.text2 else c.text,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )

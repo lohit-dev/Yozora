@@ -1,6 +1,5 @@
 package com.king_grey.yozora.ui.downloads
 
-import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.DropdownMenu
@@ -11,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.os.Build
@@ -170,22 +168,20 @@ fun DownloadButton(
 @Composable
 fun DownloadNote(record: AnimeDownloadRecord?, modifier: Modifier = Modifier): Boolean {
     val c = Yozora.colors
-    val context = LocalContext.current
     val saving = record.saving
-    if (record == null || saving == Saving.No || saving == Saving.Failed) return false
+    // A saved episode already has its tick on the button, and the Downloads tab has the rest.
+    if (record == null || saving == Saving.No || saving == Saving.Failed || saving == Saving.Done) return false
     val percent = record.percent.toInt().coerceIn(0, 100)
     val text = when (saving) {
-        Saving.Done -> stringResource(R.string.downloads_complete) + " · " + Formatter.formatShortFileSize(context, record.bytesDownloaded)
         Saving.Paused -> stringResource(R.string.download_paused) + " · $percent%"
         Saving.Running -> stringResource(R.string.downloads_progress, percent)
         else -> stringResource(R.string.downloads_queued)
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (saving == Saving.Done) Icon(painterResource(R.drawable.ic_offline), null, Modifier.size(14.dp), c.ok)
         Text(
             text,
             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-            color = if (saving == Saving.Done) c.ok else c.text2,
+            color = c.text2,
             maxLines = 1,
         )
     }

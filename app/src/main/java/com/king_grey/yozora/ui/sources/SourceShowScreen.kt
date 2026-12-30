@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.sources
 
+import androidx.compose.ui.draw.alpha
 import com.king_grey.yozora.ui.downloads.DownloadNote
 import com.king_grey.yozora.ui.components.fadeTop
 import com.king_grey.yozora.ui.components.fadeEdges
@@ -258,13 +259,15 @@ private fun EpisodeRow(
     onStreams: () -> Unit,
 ) {
     val c = Yozora.colors
-    val color = if (episode.watched) c.text2 else c.text
     val context = LocalContext.current
     val played = remember(positionKey) { PlaybackPositions.fraction(context, positionKey) }
+    // On the list as watched, or played to the end here.
+    val watched = episode.watched || played > 0.9f
+    val color = if (watched) c.text2 else c.text
     val progress = maxOf(played, episode.progress)
     val note = when {
         busy -> stringResource(R.string.details_finding)
-        episode.watched -> stringResource(R.string.show_watched, episode.minutes)
+        watched -> stringResource(R.string.show_watched, episode.minutes)
         else -> stringResource(R.string.show_minutes, episode.minutes)
     }
     // The card's corner is the poster's 12 dp plus the 8 dp around it, so the two stay concentric.
@@ -280,11 +283,11 @@ private fun EpisodeRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (pictures) {
-            Poster(url = episode.thumbnail, radius = Corners.Control, modifier = Modifier.width(128.dp).aspectRatio(16f / 9f)) {
+            Poster(url = episode.thumbnail, radius = Corners.Control, modifier = Modifier.width(128.dp).aspectRatio(16f / 9f).alpha(if (watched) 0.4f else 1f)) {
                 if (episode.thumbnail.isEmpty()) {
                     Text(episode.number.toString(), style = YozoraText.Mono, color = c.text2, modifier = Modifier.align(Alignment.Center))
                 }
-                if (progress > 0f && !episode.watched) WatchedBar(progress, Modifier.align(Alignment.BottomCenter))
+                if (progress > 0f && !watched) WatchedBar(progress, Modifier.align(Alignment.BottomCenter))
             }
         } else {
             // Right aligned in a fixed column, so 9, 10 and 100 line up.

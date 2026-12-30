@@ -312,7 +312,7 @@ fun AppNavigation(
                             sourcesViewModel.openTitleMatch(match, onFailed = failed) {
                                 opening = false
                                 val episodes = sourcesViewModel.source(match.sourceId)
-                                    ?.shows?.firstOrNull { it.id == match.titleUrl }?.episodes.orEmpty()
+                                    ?.show(match.titleUrl)?.episodes.orEmpty()
                                 val episode = episodes.firstOrNull { it.number == number } ?: episodes.minByOrNull { it.number }
                                 if (episode != null) streams.play(match.sourceId, episode) else failed()
                             }

@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.details
 
+import androidx.compose.ui.draw.alpha
 import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -643,6 +644,7 @@ private fun Body(
                     sourceId = match?.sourceId,
                     record = own?.let { found -> downloads.firstOrNull { it.isEpisode(match?.query.orEmpty(), found.number, found.url) } },
                     number = own?.number,
+                    onList = own?.watched == true,
                     loading = watching.loadingEpisode != null && watching.loadingEpisode == episode.url,
                     onClick = { openEpisode(episode) },
                     onDownload = { if (match != null && own != null) watching.onDownload(match.sourceId, own) },
@@ -768,6 +770,8 @@ private fun EpisodeRow(
     record: AnimeDownloadRecord?,
     /** Null for a streaming site's episode. */
     number: Int?,
+    /** Watched going by the AniList list. */
+    onList: Boolean,
     loading: Boolean,
     onClick: () -> Unit,
     onDownload: () -> Unit,
@@ -778,6 +782,7 @@ private fun EpisodeRow(
     val context = LocalContext.current
     val progress = remember(sourceId, episode.url) { PlaybackPositions.fraction(context, "$sourceId|${episode.url}") }
     val picture = episode.thumbnail?.takeIf(String::isNotBlank)
+    val watched = onList || progress > 0.9f
     Row(
         modifier
             .fillMaxWidth()
@@ -791,15 +796,15 @@ private fun EpisodeRow(
     ) {
         if (picture != null) {
             // 16 outside, 8 padding, 8 inside: concentric corners.
-            Poster(url = picture, radius = 8.dp, modifier = Modifier.width(128.dp).height(72.dp)) {
-                if (progress > 0f) WatchedBar(progress, Modifier.align(Alignment.BottomCenter))
+            Poster(url = picture, radius = 8.dp, modifier = Modifier.width(128.dp).height(72.dp).alpha(if (watched) 0.4f else 1f)) {
+                if (progress > 0f && !watched) WatchedBar(progress, Modifier.align(Alignment.BottomCenter))
             }
         }
         Column(Modifier.weight(1f).padding(start = if (picture == null) 8.dp else 0.dp)) {
             Text(
                 episode.title,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
-                color = c.text,
+                color = if (watched) c.text2 else c.text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

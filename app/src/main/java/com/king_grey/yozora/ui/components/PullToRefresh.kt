@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.components
 
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -18,11 +19,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 
 /**
- * Material 3's pull to refresh in Yozora's colours. The indicator follows the finger with the stock rubber band
+ * Material 3 Expressive's pull to refresh, with its shape-changing indicator, in Yozora's colours. The indicator follows the finger with the stock rubber band
  * (the further you pull, the less it moves) and settles in a spring when released.
  * [belowStatusBar] is for screens that draw behind the status bar, so the indicator is not hidden under the clock.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun YozoraPullToRefresh(
     refreshing: Boolean,
@@ -47,7 +48,7 @@ fun YozoraPullToRefresh(
         modifier = modifier,
         state = state,
         indicator = {
-            PullToRefreshDefaults.Indicator(
+            PullToRefreshDefaults.LoadingIndicator(
                 state = state,
                 isRefreshing = refreshing,
                 modifier = Modifier

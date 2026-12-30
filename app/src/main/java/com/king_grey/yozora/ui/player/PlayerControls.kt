@@ -165,3 +165,36 @@ internal fun SeekFlash(seconds: Int, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** The speeds in a line above the slider, opened from the speed button. */
+@Composable
+internal fun SpeedChoices(speeds: List<Float>, selected: Float, label: (Float) -> String, onChoose: (Float) -> Unit) {
+    Row(Modifier.background(Color.Black.copy(alpha = 0.75f), CircleShape).padding(4.dp)) {
+        speeds.forEach { speed ->
+            val chosen = speed == selected
+            TextButton(
+                onClick = { onChoose(speed) },
+                colors = ButtonDefaults.textButtonColors(
+                    containerColor = if (chosen) OnVideo else Color.Transparent,
+                    contentColor = if (chosen) Color.Black else OnVideo,
+                ),
+            ) {
+                Text(label(speed), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** The one control left while the screen is locked. */
+@Composable
+internal fun UnlockButton(onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        border = BorderStroke(1.dp, OnVideo.copy(alpha = 0.5f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Black.copy(alpha = 0.75f), contentColor = OnVideo),
+    ) {
+        Icon(painterResource(R.drawable.ic_unlock), contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.player_unlock), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
