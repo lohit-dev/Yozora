@@ -61,6 +61,8 @@ data class AnimeDownloadMetadata(
     /** A copy of the episode's picture saved with it. */
     val thumbnail: String? = null,
     val episodeNumber: Int? = null,
+    /** AniList's id, when the episode was saved from a show opened from its title page. */
+    val titleId: Long? = null,
 )
 
 data class AnimeDownloadRecord(
@@ -208,6 +210,7 @@ class AnimeDownloadRepository @Inject constructor(
         sourceName: String,
         sourceEpisodeUrl: String?,
         thumbnailUrl: String?,
+        titleId: Long? = null,
     ): Pair<String?, AnimeDownloadRecord?> {
         val old = mutableDownloads.value.firstOrNull { it.isEpisode(showTitle, episodeNumber, sourceEpisodeUrl) }
         if (old != null && old.state != Download.STATE_FAILED) return null to old
@@ -224,6 +227,7 @@ class AnimeDownloadRepository @Inject constructor(
                 sourceEpisodeUrl = sourceEpisodeUrl,
                 thumbnail = thumbnailUrl?.takeIf(String::isNotBlank),
                 episodeNumber = episodeNumber,
+                titleId = titleId,
             ),
             state = Download.STATE_QUEUED,
             percent = 0f,

@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.sources
 
+import android.text.SpannableStringBuilder
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -29,7 +30,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
@@ -140,6 +140,13 @@ private enum class Panel { Episodes, Tracks, Playback }
 
 private val Speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
 
+private val ParsingErrors = setOf(
+    PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+    PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+    PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
+    PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+)
+
 /**
  * The full screen player. [episodes] and [currentEpisode] feed the episode list, Next and Up next;
  * [videos] are the other qualities or hosts for this episode. Switching between them keeps your place.
@@ -162,6 +169,8 @@ fun AnimePlayerScreen(
     downloadId: String? = null,
     /** Names this episode in [PlaybackPositions], so it carries on where it was left. */
     resumeKey: String? = null,
+    /** Called once the episode is all but over. */
+    onWatched: () -> Unit = {},
     downloadsViewModel: AnimeDownloadsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -190,6 +199,8 @@ fun AnimePlayerScreen(
     var playing by remember(player) { mutableStateOf(true) }
     var playbackState by remember(player) { mutableIntStateOf(Player.STATE_IDLE) }
     var failure by remember(player) { mutableStateOf<PlaybackException?>(null) }
+    // Links often don't say what they are, so one that can't be read is tried once as the other kind.
+    var retriedAsOther by remember(player) { mutableStateOf(false) }
     var tracks by remember(player) { mutableStateOf(Tracks.EMPTY) }
     var cues by remember(player) { mutableStateOf(emptyList<Cue>()) }
     var subtitlesOff by remember(player) { mutableStateOf(false) }
@@ -227,7 +238,15 @@ fun AnimePlayerScreen(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                failure = error
+                if (!retriedAsOther && error.errorCode in ParsingErrors) {
+                    retriedAsOther = true
+                    val first = video.videoType ?: video.url.toMediaMimeType()
+                    val other = if (first == MimeTypes.APPLICATION_M3U8) MimeTypes.VIDEO_UNKNOWN else MimeTypes.APPLICATION_M3U8
+                    player.setMediaItem(video.toMediaItem(subtitlesOffByDefault, other), savedPosition)
+                    player.prepare()
+                } else {
+                    failure = error
+                }
             }
 
             override fun onCues(cueGroup: CueGroup) {
@@ -274,6 +293,7 @@ fun AnimePlayerScreen(
             .build()
     }
 
+    val watched by rememberUpdatedState(onWatched)
     LaunchedEffect(player) {
         var ticks = 0
         var finished = false
@@ -287,6 +307,7 @@ fun AnimePlayerScreen(
                 if (!finished && player.duration > 0 && position > player.duration * 0.9f) {
                     finished = true
                     downloadsViewModel.onPlaybackCompleted(downloadId)
+                    watched()
                 }
             }
             duration = player.duration.coerceAtLeast(0L)
@@ -420,13 +441,13 @@ fun AnimePlayerScreen(
                 it.resizeMode = fill
             },
         )
-        val lift by animateDpAsState(if (controls && !locked && panel == null && !inPip) 96.dp else 0.dp, label = "subtitles")
+        val lift by animateDpAsState(if (controls && !locked && panel == null && !inPip) 128.dp else 0.dp, label = "subtitles")
         AndroidView(
             modifier = Modifier.fillMaxSize().padding(bottom = lift),
             factory = { viewContext -> SubtitleView(viewContext) },
             update = {
                 it.applySubtitleSettings(settings, small = inPip, lifted = lift > 0.dp)
-                it.setCues(cues.map(Cue::atBottom))
+                it.setCues(cues.map(Cue::atBottom).stacked())
             },
         )
         if (inPip) return@Box
@@ -523,10 +544,6 @@ fun AnimePlayerScreen(
             ) {
                 Column(Modifier.align(Alignment.TopCenter).padding(horizontal = side)) {
                     PlayerTopBar(showTitle ?: title, title.takeIf { showTitle != null }, leave) {
-                        BareIcon(R.drawable.ic_subs, stringResource(R.string.player_tracks), { panel = Panel.Tracks })
-                        if (episodes.isNotEmpty()) {
-                            BareIcon(R.drawable.ic_episodes, stringResource(R.string.details_episodes_title), { panel = Panel.Episodes })
-                        }
                         BareIcon(R.drawable.ic_lock, stringResource(R.string.player_lock), {
                             locked = true
                             unlockShown = true
@@ -534,29 +551,17 @@ fun AnimePlayerScreen(
                         if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true) {
                             BareIcon(R.drawable.ic_pip, stringResource(R.string.player_pip), { activity.enterPlayerPip(playing) })
                         }
-                        // Speed, picture size and quality.
-                        BareIcon(R.drawable.ic_more, stringResource(R.string.player_playback), { panel = Panel.Playback })
                     }
                 }
                 // Centred on the picture itself, not on what the cutout leaves.
                 if (!failed && !loadingEpisode && playbackState != Player.STATE_BUFFERING && scrub == null) {
                     Transport(playing && !ended, ::toggle, { seekBy(-10) }, { seekBy(10) }, Modifier.align(Alignment.Center))
                 }
-                // Time and the skips sit on the slider, under the right thumb; nothing is below it.
-                Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = side + 24.dp).padding(bottom = 12.dp)) {
+                // One margin for the times, the slider and the row under it, and equal cells in that row.
+                Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = side + 24.dp).padding(bottom = 8.dp)) {
                     val shown = scrub?.let { (it * duration).toLong() } ?: position
                     val jump = if (scrub != null) "  " + signedTime(shown - position) else ""
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Times(formatPlayerTime(shown) + jump, formatPlayerTime(duration))
-                        Spacer(Modifier.weight(1f))
-                        if (next != null) {
-                            PlayerAction(R.drawable.ic_skip, stringResource(R.string.player_next)) { onPlayEpisode(next) }
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        if (settings.isOn(Toggle.SkipIntros)) {
-                            SkipButton(stringResource(R.string.player_skip_85), { seekBy(85) })
-                        }
-                    }
+                    Times(formatPlayerTime(shown) + jump, formatPlayerTime(duration))
                     SeekBar(
                         fraction = scrub ?: fraction(position, duration),
                         buffered = fraction(buffered, duration),
@@ -573,6 +578,23 @@ fun AnimePlayerScreen(
                             touched++
                         },
                     )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        val cell = Modifier.weight(1f)
+                        PlayerAction(R.drawable.ic_subs, stringResource(R.string.player_subs_short), cell) { panel = Panel.Tracks }
+                        if (episodes.isNotEmpty()) {
+                            PlayerAction(R.drawable.ic_episodes, stringResource(R.string.details_episodes_title), cell) { panel = Panel.Episodes }
+                        }
+                        // Speed, picture size and quality.
+                        PlayerAction(R.drawable.ic_speed, stringResource(R.string.player_playback), cell) { panel = Panel.Playback }
+                        if (settings.isOn(Toggle.SkipIntros)) {
+                            Box(cell, contentAlignment = Alignment.Center) {
+                                SkipButton(stringResource(R.string.player_skip_85), { seekBy(85) })
+                            }
+                        }
+                        if (next != null) {
+                            PlayerAction(R.drawable.ic_skip, stringResource(R.string.player_next_short), cell) { onPlayEpisode(next) }
+                        }
+                    }
                 }
             }
         }
@@ -801,6 +823,28 @@ private fun Cue.atBottom(): Cue {
         .build()
 }
 
+/**
+ * Text cues that would land on the same spot, such as a sign and a line of dialogue at once, become one cue
+ * with a line each.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun List<Cue>.stacked(): List<Cue> {
+    if (size < 2) return this
+    val (text, pictures) = partition { it.text != null }
+    return pictures + text.groupBy { listOf(it.line, it.lineType, it.position) }.values.map { same ->
+        if (same.size == 1) {
+            same.first()
+        } else {
+            val joined = SpannableStringBuilder()
+            same.forEach { cue ->
+                if (joined.isNotEmpty()) joined.append('\n')
+                joined.append(cue.text)
+            }
+            same.first().buildUpon().setText(joined).build()
+        }
+    }
+}
+
 /** The next episode, starting by itself after eight seconds unless cancelled. */
 @Composable
 private fun UpNext(episode: SourceEpisodeUi, countdown: Boolean, onPlay: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
@@ -869,7 +913,7 @@ private fun Player.choose(type: Int, choice: TrackSelectionOverride) {
         .build()
 }
 
-private fun AnimeVideo.toMediaItem(subtitlesOffByDefault: Boolean): MediaItem {
+private fun AnimeVideo.toMediaItem(subtitlesOffByDefault: Boolean, type: String? = null): MediaItem {
     val preferred = if (subtitlesOffByDefault) {
         null
     } else {
@@ -889,7 +933,7 @@ private fun AnimeVideo.toMediaItem(subtitlesOffByDefault: Boolean): MediaItem {
     }
     return MediaItem.Builder()
         .setUri(url)
-        .setMimeType(videoType ?: url.toMediaMimeType())
+        .setMimeType(type ?: videoType ?: url.toMediaMimeType())
         .setSubtitleConfigurations(configurations)
         .build()
 }

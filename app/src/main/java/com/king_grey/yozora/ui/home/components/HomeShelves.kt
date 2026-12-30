@@ -1,5 +1,10 @@
 package com.king_grey.yozora.ui.home.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.king_grey.yozora.ui.components.ConfirmDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -105,9 +110,20 @@ private val ShelfParallax = 24.dp
 fun ContinueShelf(
     items: List<ContinueEntry>,
     onOpen: (Long) -> Unit,
+    onRemove: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
+    var removing by remember { mutableStateOf<ContinueEntry?>(null) }
+    removing?.let { entry ->
+        ConfirmDialog(
+            title = stringResource(R.string.continue_remove_title),
+            body = stringResource(R.string.continue_remove_body, entry.title),
+            confirm = stringResource(R.string.downloads_remove),
+            onConfirm = { onRemove(entry.id) },
+            onDismiss = { removing = null },
+        )
+    }
     LazyRow(modifier.fadeEdges(listState), state = listState, contentPadding = ShelfPadding, horizontalArrangement = ShelfGap) {
         items(items, key = { it.id }, contentType = { "continue" }) { entry ->
             PosterCard(
@@ -122,6 +138,7 @@ fun ContinueShelf(
                     stringResource(R.string.home_next_episode, entry.episode)
                 },
                 onClick = { onOpen(entry.id) },
+                onLongClick = { removing = entry },
                 modifier = Modifier.width(236.dp),
                 aspectRatio = 16f / 9f,
                 imageModifier = Modifier.parallaxX(ShelfParallax) { listState.rowFraction(entry.id) },

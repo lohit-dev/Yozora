@@ -107,8 +107,8 @@ internal fun Transport(playing: Boolean, onToggle: () -> Unit, onBack10: () -> U
 
 /** An icon with its name, as a Material text button. */
 @Composable
-internal fun PlayerAction(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = OnVideo)) {
+internal fun PlayerAction(@DrawableRes icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = modifier, colors = ButtonDefaults.textButtonColors(contentColor = OnVideo)) {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), maxLines = 1)

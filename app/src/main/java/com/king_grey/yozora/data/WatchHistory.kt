@@ -49,6 +49,21 @@ class WatchHistory @Inject constructor(@ApplicationContext context: Context) {
     )
     val items: StateFlow<List<WatchedEpisode>> = mutableItems.asStateFlow()
 
+    private val hiddenStore = context.getSharedPreferences("continue_hidden", Context.MODE_PRIVATE)
+    private val mutableHidden = MutableStateFlow(readHidden())
+
+    /** Shows taken off Continue watching, by AniList id, with when. Watching one again brings it back. */
+    val hidden: StateFlow<Map<Long, Long>> = mutableHidden.asStateFlow()
+
+    fun hide(titleId: Long) {
+        hiddenStore.edit { putLong(titleId.toString(), System.currentTimeMillis()) }
+        mutableHidden.value = readHidden()
+    }
+
+    private fun readHidden(): Map<Long, Long> = hiddenStore.all.entries.mapNotNull { (id, at) ->
+        id.toLongOrNull()?.let { it to (at as? Long ?: return@mapNotNull null) }
+    }.toMap()
+
     fun record(entry: WatchedEpisode) = save(listOf(entry) + mutableItems.value.filterNot { it.show == entry.show })
 
     fun remove(entry: WatchedEpisode) = save(mutableItems.value.filterNot { it.show == entry.show })

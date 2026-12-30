@@ -1,7 +1,6 @@
 package com.king_grey.yozora.ui.sources
 
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.king_grey.yozora.ui.theme.Corners
@@ -71,8 +70,6 @@ fun StreamSheet(
     keepByDefault: Boolean,
     /** Opened by a download button: picking a row downloads it. */
     downloading: Boolean,
-    /** The stream nearest the quality set in Settings, pointed out but not picked for the user. */
-    suggested: AnimeVideo?,
     onPlay: (AnimeVideo, Boolean) -> Unit,
     onDownload: (AnimeVideo, Boolean) -> Unit,
     downloader: DownloaderApp?,
@@ -87,12 +84,11 @@ fun StreamSheet(
     val streams = remember(videos) { videos.distinctBy { it.url }.map(::streamOf) }
     val kinds = remember(streams) { streams.map { it.kind }.distinct().sortedBy { it.ordinal } }
     var pickedKind by remember { mutableStateOf<StreamKind?>(null) }
-    val hint = streams.firstOrNull { it.video.url == suggested?.url }
-    val kind = pickedKind?.takeIf { it in kinds } ?: hint?.kind ?: StreamKind.Dub.takeIf { preferDub && it in kinds } ?: kinds.firstOrNull()
+    val kind = pickedKind?.takeIf { it in kinds } ?: StreamKind.Dub.takeIf { preferDub && it in kinds } ?: kinds.firstOrNull()
     val ofKind = streams.filter { it.kind == kind }
     val servers = ofKind.map { it.server }.distinct()
     var pickedServer by remember { mutableStateOf<String?>(null) }
-    val server = pickedServer?.takeIf { it in servers } ?: hint?.server?.takeIf { it in servers } ?: servers.firstOrNull()
+    val server = pickedServer?.takeIf { it in servers } ?: servers.firstOrNull()
     val shown = ofKind.filter { it.server == server }
     var always by remember { mutableStateOf(keepByDefault) }
 
@@ -198,7 +194,6 @@ fun StreamSheet(
                                 // With the item's own 16, the text lines up with the title above.
                                 .padding(horizontal = Space.Page - 16.dp)
                                 .clip(RoundedCornerShape(Corners.Control))
-                                .background(if (stream.video.url == hint?.video?.url) c.surface2 else Color.Transparent)
                                 .clickable { if (downloading) onDownload(stream.video, always) else onPlay(stream.video, always) }
                         )
                     }

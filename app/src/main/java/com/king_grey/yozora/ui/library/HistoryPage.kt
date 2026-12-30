@@ -1,6 +1,9 @@
 package com.king_grey.yozora.ui.library
 
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.res.stringResource
+import com.king_grey.yozora.R
+import com.king_grey.yozora.ui.components.ConfirmDialog
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +41,7 @@ import com.king_grey.yozora.ui.components.WatchedBar
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
 
-/** What was played on this phone, newest first. A tap goes on from where it stopped; a slide to the right removes it. */
+/** What was played on this phone, newest first. A tap goes on from where it stopped; a slide or a long press removes it. */
 @Composable
 internal fun HistoryPage(
     history: List<WatchedEpisode>,
@@ -47,6 +50,16 @@ internal fun HistoryPage(
     onRemove: (WatchedEpisode) -> Unit,
 ) {
     var opening by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf<WatchedEpisode?>(null) }
+    removing?.let { entry ->
+        ConfirmDialog(
+            title = stringResource(R.string.history_remove_title),
+            body = entry.showTitle,
+            confirm = stringResource(R.string.downloads_remove),
+            onConfirm = { onRemove(entry) },
+            onDismiss = { removing = null },
+        )
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = Space.Page - 8.dp, end = Space.Page - 8.dp, top = 8.dp, bottom = Space.ScreenBottom),
@@ -54,7 +67,7 @@ internal fun HistoryPage(
         items(history, key = { it.show }) { entry ->
             Box(Modifier.animateItem()) {
                 SwipeToRemove({ onRemove(entry) }) {
-                    HistoryRow(entry, busy = opening == entry.show) {
+                    HistoryRow(entry, busy = opening == entry.show, onLongClick = { removing = entry }) {
                         opening = entry.show
                         onResume(entry) { opening = null }
                     }
@@ -65,7 +78,7 @@ internal fun HistoryPage(
 }
 
 @Composable
-private fun HistoryRow(entry: WatchedEpisode, busy: Boolean, onClick: () -> Unit) {
+private fun HistoryRow(entry: WatchedEpisode, busy: Boolean, onLongClick: () -> Unit, onClick: () -> Unit) {
     val c = Yozora.colors
     val context = LocalContext.current
     val progress = remember(entry.key, entry.at) { PlaybackPositions.fraction(context, entry.key) }
@@ -74,7 +87,7 @@ private fun HistoryRow(entry: WatchedEpisode, busy: Boolean, onClick: () -> Unit
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable(enabled = !busy, onClick = onClick)
+            .combinedClickable(enabled = !busy, onLongClick = onLongClick, onClick = onClick)
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,

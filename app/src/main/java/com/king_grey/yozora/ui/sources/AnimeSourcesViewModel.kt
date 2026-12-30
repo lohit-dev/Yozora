@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.data.repositories.LibraryRepository
 import androidx.media3.exoplayer.offline.Download
 import com.king_grey.yozora.data.WatchHistory
 import com.king_grey.yozora.data.WatchedEpisode
@@ -91,6 +92,7 @@ class AnimeSourcesViewModel @Inject constructor(
     private val downloadRepository: AnimeDownloadRepository,
     private val settingsRepository: SettingsRepository,
     private val history: WatchHistory,
+    private val library: LibraryRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AnimeSourcesUiState(busy = true))
@@ -668,12 +670,6 @@ class AnimeSourcesViewModel @Inject constructor(
         return videos.matching(choice) ?: videos.preferred(quality, prefersDub, choice)
     }
 
-    /** The stream the sheet points out: the one nearest the quality set in Settings. */
-    fun suggested(sourceId: String, videos: List<AnimeVideo>, downloading: Boolean): AnimeVideo? {
-        val quality = if (downloading) settings.downloadQualityFor(sourceId) else settings.watchQualityFor(sourceId)
-        return videos.preferred(quality, prefersDub)
-    }
-
     /** Says so, and returns true, when the episode is already saved or on its way. */
     fun alreadyHas(sourceId: String, episode: SourceEpisodeUi): Boolean {
         val show = showName(sourceId, episode.url).ifEmpty { episode.title }
@@ -717,7 +713,7 @@ class AnimeSourcesViewModel @Inject constructor(
                     showUrl = known?.showUrl.orEmpty(),
                     episodeUrl = record.metadata.sourceEpisodeUrl.orEmpty(),
                     query = known?.query.orEmpty(),
-                    titleId = known?.titleId,
+                    titleId = known?.titleId ?: record.metadata.titleId,
                     cover = known?.cover,
                     downloadId = downloadId,
                     at = now,
@@ -747,6 +743,25 @@ class AnimeSourcesViewModel @Inject constructor(
                 at = now,
             ),
         )
+    }
+
+    /** Moves AniList on once the episode saved under [key] has been watched. Only shows AniList knows are tracked. */
+    fun markWatched(key: String) {
+        val watched = history.items.value.firstOrNull { it.key == key } ?: return
+        val titleId = watched.titleId ?: return
+        viewModelScope.launch {
+            try {
+                val update = library.watched(titleId, watched.number) ?: return@launch
+                val message = if (update.completed) {
+                    context.getString(R.string.anilist_completed, watched.showTitle)
+                } else {
+                    context.getString(R.string.anilist_progress, update.episode)
+                }
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            } catch (_: IOException) {
+                toast(R.string.anilist_failed)
+            }
+        }
     }
 
     /** Picks up a History row: the saved copy when there is one, else the episode from its source. */
@@ -785,6 +800,7 @@ class AnimeSourcesViewModel @Inject constructor(
             sourceName = source?.name ?: "Anime source",
             sourceEpisodeUrl = episode.url,
             thumbnailUrl = episode.thumbnail,
+            titleId = showOf(sourceId, episode.url)?.let { showMeta[sourceId to it.url]?.titleId },
         )
         if (id == null) {
             toast(if (old?.completed == true) R.string.download_exists else R.string.download_running)

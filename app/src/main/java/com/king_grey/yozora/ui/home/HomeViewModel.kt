@@ -66,7 +66,7 @@ class HomeViewModel @Inject constructor(
     accounts: AccountRepository,
     schedule: ScheduleRepository,
     library: LibraryRepository,
-    history: WatchHistory,
+    private val history: WatchHistory,
     private val notifications: NotificationRepository,
     private val scheduler: NotificationScheduler,
     private val clock: Clock,
@@ -98,12 +98,12 @@ class HomeViewModel @Inject constructor(
     private val entries: Flow<List<LibraryEntry>> = pulls.fetch { refresh -> library.entries(refresh) }
         .map { fetch -> fetch.value.orEmpty() }
 
-    private val watching: Flow<Pair<List<LibraryEntry>, List<WatchedEpisode>>> =
-        combine(entries, history.items) { list, watched -> list to watched }
+    private val watching: Flow<Triple<List<LibraryEntry>, List<WatchedEpisode>, Map<Long, Long>>> =
+        combine(entries, history.items, history.hidden) { list, watched, hidden -> Triple(list, watched, hidden) }
 
     private val pendingReminders = mutableSetOf<Long>()
 
-    private val page: Flow<HomeUiState> = combine(feed, airingToday, now, accounts.account, watching) { feed, airing, now, account, (list, watched) ->
+    private val page: Flow<HomeUiState> = combine(feed, airingToday, now, accounts.account, watching) { feed, airing, now, account, (list, watched, hidden) ->
         HomeUiState(
             feed = feed.value,
             failed = feed.failed,
@@ -111,7 +111,7 @@ class HomeViewModel @Inject constructor(
             airingToday = airing,
             now = now,
             refreshing = feed.refreshing,
-            continueWatching = continueWatching(list, watched, feed.value?.continueWatching.orEmpty()),
+            continueWatching = continueWatching(list, watched, feed.value?.continueWatching.orEmpty(), hidden),
         )
     }
 
@@ -124,6 +124,7 @@ class HomeViewModel @Inject constructor(
         list: List<LibraryEntry>,
         watched: List<WatchedEpisode>,
         saved: List<ContinueEntry>,
+        hidden: Map<Long, Long>,
     ): List<ContinueEntry> {
         val byId = list.associateBy { it.id }
         val stills = saved.associateBy { it.id }
@@ -160,8 +161,12 @@ class HomeViewModel @Inject constructor(
                 resuming = !finished && fraction > 0f,
             )
         }
+        // Taken off by hand, and not watched since.
+        hidden.forEach { (id, at) -> if (found[id]?.let { it.first <= at } == true) found.remove(id) }
         return found.values.sortedByDescending { it.first }.map { it.second }.take(ContinueLimit)
     }
+
+    fun removeFromContinue(titleId: Long) = history.hide(titleId)
 
     fun toggleReminder(episode: AiringEpisode) {
         if (!pendingReminders.add(episode.id)) return

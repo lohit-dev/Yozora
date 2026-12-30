@@ -1,11 +1,11 @@
 package com.king_grey.yozora.ui.components
 
+import androidx.compose.foundation.combinedClickable
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -149,6 +149,7 @@ fun PosterCard(
     sharedId: Long? = null,
     /** Right end of the meta line, for things like a rank change. */
     metaEnd: (@Composable () -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val c = Yozora.colors
@@ -159,10 +160,11 @@ fun PosterCard(
     Column(
         modifier
             .then(press.modifier)
-            .clickable(
+            .combinedClickable(
                 interactionSource = press.interactionSource,
                 indication = null,
                 role = Role.Button,
+                onLongClick = onLongClick,
                 onClick = {
                     if (sharedId != null) transition.tap(sharedId, token)
                     onClick()

@@ -1,5 +1,10 @@
 package com.king_grey.yozora.data.repositories
 
+import com.king_grey.yozora.data.remote.anilist.dto.ProgressResponse
+import com.king_grey.yozora.data.remote.anilist.queries.ProgressQuery
+import com.king_grey.yozora.data.remote.anilist.queries.SaveProgressMutation
+import com.king_grey.yozora.data.remote.anilist.mapping.toWatchStatus
+import com.king_grey.yozora.data.remote.anilist.mapping.toAiringState
 import com.king_grey.yozora.data.local.SnapshotStore
 import com.king_grey.yozora.data.models.LibraryEntry
 import com.king_grey.yozora.data.remote.anilist.AniListClient
@@ -94,6 +99,60 @@ class AniListLibraryRepository @Inject constructor(
             authorized = true,
         )
         change(account.id) { list -> list.filterNot { it.id == entry.id } + entry }
+    }
+
+    override suspend fun watched(id: Long, episode: Int): WatchUpdate? {
+        val account = accounts.account.first() ?: return null
+        if (episode <= 0) return null
+        val media = client.query(
+            query = ProgressQuery,
+            variables = buildJsonObject { put("mediaId", id) },
+            serializer = ProgressResponse.serializer(),
+            authorized = true,
+        ).media
+        val total = media.episodes
+        // A source that numbers episodes across seasons would otherwise finish the wrong one.
+        if (total != null && episode > total) return null
+        val entry = media.mediaListEntry
+        // Watching a finished show again is not progress.
+        if (entry?.status == "COMPLETED") return null
+        val before = entry?.progress ?: 0
+        val progress = maxOf(before, episode)
+        val completed = total != null && progress >= total
+        if (progress == before && !completed) return null
+        val status = when {
+            completed -> "COMPLETED"
+            entry?.status == "REPEATING" -> "REPEATING"
+            else -> "CURRENT"
+        }
+        client.query(
+            query = SaveProgressMutation,
+            variables = buildJsonObject {
+                put("mediaId", id)
+                put("status", status)
+                put("progress", progress)
+            },
+            serializer = SaveEntryResponse.serializer(),
+            authorized = true,
+        )
+        val title = media.title.display
+        if (title != null) {
+            val saved = LibraryEntry(
+                id = id,
+                title = title,
+                cover = media.coverImage?.poster().orEmpty(),
+                status = status.toWatchStatus(),
+                airing = media.status.toAiringState(),
+                progress = progress,
+                episodes = total,
+                score = entry?.score?.takeIf { it > 0 },
+                updatedAt = clock.instant(),
+                genres = media.genres,
+                episodeMinutes = media.duration,
+            )
+            change(account.id) { list -> list.filterNot { it.id == id } + saved }
+        }
+        return WatchUpdate(progress, completed)
     }
 
     override suspend fun remove(id: Long) {

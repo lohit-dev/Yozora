@@ -129,7 +129,6 @@ fun StreamHost(
             error = state.error,
             keepByDefault = viewModel.streamChoice(current.sourceId, showName(current)) != null,
             downloading = current.downloading,
-            suggested = if (ready) viewModel.suggested(current.sourceId, state.videos, current.downloading) else null,
             onPlay = { video, always ->
                 viewModel.keepStreamChoice(current.sourceId, showName(current), if (always) streamOf(video).choiceKey() else null)
                 request = null

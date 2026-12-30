@@ -154,8 +154,12 @@ private fun SeeAllContent(
                         onAction = onLoadMore,
                     )
                 }
-                // Keyed by the sort: Crossfade reuses the slot, and a reused grid keeps its scroll, so a new order would open at row 20.
-                Phase.Content -> key(order) { PosterGrid(state, grids[order] ?: rememberLazyGridState(), intro, onLoadMore, onOpenTitle) }
+                // Keyed by the sort, as Crossfade reuses the slot. Nothing is drawn without items: this branch is still
+                // on screen for a moment after another chip is tapped, and a grid holding only its footer keeps
+                // hold of it, so the next list would open at the end of its first page.
+                Phase.Content -> if (state.items.isNotEmpty()) {
+                    key(order) { PosterGrid(state, grids[order] ?: rememberLazyGridState(), intro, onLoadMore, onOpenTitle) }
+                }
             }
         }
     }

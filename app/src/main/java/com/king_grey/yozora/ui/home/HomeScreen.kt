@@ -142,6 +142,7 @@ fun HomeScreen(
                         viewModel.toggleReminder(episode)
                     },
                     onOpenTitle = onOpenTitle,
+                    onRemoveContinue = viewModel::removeFromContinue,
                     onOpenProfile = onOpenProfile,
                     onOpenLibrary = onOpenLibrary,
                     onOpenSearch = onOpenSearch,
@@ -168,6 +169,7 @@ private fun HomeContent(
     onRefresh: () -> Unit,
     onToggleReminder: (AiringEpisode) -> Unit,
     onOpenTitle: (Long) -> Unit,
+    onRemoveContinue: (Long) -> Unit,
     onOpenProfile: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -198,7 +200,7 @@ private fun HomeContent(
                         actionLabel = stringResource(R.string.home_see_all),
                         onAction = onOpenLibrary,
                     )
-                    ContinueShelf(state.continueWatching, onOpenTitle, Modifier.padding(top = Space.Header))
+                    ContinueShelf(state.continueWatching, onOpenTitle, onRemoveContinue, Modifier.padding(top = Space.Header))
                 }
             }
             section("trending", intro, 1, Modifier.padding(top = Space.Section)) {

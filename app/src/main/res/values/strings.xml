@@ -35,6 +35,12 @@
     <string name="home_browse_genre">Browse by genre</string>
     <string name="home_top_rated">Top rated</string>
     <string name="action_retry">Try again</string>
+    <string name="continue_remove_title">Remove from Continue watching?</string>
+    <string name="continue_remove_body">%1$s comes back when you watch it again. Your history and AniList list stay as they are.</string>
+    <string name="history_remove_title">Remove from history?</string>
+    <string name="anilist_progress">AniList updated to episode %1$d</string>
+    <string name="anilist_completed">%1$s marked completed on AniList</string>
+    <string name="anilist_failed">Couldn\'t update AniList</string>
     <string name="home_error_title">Can\'t load Home</string>
     <string name="home_error_body">AniList could not be reached. Check your connection and try again.</string>
     <string name="home_caught_up_title">You are all caught up</string>
@@ -460,6 +466,8 @@
     <string name="player_tracks">Audio and subtitles</string>
     <string name="player_lock">Lock</string>
     <string name="player_next">Next episode</string>
+    <string name="player_next_short">Next</string>
+    <string name="player_subs_short">Subtitles</string>
     <string name="player_error">Couldn\'t play this video</string>
     <string name="player_try">Try %1$s</string>
     <string name="player_audio">Audio</string>

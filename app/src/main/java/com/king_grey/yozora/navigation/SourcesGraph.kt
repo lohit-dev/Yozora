@@ -235,6 +235,7 @@ fun NavGraphBuilder.sourcesGraph(
             episodeError = state.error.takeIf { asked && !state.busy },
             downloadId = state.selectedDownloadId,
             resumeKey = resumeKey,
+            onWatched = { resumeKey?.let(viewModel::markWatched) },
         )
     }
 }
