@@ -46,6 +46,8 @@ import androidx.media3.exoplayer.offline.Download
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.PlaybackPositions
 import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
+import com.king_grey.yozora.data.downloads.ShowRelease
+import com.king_grey.yozora.data.downloads.franchiseShelves
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.WatchedBar
 import com.king_grey.yozora.ui.theme.Yozora
@@ -59,11 +61,25 @@ class DownloadActions(
 
 private val Resolution = Regex("\\d{3,4}p")
 
-/** Downloads by show, each show's episodes in order. */
-private fun List<AnimeDownloadRecord>.byShow(): List<Pair<String, List<AnimeDownloadRecord>>> =
-    groupBy { it.metadata.showTitle }
-        .map { (show, items) -> show to items.sortedBy { it.number ?: 0 } }
-        .sortedBy { it.first.lowercase() }
+private class Shelf(val name: String, val items: List<AnimeDownloadRecord>, val mixed: Boolean)
+
+/**
+ * Downloads by franchise, so movies and seasons of one stay together in release order, each show's episodes
+ * in order. The order they were downloaded in plays no part.
+ */
+private fun List<AnimeDownloadRecord>.shelves(): List<Shelf> {
+    val byShow = groupBy { it.metadata.showTitle }
+    val shows = byShow.map { (title, items) ->
+        ShowRelease(title, items.firstNotNullOfOrNull { it.metadata.titleId }, items.firstNotNullOfOrNull { it.release })
+    }
+    return franchiseShelves(shows).map { collection ->
+        Shelf(
+            name = collection.name,
+            items = collection.shows.flatMap { show -> byShow.getValue(show).sortedBy { it.number ?: 0 } },
+            mixed = collection.shows.size > 1,
+        )
+    }
+}
 
 private val AnimeDownloadRecord.running: Boolean
     get() = !preparing &&
@@ -123,16 +139,17 @@ fun DownloadList(
                 key(item.id) { SwipeToRemove({ actions.onRemove(item.id) }) { ActiveRow(item, actions) { asking = item } } }
             }
         }
-        done.byShow().forEachIndexed { index, (show, items) ->
+        done.shelves().forEachIndexed { index, shelf ->
+            val items = shelf.items
             val size = Formatter.formatShortFileSize(context, items.sumOf { it.bytesDownloaded })
             Heading(
-                show,
+                shelf.name,
                 pluralStringResource(R.plurals.download_episodes, items.size, items.size, size),
                 Modifier.padding(top = if (index > 0 || active.isNotEmpty()) 16.dp else 0.dp),
                 stacked = true,
             )
             items.forEach { item ->
-                key(item.id) { SwipeToRemove({ actions.onRemove(item.id) }) { DoneRow(item, actions) { asking = item } } }
+                key(item.id) { SwipeToRemove({ actions.onRemove(item.id) }) { DoneRow(item, shelf.mixed, actions) { asking = item } } }
             }
         }
     }
@@ -266,7 +283,7 @@ private fun ActiveRow(item: AnimeDownloadRecord, actions: DownloadActions, onAsk
 }
 
 @Composable
-private fun DoneRow(item: AnimeDownloadRecord, actions: DownloadActions, onAskRemove: () -> Unit) {
+private fun DoneRow(item: AnimeDownloadRecord, mixed: Boolean, actions: DownloadActions, onAskRemove: () -> Unit) {
     val c = Yozora.colors
     val context = LocalContext.current
     val size = Formatter.formatShortFileSize(context, item.bytesDownloaded)
@@ -283,14 +300,20 @@ private fun DoneRow(item: AnimeDownloadRecord, actions: DownloadActions, onAskRe
         Picture(item) { if (played > 0f) WatchedBar(played) }
         Column(Modifier.weight(1f)) {
             Text(
-                item.metadata.episodeTitle,
+                // Under a franchise's name each row has to say which of its shows it is.
+                if (mixed) item.metadata.showTitle else item.metadata.episodeTitle,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
                 color = c.text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(Resolution.find(item.metadata.video.quality)?.value, size).joinToString(" · "),
+                listOfNotNull(
+                    item.number?.takeIf { mixed && item.release?.movie != true }?.let { "E$it" },
+                    item.release?.date?.takeIf { mixed }?.let { (it / 10_000).toString() },
+                    Resolution.find(item.metadata.video.quality)?.value,
+                    size,
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = c.text2,
                 maxLines = 1,

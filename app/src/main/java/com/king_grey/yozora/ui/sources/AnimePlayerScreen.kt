@@ -139,7 +139,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private enum class Panel { Episodes, Tracks, Playback }
+private enum class Panel { Episodes, Subtitles, Audio, Playback }
 
 private val Speeds = listOf(0.5f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
 
@@ -384,6 +384,12 @@ fun AnimePlayerScreen(
         onDispose { activity?.removeOnPictureInPictureModeChangedListener(listener) }
     }
 
+    // A download with nothing saved after it has nowhere to go, so the player closes. Not from the small
+    // window: that waits until the app is opened again.
+    LaunchedEffect(playbackState, next, inPip) {
+        if (downloadId != null && playbackState == Player.STATE_ENDED && next == null && !inPip) leaving = true
+    }
+
     BackHandler {
         when {
             locked -> unlockShown = true
@@ -556,7 +562,11 @@ fun AnimePlayerScreen(
             ) {
                 Column(Modifier.align(Alignment.TopCenter).padding(horizontal = side)) {
                     PlayerTopBar(showTitle ?: title, title.takeIf { showTitle != null }, leave) {
-                        BareIcon(R.drawable.ic_subs, stringResource(R.string.player_tracks), { panel = Panel.Tracks })
+                        // One audio track is nothing to choose between.
+                        if (tracks.supported(C.TRACK_TYPE_AUDIO) > 1) {
+                            BareIcon(R.drawable.ic_audio, stringResource(R.string.player_audio), { panel = Panel.Audio })
+                        }
+                        BareIcon(R.drawable.ic_subs, stringResource(R.string.settings_subtitles), { panel = Panel.Subtitles })
                         if (episodes.isNotEmpty()) {
                             BareIcon(R.drawable.ic_episodes, stringResource(R.string.details_episodes_title), { panel = Panel.Episodes })
                         }
@@ -698,10 +708,9 @@ fun AnimePlayerScreen(
                     }
                 }
 
-                Panel.Tracks -> SidePanel(stringResource(R.string.player_tracks), 340.dp, close) {
+                Panel.Subtitles -> SidePanel(stringResource(R.string.settings_subtitles), 340.dp, close) {
                     PanelScroll {
                         val subtitled = tracks.supported(C.TRACK_TYPE_TEXT) > 0
-                        PanelLabel(stringResource(R.string.settings_subtitles))
                         if (subtitled) {
                             PanelChoice(stringResource(R.string.player_off), subtitlesOff) {
                                 subtitlesOff = true
@@ -716,11 +725,12 @@ fun AnimePlayerScreen(
                         } else {
                             PanelNote(stringResource(if (video.hasBurnedSubtitles()) R.string.player_subs_burned else R.string.player_subs_none))
                         }
-                        // One audio track is nothing to choose between.
-                        if (tracks.supported(C.TRACK_TYPE_AUDIO) > 1) {
-                            PanelLabel(stringResource(R.string.player_audio))
-                            TrackChoices(tracks, C.TRACK_TYPE_AUDIO, enabled = true) { player.choose(C.TRACK_TYPE_AUDIO, it) }
-                        }
+                    }
+                }
+
+                Panel.Audio -> SidePanel(stringResource(R.string.player_audio), 340.dp, close) {
+                    PanelScroll {
+                        TrackChoices(tracks, C.TRACK_TYPE_AUDIO, enabled = true) { player.choose(C.TRACK_TYPE_AUDIO, it) }
                     }
                 }
 

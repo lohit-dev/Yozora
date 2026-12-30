@@ -77,6 +77,7 @@ data class AnimeDownloadRecord(
     val bytesPerSecond: Long = 0,
     /** Asked for, and its links are still being fetched. */
     val preparing: Boolean = false,
+    val release: ReleaseInfo? = null,
 ) {
     val completed: Boolean get() = state == Download.STATE_COMPLETED
 
@@ -99,6 +100,7 @@ private fun sameShow(a: String, b: String) = a.trim().replace(Spaces, " ").equal
 class AnimeDownloadRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
+    private val releases: ReleaseStore,
 ) {
     private val cache get() = AnimeDownloadRuntime.cache(context)
     private val manager get() = AnimeDownloadRuntime.manager(context)
@@ -108,6 +110,7 @@ class AnimeDownloadRepository @Inject constructor(
     // DownloadManager is only safe to call from the thread that made it.
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var progress: Job? = null
+    private var lookingUp: Job? = null
     // Downloads asked for but not yet known to the download manager. Main thread only.
     private val pending = linkedMapOf<String, AnimeDownloadRecord>()
     // Bytes and time at the last look, for the speed.
@@ -366,10 +369,15 @@ class AnimeDownloadRepository @Inject constructor(
                     error = download.failureReason.takeIf { download.state == Download.STATE_FAILED }?.let { "Download failed ($it)" },
                     waitingForNetwork = waitingForNetwork && download.state == Download.STATE_QUEUED,
                     bytesPerSecond = speedOf(download),
+                    release = releases.of(metadata),
                 )
             }
         }
         mutableDownloads.value = (values.sortedByDescending { it.completed } + pending.values).filterNot { it.id in removing }
+        val unknown = releases.missing(values.map { it.metadata })
+        if (unknown.isNotEmpty() && lookingUp?.isActive != true) {
+            lookingUp = settingsScope.launch { if (releases.fetch(unknown)) refresh() }
+        }
         // Nothing announces progress, so it is asked for while something is downloading.
         if (progress?.isActive != true && values.any { it.state == Download.STATE_DOWNLOADING }) {
             progress = settingsScope.launch {

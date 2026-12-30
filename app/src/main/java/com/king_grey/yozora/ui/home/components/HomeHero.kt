@@ -188,6 +188,12 @@ fun HomeHero(
                 onOpen = onOpen,
             )
         }
+        // Outside the pager: only the words change with the page. The buttons act on whichever show is in view.
+        HeroActions(
+            onOpen = { onOpen(heroes[pagerState.currentPage % count].id) },
+            // 48 dp below leaves room for the page dots (18 dp up, 6 dp tall) with a 24 dp gap above them.
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = Space.Page, end = Space.Page, bottom = 48.dp),
+        )
         // Keeps the status bar and the header legible over bright artwork.
         Box(
             Modifier.fillMaxWidth().height(96.dp).background(
@@ -301,8 +307,8 @@ private fun HeroText(entry: Featured, pagerState: PagerState, page: Int, onOpen:
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                // 48 dp below the buttons leaves room for the page dots (18 dp up, 6 dp tall) with a 24 dp gap above them.
-                .padding(start = Space.Page, end = Space.Page, bottom = 48.dp)
+                // Clear of the buttons, which stay put below while this slides: their 48 dp, the 48 under them, 16 between.
+                .padding(start = Space.Page, end = Space.Page, bottom = 112.dp)
                 .graphicsLayer { alpha = (1f - abs(offset()) * 1.6f).coerceIn(0f, 1f) },
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -323,29 +329,34 @@ private fun HeroText(entry: Featured, pagerState: PagerState, page: Int, onOpen:
                 color = c.text2,
                 modifier = Modifier.padding(top = 6.dp),
             )
-            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Material's Button in the white pill look: 48 dp tall, icon then label.
-                Button(
-                    onClick = { onOpen(entry.id) },
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
-                    // The play icon has air inside its box, so it takes 4 dp less padding than the label side.
-                    contentPadding = PaddingValues(start = 18.dp, end = 22.dp),
-                ) {
-                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.home_view), style = MaterialTheme.typography.labelLarge)
-                }
-                SurfaceIconButton(
-                    icon = R.drawable.ic_more,
-                    contentDescription = stringResource(R.string.home_details),
-                    onClick = { onOpen(entry.id) },
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                )
-            }
         }
+    }
+}
+
+@Composable
+private fun HeroActions(onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val c = Yozora.colors
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Material's Button in the white pill look: 48 dp tall, icon then label.
+        Button(
+            onClick = onOpen,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
+            // The play icon has air inside its box, so it takes 4 dp less padding than the label side.
+            contentPadding = PaddingValues(start = 18.dp, end = 22.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.home_view), style = MaterialTheme.typography.labelLarge)
+        }
+        SurfaceIconButton(
+            icon = R.drawable.ic_more,
+            contentDescription = stringResource(R.string.home_details),
+            onClick = onOpen,
+            size = 48.dp,
+            iconSize = 22.dp,
+        )
     }
 }
 

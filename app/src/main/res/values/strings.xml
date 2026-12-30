@@ -463,7 +463,6 @@
     <string name="player_unlock">Unlock</string>
     <string name="player_pip">Picture in picture</string>
     <string name="player_playback">Picture and quality</string>
-    <string name="player_tracks">Audio and subtitles</string>
     <string name="player_lock">Lock</string>
     <string name="player_next">Next episode</string>
     <string name="player_next_short">Next</string>
