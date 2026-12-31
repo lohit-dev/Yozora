@@ -48,6 +48,8 @@ internal fun SeekBar(
     onScrub: (Float) -> Unit,
     onScrubEnd: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    /** Off while the screen is locked: the slider still shows where the video is, but a finger does nothing to it. */
+    enabled: Boolean = true,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val scrub by rememberUpdatedState(onScrub)
@@ -68,9 +70,10 @@ internal fun SeekBar(
             .semantics {
                 contentDescription = label
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
-                setProgress { end(it.coerceIn(0f, 1f)); true }
+                if (enabled) setProgress { end(it.coerceIn(0f, 1f)); true }
             }
-            .pointerInput(Unit) {
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     var at = (down.position.x / size.width).coerceIn(0f, 1f)

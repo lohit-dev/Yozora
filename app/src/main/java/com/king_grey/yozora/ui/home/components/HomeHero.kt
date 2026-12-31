@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.home.components
 
+import com.king_grey.yozora.ui.components.IconMoves
+import com.king_grey.yozora.ui.components.MotionIcon
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,7 +28,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,7 +51,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -211,16 +211,18 @@ fun HomeHero(
         ) {
             Text(stringResource(R.string.home_for_you), style = MaterialTheme.typography.headlineMedium, color = OnArt)
             // A native surface button around the picture, so it gets the app's standard press feedback.
-            Surface(
-                onClick = onProfile,
-                modifier = Modifier.size(40.dp).semantics { contentDescription = profileLabel },
-                shape = CircleShape,
-                color = c.surface2,
-            ) {
-                if (avatar != null) {
-                    Poster(url = avatar, radius = 20.dp, modifier = Modifier.fillMaxSize())
-                } else {
-                    Icon(painterResource(R.drawable.ic_profile), contentDescription = null, tint = c.text2, modifier = Modifier.padding(10.dp))
+            IconMoves { tap ->
+                Surface(
+                    onClick = onProfile,
+                    modifier = Modifier.size(40.dp).semantics { contentDescription = profileLabel }.then(tap),
+                    shape = CircleShape,
+                    color = c.surface2,
+                ) {
+                    if (avatar != null) {
+                        Poster(url = avatar, radius = 20.dp, modifier = Modifier.fillMaxSize())
+                    } else {
+                        MotionIcon(R.drawable.ic_profile, null, modifier = Modifier.padding(10.dp), size = 20.dp, tint = c.text2)
+                    }
                 }
             }
         }
@@ -338,17 +340,19 @@ private fun HeroActions(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         // Material's Button in the white pill look: 48 dp tall, icon then label.
-        Button(
-            onClick = onOpen,
-            modifier = Modifier.weight(1f).height(48.dp),
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
-            // The play icon has air inside its box, so it takes 4 dp less padding than the label side.
-            contentPadding = PaddingValues(start = 18.dp, end = 22.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.home_view), style = MaterialTheme.typography.labelLarge)
+        IconMoves { tap ->
+            Button(
+                onClick = onOpen,
+                modifier = Modifier.weight(1f).height(48.dp).then(tap),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
+                // The play icon has air inside its box, so it takes 4 dp less padding than the label side.
+                contentPadding = PaddingValues(start = 18.dp, end = 22.dp),
+            ) {
+                MotionIcon(R.drawable.ic_play, null, size = 20.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.home_view), style = MaterialTheme.typography.labelLarge)
+            }
         }
         SurfaceIconButton(
             icon = R.drawable.ic_more,

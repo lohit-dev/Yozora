@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -119,29 +120,35 @@ import com.king_grey.yozora.ui.player.PlaybackNotification
 import com.king_grey.yozora.ui.player.PanelLabel
 import com.king_grey.yozora.ui.player.PanelNote
 import com.king_grey.yozora.ui.player.PanelScroll
-import com.king_grey.yozora.ui.player.PlayerAction
 import com.king_grey.yozora.ui.player.PlayerTopBar
 import com.king_grey.yozora.ui.player.Readout
 import com.king_grey.yozora.ui.player.SeekBar
 import com.king_grey.yozora.ui.player.SeekFlash
-import com.king_grey.yozora.ui.player.Segments
 import com.king_grey.yozora.ui.player.SidePanel
 import com.king_grey.yozora.ui.player.SkipButton
-import com.king_grey.yozora.ui.player.SpeedChoices
+import com.king_grey.yozora.ui.player.SpeedButton
 import com.king_grey.yozora.ui.player.Times
 import com.king_grey.yozora.ui.player.Transport
-import com.king_grey.yozora.ui.player.UnlockButton
 import com.king_grey.yozora.ui.player.cutoutSide
 import com.king_grey.yozora.ui.player.enterPlayerPip
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private enum class Panel { Episodes, Subtitles, Audio, Playback }
+private enum class Panel { Episodes, Subtitles, Audio, Quality }
 
 private val Speeds = listOf(0.5f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
+
+/** The picture sizes, in the order the button steps through them. */
+@androidx.annotation.OptIn(UnstableApi::class)
+private val PictureSizes = listOf(
+    AspectRatioFrameLayout.RESIZE_MODE_FIT to R.string.player_fit,
+    AspectRatioFrameLayout.RESIZE_MODE_ZOOM to R.string.player_crop,
+    AspectRatioFrameLayout.RESIZE_MODE_FILL to R.string.player_stretch,
+)
 
 private val ParsingErrors = setOf(
     PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
@@ -213,7 +220,6 @@ fun AnimePlayerScreen(
 
     var controls by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf<Panel?>(null) }
-    var speedMenu by remember { mutableStateOf(false) }
     var locked by rememberSaveable { mutableStateOf(false) }
     var unlockShown by remember { mutableStateOf(false) }
     var scrub by remember { mutableStateOf<Float?>(null) }
@@ -331,14 +337,11 @@ fun AnimePlayerScreen(
             readout = null
         }
     }
-    LaunchedEffect(controls, playing, scrub, panel, speedMenu, touched) {
-        if (controls && playing && scrub == null && panel == null && !speedMenu) {
+    LaunchedEffect(controls, playing, scrub, panel, touched) {
+        if (controls && playing && scrub == null && panel == null) {
             delay(3500)
             controls = false
         }
-    }
-    LaunchedEffect(controls) {
-        if (!controls) speedMenu = false
     }
     LaunchedEffect(flash) {
         if (flash != 0) {
@@ -459,7 +462,8 @@ fun AnimePlayerScreen(
                 it.resizeMode = fill
             },
         )
-        val lift by animateDpAsState(if (controls && !locked && panel == null && !inPip) 96.dp else 0.dp, label = "subtitles")
+        val bottomShown = if (locked) unlockShown else controls && panel == null
+        val lift by animateDpAsState(if (bottomShown && !inPip) 116.dp else 0.dp, label = "subtitles")
         AndroidView(
             modifier = Modifier.fillMaxSize().padding(bottom = lift),
             factory = { viewContext -> SubtitleView(viewContext) },
@@ -532,7 +536,7 @@ fun AnimePlayerScreen(
                     )
                 },
         )
-        readout?.let { Readout(it, Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) }
+        readout?.let { Readout(it, Modifier.align(Alignment.TopCenter).padding(top = if (controls && !locked) 72.dp else 24.dp)) }
 
         if (flash != 0) {
             SeekFlash(
@@ -562,50 +566,56 @@ fun AnimePlayerScreen(
             ) {
                 Column(Modifier.align(Alignment.TopCenter).padding(horizontal = side)) {
                     PlayerTopBar(showTitle ?: title, title.takeIf { showTitle != null }, leave) {
-                        // One audio track is nothing to choose between.
-                        if (tracks.supported(C.TRACK_TYPE_AUDIO) > 1) {
-                            BareIcon(R.drawable.ic_audio, stringResource(R.string.player_audio), { panel = Panel.Audio })
-                        }
                         BareIcon(R.drawable.ic_subs, stringResource(R.string.settings_subtitles), { panel = Panel.Subtitles })
+                        BareIcon(R.drawable.ic_audio, stringResource(R.string.player_audio), { panel = Panel.Audio })
                         if (episodes.isNotEmpty()) {
                             BareIcon(R.drawable.ic_episodes, stringResource(R.string.details_episodes_title), { panel = Panel.Episodes })
                         }
-                        BareIcon(R.drawable.ic_lock, stringResource(R.string.player_lock), {
-                            locked = true
-                            unlockShown = true
-                        })
-                        if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true) {
-                            BareIcon(R.drawable.ic_pip, stringResource(R.string.player_pip), { activity.enterPlayerPip(playing) })
-                        }
-                        // Picture size and quality.
-                        BareIcon(R.drawable.ic_more, stringResource(R.string.player_playback), { panel = Panel.Playback })
                     }
                 }
                 // Centred on the picture itself, not on what the cutout leaves.
                 if (!failed && !loadingEpisode && playbackState != Player.STATE_BUFFERING && scrub == null) {
                     Transport(playing && !ended, ::toggle, { seekBy(-10) }, { seekBy(10) }, Modifier.align(Alignment.Center))
                 }
-                // Everything about time sits on the slider, under the right thumb; nothing is below it.
+                // What changes the video sits above the slider, the times under its two ends.
                 Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = side + 24.dp).padding(bottom = 12.dp)) {
                     val shown = scrub?.let { (it * duration).toLong() } ?: position
                     val jump = if (scrub != null) "  " + signedTime(shown - position) else ""
-                    AnimatedVisibility(speedMenu, Modifier.align(Alignment.End), enter = fadeIn(), exit = fadeOut()) {
-                        SpeedChoices(Speeds, speed, ::speedLabel) {
-                            speed = it
-                            player.setPlaybackSpeed(it)
-                            speedMenu = false
-                            touched++
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        // The icon buttons carry 12 dp of air, so they step out to line their glyphs up with the slider.
+                        Row(Modifier.offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
+                            BareIcon(R.drawable.ic_lock, stringResource(R.string.player_lock), {
+                                locked = true
+                                unlockShown = true
+                                readout = null
+                            })
+                            SpeedButton(speedLabel(speed), stringResource(R.string.player_speed, speedLabel(speed))) {
+                                speed = Speeds[(Speeds.indexOf(speed) + 1) % Speeds.size]
+                                player.setPlaybackSpeed(speed)
+                                readout = speedLabel(speed)
+                                touched++
+                            }
+                            if (videos.size > 1) {
+                                BareIcon(R.drawable.ic_quality, stringResource(R.string.player_quality), { panel = Panel.Quality })
+                            }
                         }
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Times(formatPlayerTime(shown) + jump, formatPlayerTime(duration))
                         Spacer(Modifier.weight(1f))
-                        PlayerAction(R.drawable.ic_speed, speedLabel(speed)) { speedMenu = !speedMenu }
-                        if (next != null) {
-                            PlayerAction(R.drawable.ic_skip, stringResource(R.string.player_next_short)) { onPlayEpisode(next) }
+                        BareIcon(R.drawable.ic_aspect, stringResource(R.string.player_picture_size), {
+                            val at = PictureSizes.indexOfFirst { it.first == fill }
+                            val (mode, name) = PictureSizes[(at + 1) % PictureSizes.size]
+                            fill = mode
+                            readout = context.getString(name)
+                            touched++
+                        })
+                        if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true) {
+                            BareIcon(R.drawable.ic_pip, stringResource(R.string.player_pip), { activity.enterPlayerPip(playing) })
                         }
                         if (settings.isOn(Toggle.SkipIntros)) {
-                            SkipButton(stringResource(R.string.player_skip_85), { seekBy(85) })
+                            Spacer(Modifier.width(8.dp))
+                            SkipButton(stringResource(R.string.player_skip_85), {
+                                seekBy(85)
+                                readout = context.getString(R.string.player_skipped_85)
+                            })
                         }
                     }
                     SeekBar(
@@ -624,6 +634,34 @@ fun AnimePlayerScreen(
                             touched++
                         },
                     )
+                    Times(formatPlayerTime(shown) + jump, formatPlayerTime(duration))
+                }
+            }
+        }
+
+        // Locked, a tap shows only the way out and where the video is. The slider is there to read, not to move.
+        AnimatedVisibility(locked && unlockShown, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))),
+            ) {
+                Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = side + 24.dp).padding(bottom = 12.dp)) {
+                    BareIcon(R.drawable.ic_lock, stringResource(R.string.player_unlock), {
+                        locked = false
+                        unlockShown = false
+                        controls = true
+                    }, Modifier.offset(x = (-12).dp))
+                    SeekBar(
+                        fraction = fraction(position, duration),
+                        buffered = fraction(buffered, duration),
+                        playing = playing && playbackState == Player.STATE_READY,
+                        scrubbing = false,
+                        label = stringResource(R.string.player_seek),
+                        onScrub = {},
+                        onScrubEnd = {},
+                        enabled = false,
+                    )
+                    Times(formatPlayerTime(position), formatPlayerTime(duration))
                 }
             }
         }
@@ -632,21 +670,13 @@ fun AnimePlayerScreen(
             LoadingIndicator(Modifier.align(Alignment.Center).size(72.dp), color = OnVideo)
         }
 
-        // Only shows after a tap, so unlocking takes two deliberate touches. At the top, clear of the subtitles.
-        AnimatedVisibility(
-            locked && unlockShown,
-            Modifier.align(Alignment.TopCenter).padding(top = 24.dp),
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            UnlockButton {
-                locked = false
-                unlockShown = false
-                controls = true
-            }
-        }
-
         if (upNext && next != null) {
+            // Darkens the last frame, so the card reads as the next thing and not as part of the credits.
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.45f), 1f to Color.Black.copy(alpha = 0.92f)),
+                ),
+            )
             UpNext(next, settings.isOn(Toggle.Autoplay), onPlay = { onPlayEpisode(next) }, onCancel = { upNextDismissed = true }, Modifier.align(Alignment.CenterEnd))
         }
 
@@ -691,7 +721,7 @@ fun AnimePlayerScreen(
         }
 
         // Remembers the last panel so it still has content while sliding out.
-        var shownPanel by remember { mutableStateOf(Panel.Playback) }
+        var shownPanel by remember { mutableStateOf(Panel.Quality) }
         panel?.let { shownPanel = it }
         AnimatedVisibility(
             panel != null,
@@ -730,26 +760,44 @@ fun AnimePlayerScreen(
 
                 Panel.Audio -> SidePanel(stringResource(R.string.player_audio), 340.dp, close) {
                     PanelScroll {
-                        TrackChoices(tracks, C.TRACK_TYPE_AUDIO, enabled = true) { player.choose(C.TRACK_TYPE_AUDIO, it) }
+                        // The languages inside this stream, then the other streams the source has: sub, hard sub, dub.
+                        if (tracks.supported(C.TRACK_TYPE_AUDIO) > 0) {
+                            PanelLabel(stringResource(R.string.player_audio_track))
+                            TrackChoices(tracks, C.TRACK_TYPE_AUDIO, enabled = true) { player.choose(C.TRACK_TYPE_AUDIO, it) }
+                        }
+                        val now = streamOf(video)
+                        val kinds = videos.ifEmpty { listOf(video) }.map(::streamOf).groupBy { it.kind }
+                        PanelLabel(stringResource(R.string.player_stream))
+                        kinds.keys.sortedBy { it.ordinal }.forEach { kind ->
+                            PanelChoice(stringResource(R.string.player_stream_kind, stringResource(kind.label)), kind == now.kind) {
+                                if (kind != now.kind) {
+                                    // The same server and size as now, or the nearest there is.
+                                    val best = kinds.getValue(kind).minWith(
+                                        compareBy<Stream>({ it.server != now.server }, { abs((it.height ?: 0) - (now.height ?: 0)) }),
+                                    )
+                                    onSelectVideo(best.video)
+                                }
+                            }
+                        }
                     }
                 }
 
-                Panel.Playback -> SidePanel(stringResource(R.string.player_playback), 360.dp, close) {
+                Panel.Quality -> SidePanel(stringResource(R.string.player_quality), 340.dp, close) {
                     PanelScroll {
-                        PanelLabel(stringResource(R.string.player_picture))
-                        val modes = listOf(
-                            AspectRatioFrameLayout.RESIZE_MODE_FIT,
-                            AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-                            AspectRatioFrameLayout.RESIZE_MODE_FILL,
-                        )
-                        Segments(
-                            listOf(R.string.player_fit, R.string.player_crop, R.string.player_stretch).map { stringResource(it) },
-                            modes.indexOf(fill),
-                        ) { fill = modes[it] }
-                        val choices = videos.ifEmpty { listOf(video) }
-                        PanelLabel(stringResource(R.string.player_quality))
-                        choices.forEach { choice ->
-                            PanelChoice(choice.qualityWithServer(), choice.url == video.url) { onSelectVideo(choice) }
+                        val streams = videos.ifEmpty { listOf(video) }.map(::streamOf)
+                        val mixed = streams.distinctBy { it.kind }.size > 1
+                        val kindNames = StreamKind.entries.associateWith { stringResource(it.label) }
+                        streams.groupBy { it.server }.forEach { (server, group) ->
+                            if (server.isNotEmpty()) PanelLabel(server)
+                            val names = group.map { stream ->
+                                val size = stream.height?.let { "${it}p" } ?: stream.video.quality
+                                if (mixed) "$size · ${kindNames.getValue(stream.kind)}" else size
+                            }
+                            group.forEachIndexed { at, stream ->
+                                // Two streams that read the same are told apart by what the source called them.
+                                val name = if (names.count { it == names[at] } > 1) stream.video.quality else names[at]
+                                PanelChoice(name, stream.video.url == video.url) { onSelectVideo(stream.video) }
+                            }
                         }
                     }
                 }
@@ -965,7 +1013,7 @@ private fun AnimeVideo.toMediaItem(subtitlesOffByDefault: Boolean, type: String?
 
 private fun fraction(part: Long, whole: Long): Float = if (whole > 0) (part.toFloat() / whole).coerceIn(0f, 1f) else 0f
 
-private fun signedTime(millis: Long): String = (if (millis < 0) "-" else "+") + formatPlayerTime(kotlin.math.abs(millis))
+private fun signedTime(millis: Long): String = (if (millis < 0) "-" else "+") + formatPlayerTime(abs(millis))
 
 private fun speedLabel(speed: Float): String = (if (speed % 1f == 0f) speed.toInt().toString() else speed.toString()) + "\u00D7"
 
@@ -1030,11 +1078,6 @@ private fun AnimeVideo.isDubVariant(): Boolean = sourceTagText().containsMarker(
 
 private fun String.containsMarker(vararg markers: String): Boolean = markers.any { marker ->
     Regex("\\b${Regex.escape(marker)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(this)
-}
-
-private fun AnimeVideo.qualityWithServer(): String {
-    val server = serverName?.trim().orEmpty()
-    return if (server.isBlank() || quality.startsWith(server, ignoreCase = true)) quality else "$server · $quality"
 }
 
 private fun formatPlayerTime(milliseconds: Long): String {

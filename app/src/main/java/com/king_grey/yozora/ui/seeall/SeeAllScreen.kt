@@ -25,8 +25,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +53,8 @@ import com.king_grey.yozora.data.models.Season
 import com.king_grey.yozora.ui.components.EmptyState
 import com.king_grey.yozora.ui.components.Enter
 import com.king_grey.yozora.ui.components.MinColumns
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.MotionIconButton
 import com.king_grey.yozora.ui.components.PosterCard
 import com.king_grey.yozora.ui.home.components.RankOverlay
 import com.king_grey.yozora.ui.components.YozoraFilterChip
@@ -206,8 +205,8 @@ private fun SeeAllHeader(title: String, caption: String?, onBack: () -> Unit) {
         modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) {
-            Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = c.text, modifier = Modifier.size(24.dp))
+        MotionIconButton(onClick = onBack) {
+            MotionIcon(R.drawable.ic_back, stringResource(R.string.back), size = 24.dp, tint = c.text)
         }
         Column(Modifier.padding(start = 4.dp).weight(1f)) {
             Text(

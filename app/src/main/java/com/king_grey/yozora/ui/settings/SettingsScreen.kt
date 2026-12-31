@@ -1,6 +1,7 @@
 package com.king_grey.yozora.ui.settings
 
 import com.king_grey.yozora.data.models.DownloadQuality
+import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.SegmentedControl
 import android.content.pm.PackageManager
 import android.text.format.DateUtils
@@ -19,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -268,7 +267,7 @@ private fun AccountCard(user: Account?, stats: AccountStats?, syncing: Boolean, 
                 Poster(url = user.avatar, radius = 26.dp, modifier = Modifier.size(52.dp))
             } else {
                 Box(Modifier.size(52.dp).clip(CircleShape).background(c.surface2), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_profile), contentDescription = null, tint = c.text2, modifier = Modifier.size(24.dp))
+                    MotionIcon(R.drawable.ic_profile, null, size = 24.dp, tint = c.text2)
                 }
             }
             Column(Modifier.weight(1f)) {

@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -37,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +47,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
 import com.king_grey.yozora.R
+import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.components.YozoraSearchField
 import com.king_grey.yozora.ui.components.clearFocusOnScroll
@@ -326,11 +325,12 @@ private fun SourceRow(
     ) {
         if (handle != null) {
             // Taller and wider than the two lines, so it is easy to grab.
-            Icon(
-                painterResource(R.drawable.ic_drag),
-                contentDescription = null,
-                tint = c.text2,
+            MotionIcon(
+                R.drawable.ic_drag,
+                null,
                 modifier = handle.size(width = 24.dp, height = 48.dp).padding(horizontal = 2.dp, vertical = 14.dp),
+                size = 20.dp,
+                tint = c.text2,
             )
         }
         SourceIconTile(source)

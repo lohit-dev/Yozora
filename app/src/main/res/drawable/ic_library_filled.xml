@@ -4,10 +4,17 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M3.65 4 H7.85 V20.2 H3.65 Z M10.65 6 H14.75 V20.2 H10.65 Z M16.65 8.6 L20.25 7.8 L18.75 20.2 L15.85 20 Z"
-        android:fillColor="#000000"
-        android:strokeColor="#000000"
-        android:strokeWidth="1.75"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:pathData="M4.4 3.6h2.0a1.4 1.4 0 0 1 1.4 1.4v14.0a1.4 1.4 0 0 1 -1.4 1.4h-2.0a1.4 1.4 0 0 1 -1.4 -1.4v-14.0a1.4 1.4 0 0 1 1.4 -1.4zM4.9 6.6h1.0a0.7 0.7 0 0 1 0.7 0.7v0.1a0.7 0.7 0 0 1 -0.7 0.7h-1.0a0.7 0.7 0 0 1 -0.7 -0.7v-0.1a0.7 0.7 0 0 1 0.7 -0.7zM4.9 16h1.0a0.7 0.7 0 0 1 0.7 0.7v0.1a0.7 0.7 0 0 1 -0.7 0.7h-1.0a0.7 0.7 0 0 1 -0.7 -0.7v-0.1a0.7 0.7 0 0 1 0.7 -0.7z"
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M10.8 5.6h2.0a1.4 1.4 0 0 1 1.4 1.4v12.0a1.4 1.4 0 0 1 -1.4 1.4h-2.0a1.4 1.4 0 0 1 -1.4 -1.4v-12.0a1.4 1.4 0 0 1 1.4 -1.4zM11.3 8.6h1.0a0.7 0.7 0 0 1 0.7 0.7v0.1a0.7 0.7 0 0 1 -0.7 0.7h-1.0a0.7 0.7 0 0 1 -0.7 -0.7v-0.1a0.7 0.7 0 0 1 0.7 -0.7z"
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd" />
+    <group android:rotation="-9" android:pivotX="18" android:pivotY="14">
+    <path
+        android:pathData="M17.6 6.8h1.6a1.4 1.4 0 0 1 1.4 1.4v10.6a1.4 1.4 0 0 1 -1.4 1.4h-1.6a1.4 1.4 0 0 1 -1.4 -1.4v-10.6a1.4 1.4 0 0 1 1.4 -1.4z"
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd" />
+    </group>
 </vector>

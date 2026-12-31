@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,7 +43,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.TextRange
@@ -107,7 +105,7 @@ fun YozoraSearchField(
         border = if (bare) null else BorderStroke(1.dp, c.text.copy(alpha = 0.10f)),
     ) {
         Row(Modifier.padding(horizontal = if (bare) 0.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = c.text2, modifier = Modifier.size(22.dp))
+            MotionIcon(R.drawable.ic_search, null, size = 22.dp, tint = c.text2)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (field.text.isEmpty()) {
                     Text(hint, style = MaterialTheme.typography.bodyLarge, color = c.text2, maxLines = 1)
@@ -123,19 +121,21 @@ fun YozoraSearchField(
                 )
             }
             AnimatedVisibility(visible = field.text.isNotEmpty(), enter = scaleIn(spring(stiffness = Spring.StiffnessMedium), initialScale = 0.5f) + fadeIn(), exit = scaleOut(targetScale = 0.5f) + fadeOut()) {
-                Surface(
-                    onClick = {
-                        field.edit {
-                            replace(0, length, "")
-                            selection = TextRange.Zero
+                IconMoves { tap ->
+                    Surface(
+                        onClick = {
+                            field.edit {
+                                replace(0, length, "")
+                                selection = TextRange.Zero
+                            }
+                        },
+                        modifier = Modifier.size(28.dp).then(tap),
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            MotionIcon(R.drawable.ic_close, stringResource(R.string.library_search_clear), size = 20.dp, tint = c.text2)
                         }
-                    },
-                    modifier = Modifier.size(28.dp),
-                    shape = CircleShape,
-                    color = Color.Transparent,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.library_search_clear), tint = c.text2, modifier = Modifier.size(20.dp))
                     }
                 }
             }

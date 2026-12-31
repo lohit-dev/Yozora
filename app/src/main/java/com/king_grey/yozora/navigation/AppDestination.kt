@@ -90,6 +90,6 @@ object Routes {
 enum class Tab(val route: String, @StringRes val label: Int, @DrawableRes val icon: Int, @DrawableRes val filledIcon: Int) {
     Home("home", R.string.tab_home, R.drawable.ic_home, R.drawable.ic_home_filled),
     Search("search", R.string.tab_search, R.drawable.ic_search, R.drawable.ic_search_filled),
-    Library("library", R.string.tab_library, R.drawable.ic_library, R.drawable.ic_library_filled),
-    Airing("airing", R.string.tab_airing, R.drawable.ic_schedule, R.drawable.ic_schedule_filled),
+    Library("library", R.string.tab_library, R.drawable.ic_library_books, R.drawable.ic_library_books_filled),
+    Airing("airing", R.string.tab_airing, R.drawable.ic_airing_tv, R.drawable.ic_airing_tv_filled),
 }

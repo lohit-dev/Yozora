@@ -8,16 +8,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
+import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.YozoraText
@@ -30,7 +29,7 @@ internal fun IconTile(@DrawableRes icon: Int, modifier: Modifier = Modifier, siz
         modifier.size(size.dp).clip(RoundedCornerShape(Corners.Control)).background(c.surface2),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))
+        MotionIcon(icon, null, size = 20.dp, tint = c.text)
     }
 }
 

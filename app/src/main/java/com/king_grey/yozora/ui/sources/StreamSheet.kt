@@ -3,6 +3,8 @@ package com.king_grey.yozora.ui.sources
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.MotionIconButton
 import com.king_grey.yozora.ui.theme.Corners
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
@@ -22,8 +24,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -179,8 +178,8 @@ fun StreamSheet(
                                         }
                                     }
                                     // Pushed out so the glyph sits on the page margin like the text opposite.
-                                    IconButton(onClick = { onDownload(stream.video, always) }, modifier = Modifier.offset(x = 5.dp)) {
-                                        Icon(painterResource(R.drawable.ic_download), stringResource(R.string.stream_download), Modifier.size(22.dp))
+                                    MotionIconButton(onClick = { onDownload(stream.video, always) }, modifier = Modifier.offset(x = 5.dp)) {
+                                        MotionIcon(R.drawable.ic_download, stringResource(R.string.stream_download), size = 22.dp)
                                     }
                                 }
                             },

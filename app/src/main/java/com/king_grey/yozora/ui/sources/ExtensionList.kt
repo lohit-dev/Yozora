@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.MotionIconButton
 import com.king_grey.yozora.ui.components.fadeEdges
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
@@ -16,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -113,22 +112,12 @@ internal fun ExtensionRow(extension: CatalogExtensionUi, installing: Boolean, bu
         }
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             when {
-                extension.installed -> Icon(
-                    painterResource(R.drawable.ic_check),
-                    stringResource(R.string.catalog_installed),
-                    tint = c.ok,
-                    modifier = Modifier.size(22.dp),
-                )
+                extension.installed -> MotionIcon(R.drawable.ic_check, stringResource(R.string.catalog_installed), size = 22.dp, tint = c.ok)
 
                 installing -> CircularProgressIndicator(Modifier.size(22.dp), color = c.btn, strokeWidth = 2.dp)
 
-                else -> IconButton(onClick = onInstall, enabled = !busy) {
-                    Icon(
-                        painterResource(R.drawable.ic_download),
-                        stringResource(R.string.catalog_install_named, extension.name),
-                        tint = if (busy) c.text2 else c.text,
-                        modifier = Modifier.size(22.dp),
-                    )
+                else -> MotionIconButton(onClick = onInstall, enabled = !busy) {
+                    MotionIcon(R.drawable.ic_download, stringResource(R.string.catalog_install_named, extension.name), size = 22.dp, tint = if (busy) c.text2 else c.text)
                 }
             }
         }

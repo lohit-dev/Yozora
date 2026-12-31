@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.MotionIconButton
 import com.king_grey.yozora.ui.components.fadeTop
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.BorderStroke
@@ -26,8 +28,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
@@ -44,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -183,7 +182,7 @@ private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () ->
         border = BorderStroke(1.dp, c.text.copy(alpha = 0.10f)),
     ) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_link), contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
+            MotionIcon(R.drawable.ic_link, null, size = 20.dp, tint = c.text2)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (field.text.isEmpty()) {
                     Text(stringResource(R.string.catalog_hint), style = MaterialTheme.typography.bodyMedium, color = c.text2, maxLines = 1)
@@ -200,11 +199,11 @@ private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () ->
                 )
             }
             if (field.text.isNotEmpty() && enabled) {
-                IconButton(onClick = {
+                MotionIconButton(onClick = {
                     field.setTextAndPlaceCursorAtEnd("")
                     onUrlChange("")
                 }) {
-                    Icon(painterResource(R.drawable.ic_close), stringResource(R.string.library_search_clear), tint = c.text2, modifier = Modifier.size(20.dp))
+                    MotionIcon(R.drawable.ic_close, stringResource(R.string.library_search_clear), size = 20.dp, tint = c.text2)
                 }
             }
         }

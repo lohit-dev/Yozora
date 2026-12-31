@@ -6,6 +6,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,13 +32,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.Download
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
+import com.king_grey.yozora.ui.components.LocalIconTaps
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.rememberIconTaps
 import com.king_grey.yozora.ui.theme.Yozora
 
 private enum class Saving { No, Waiting, Running, Paused, Done, Failed }
@@ -84,10 +86,12 @@ fun DownloadButton(
         val saving = record.saving
         if (controls != null && saving != Saving.No && saving != Saving.Failed) menu = true else onClick()
     }
+    val taps = rememberIconTaps()
     Box(
         modifier
             .size(48.dp)
             .clip(CircleShape)
+            .then(taps.modifier)
             .combinedClickable(role = Role.Button, onClick = tap, onLongClick = onLongClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -102,7 +106,7 @@ fun DownloadButton(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.download_remove_one), color = c.text) },
                         onClick = { act { controls.remove(record.id) } },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_trash), null, Modifier.size(20.dp), c.text) },
+                        leadingIcon = { MotionIcon(R.drawable.ic_trash, null, size = 20.dp, tint = c.text) },
                     )
                 } else {
                     if (!record.preparing) {
@@ -111,53 +115,50 @@ fun DownloadButton(
                             text = { Text(stringResource(if (paused) R.string.download_resume else R.string.download_pause), color = c.text) },
                             onClick = { act { controls.setPaused(record.id, !paused) } },
                             leadingIcon = {
-                                Icon(painterResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause), null, Modifier.size(20.dp), c.text)
+                                MotionIcon(if (paused) R.drawable.ic_play else R.drawable.ic_pause, null, size = 20.dp, tint = c.text)
                             },
                         )
                     }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.download_cancel_one), color = c.text) },
                         onClick = { act { controls.remove(record.id) } },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_close), null, Modifier.size(20.dp), c.text) },
+                        leadingIcon = { MotionIcon(R.drawable.ic_close, null, size = 20.dp, tint = c.text) },
                     )
                 }
             }
         }
-        AnimatedContent(
-            targetState = record.saving,
-            transitionSpec = {
-                (scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), initialScale = 0.4f) + fadeIn()) togetherWith
-                    (scaleOut(targetScale = 0.4f) + fadeOut())
-            },
-            contentAlignment = Alignment.Center,
-            label = "downloadState",
-        ) { state ->
-            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                when (state) {
-                    Saving.No -> Icon(painterResource(R.drawable.ic_download), null, Modifier.size(20.dp), c.text2)
-                    Saving.Waiting -> {
-                        CircularProgressIndicator(Modifier.size(28.dp), color = c.btn, strokeWidth = 2.dp)
-                        Icon(painterResource(R.drawable.ic_download), null, Modifier.size(14.dp), c.text)
+        CompositionLocalProvider(LocalIconTaps provides taps.count) {
+            AnimatedContent(
+                targetState = record.saving,
+                transitionSpec = {
+                    (scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), initialScale = 0.4f) + fadeIn()) togetherWith
+                        (scaleOut(targetScale = 0.4f) + fadeOut())
+                },
+                contentAlignment = Alignment.Center,
+                label = "downloadState",
+            ) { state ->
+                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                    when (state) {
+                        Saving.No -> MotionIcon(R.drawable.ic_download, null, size = 20.dp, tint = c.text2)
+                        Saving.Waiting -> {
+                            CircularProgressIndicator(Modifier.size(28.dp), color = c.btn, strokeWidth = 2.dp)
+                            MotionIcon(R.drawable.ic_download, null, size = 14.dp, tint = c.text)
+                        }
+                        Saving.Running, Saving.Paused -> {
+                            CircularProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.size(28.dp),
+                                color = c.btn,
+                                trackColor = c.line,
+                                strokeWidth = 2.dp,
+                            )
+                            MotionIcon(if (state == Saving.Paused) R.drawable.ic_pause else R.drawable.ic_download, null, size = 14.dp, tint = c.text)
+                        }
+                        Saving.Done -> Box(Modifier.size(24.dp).background(c.btn, CircleShape), contentAlignment = Alignment.Center) {
+                            MotionIcon(R.drawable.ic_check, null, size = 14.dp, tint = c.onBtn)
+                        }
+                        Saving.Failed -> MotionIcon(R.drawable.ic_retry, null, size = 20.dp, tint = c.err)
                     }
-                    Saving.Running, Saving.Paused -> {
-                        CircularProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.size(28.dp),
-                            color = c.btn,
-                            trackColor = c.line,
-                            strokeWidth = 2.dp,
-                        )
-                        Icon(
-                            painterResource(if (state == Saving.Paused) R.drawable.ic_pause else R.drawable.ic_download),
-                            null,
-                            Modifier.size(14.dp),
-                            c.text,
-                        )
-                    }
-                    Saving.Done -> Box(Modifier.size(24.dp).background(c.btn, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_check), null, Modifier.size(14.dp), c.onBtn)
-                    }
-                    Saving.Failed -> Icon(painterResource(R.drawable.ic_retry), null, Modifier.size(20.dp), c.err)
                 }
             }
         }

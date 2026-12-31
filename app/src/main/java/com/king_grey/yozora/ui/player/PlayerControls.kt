@@ -1,5 +1,17 @@
 package com.king_grey.yozora.ui.player
 
+import com.king_grey.yozora.ui.components.IconMoves
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.AnimatedContent
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -18,8 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,13 +39,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
-import com.king_grey.yozora.ui.components.MorphIcon
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.MotionIconButton
 import com.king_grey.yozora.ui.theme.YozoraText
 
 /** Everything drawn over the picture is this, whatever the theme. */
@@ -60,8 +70,8 @@ internal fun BareIcon(
     size: Dp = 24.dp,
     box: Dp = 48.dp,
 ) {
-    IconButton(onClick = onClick, modifier = modifier.size(box)) {
-        Icon(painterResource(icon), contentDescription = label, tint = OnVideo, modifier = Modifier.size(size))
+    MotionIconButton(onClick = onClick, modifier = modifier.size(box)) {
+        MotionIcon(icon, label, modifier = Modifier.size(size), tint = OnVideo)
     }
 }
 
@@ -93,8 +103,8 @@ internal fun PlayerTopBar(title: String, subtitle: String?, onBack: () -> Unit, 
 internal fun Transport(playing: Boolean, onToggle: () -> Unit, onBack10: () -> Unit, onForward10: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(64.dp), verticalAlignment = Alignment.CenterVertically) {
         BareIcon(R.drawable.ic_replay10, stringResource(R.string.player_back_10), onBack10, size = 40.dp, box = 64.dp)
-        IconButton(onClick = onToggle, modifier = Modifier.size(96.dp)) {
-            MorphIcon(
+        MotionIconButton(onClick = onToggle, modifier = Modifier.size(96.dp)) {
+            MotionIcon(
                 if (playing) R.drawable.ic_pause else R.drawable.ic_play,
                 stringResource(if (playing) R.string.player_pause else R.string.player_play),
                 size = 60.dp,
@@ -105,35 +115,50 @@ internal fun Transport(playing: Boolean, onToggle: () -> Unit, onBack10: () -> U
     }
 }
 
-/** An icon with its name, as a Material text button. */
+/** The speed as words, not an icon: each tap moves to the next one and the number rolls over. */
 @Composable
-internal fun PlayerAction(@DrawableRes icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = modifier, colors = ButtonDefaults.textButtonColors(contentColor = OnVideo)) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+internal fun SpeedButton(label: String, description: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.height(48.dp).semantics { contentDescription = description },
+        colors = ButtonDefaults.textButtonColors(contentColor = OnVideo),
+    ) {
+        AnimatedContent(
+            targetState = label,
+            transitionSpec = {
+                (slideInVertically(spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn()) togetherWith
+                    (slideOutVertically { -it } + fadeOut())
+            },
+            contentAlignment = Alignment.Center,
+            label = "speed",
+        ) { shown ->
+            Text(shown, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+        }
     }
 }
 
 /** Jumps over an opening or ending. */
 @Composable
 internal fun SkipButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier,
-        border = BorderStroke(1.dp, OnVideo.copy(alpha = 0.4f)),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Black.copy(alpha = 0.35f), contentColor = OnVideo),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+    IconMoves { tap ->
+        OutlinedButton(
+            onClick = onClick,
+            modifier = modifier.then(tap),
+            border = BorderStroke(1.dp, OnVideo.copy(alpha = 0.4f)),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Black.copy(alpha = 0.35f), contentColor = OnVideo),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+            Spacer(Modifier.width(6.dp))
+            MotionIcon(R.drawable.ic_skip, null, size = 16.dp)
+        }
     }
 }
 
-/** Where the video is, and how long it runs, as one line. */
+/** Under the slider: where the video is at its left end, how long it runs at its right. */
 @Composable
 internal fun Times(position: String, duration: String, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(position, style = YozoraText.Mono, color = OnVideo)
-        Text("/", style = YozoraText.Mono, color = OnVideoDim)
         Text(duration, style = YozoraText.Mono, color = OnVideoDim)
     }
 }
@@ -154,47 +179,8 @@ internal fun Readout(label: String, modifier: Modifier = Modifier) {
 internal fun SeekFlash(seconds: Int, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                // Without a number of its own: the total under it says how far.
-                painterResource(if (seconds > 0) R.drawable.ic_seek_forward else R.drawable.ic_seek_back),
-                contentDescription = null,
-                tint = OnVideo,
-                modifier = Modifier.size(36.dp),
-            )
+            MotionIcon(if (seconds > 0) R.drawable.ic_seek_forward else R.drawable.ic_seek_back, null, size = 36.dp, tint = OnVideo)
             Text(stringResource(R.string.player_seconds, kotlin.math.abs(seconds)), style = YozoraText.Mono, color = OnVideo)
         }
-    }
-}
-
-/** The speeds in a line above the slider, opened from the speed button. */
-@Composable
-internal fun SpeedChoices(speeds: List<Float>, selected: Float, label: (Float) -> String, onChoose: (Float) -> Unit) {
-    Row(Modifier.background(Color.Black.copy(alpha = 0.75f), CircleShape).padding(4.dp)) {
-        speeds.forEach { speed ->
-            val chosen = speed == selected
-            TextButton(
-                onClick = { onChoose(speed) },
-                colors = ButtonDefaults.textButtonColors(
-                    containerColor = if (chosen) OnVideo else Color.Transparent,
-                    contentColor = if (chosen) Color.Black else OnVideo,
-                ),
-            ) {
-                Text(label(speed), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), maxLines = 1)
-            }
-        }
-    }
-}
-
-/** The one control left while the screen is locked. */
-@Composable
-internal fun UnlockButton(onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        border = BorderStroke(1.dp, OnVideo.copy(alpha = 0.5f)),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Black.copy(alpha = 0.75f), contentColor = OnVideo),
-    ) {
-        Icon(painterResource(R.drawable.ic_unlock), contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.player_unlock), style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }

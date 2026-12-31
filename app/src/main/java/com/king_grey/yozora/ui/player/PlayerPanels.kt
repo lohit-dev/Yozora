@@ -25,25 +25,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.MotionIconButton
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.sources.SourceEpisodeUi
 import com.king_grey.yozora.ui.sources.episodeLabel
@@ -73,8 +68,8 @@ internal fun SidePanel(title: String, width: Dp, onClose: () -> Unit, content: @
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.weight(1f).padding(start = 12.dp))
-            IconButton(onClick = onClose) {
-                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.list_sheet_close), tint = c.text, modifier = Modifier.size(24.dp))
+            MotionIconButton(onClick = onClose) {
+                MotionIcon(R.drawable.ic_close, stringResource(R.string.list_sheet_close), size = 24.dp, tint = c.text)
             }
         }
         content()
@@ -115,33 +110,7 @@ internal fun PanelChoice(title: String, selected: Boolean, onClick: () -> Unit) 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (selected) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))
-    }
-}
-
-/** Material's segmented buttons in Yozora's colours. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    val c = Yozora.colors
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        labels.forEachIndexed { index, label ->
-            SegmentedButton(
-                selected = index == selected,
-                onClick = { onSelect(index) },
-                shape = SegmentedButtonDefaults.itemShape(index, labels.size),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = c.btn,
-                    activeContentColor = c.onBtn,
-                    activeBorderColor = c.line,
-                    inactiveContainerColor = c.surface,
-                    inactiveContentColor = c.text,
-                    inactiveBorderColor = c.line,
-                ),
-                icon = {},
-                label = { Text(label, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), maxLines = 1) },
-            )
-        }
+        if (selected) MotionIcon(R.drawable.ic_check, null, size = 20.dp, tint = c.text)
     }
 }
 

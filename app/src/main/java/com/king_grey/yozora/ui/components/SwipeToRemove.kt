@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -21,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
@@ -40,7 +38,7 @@ fun SwipeToRemove(onRemove: () -> Unit, modifier: Modifier = Modifier, content: 
     Box(modifier) {
         if (sliding) {
             Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) {
-                Icon(painterResource(R.drawable.ic_trash), null, Modifier.padding(start = 20.dp).size(22.dp), c.err)
+                MotionIcon(R.drawable.ic_trash, null, modifier = Modifier.padding(start = 20.dp), size = 22.dp, tint = c.err)
             }
         }
         Box(

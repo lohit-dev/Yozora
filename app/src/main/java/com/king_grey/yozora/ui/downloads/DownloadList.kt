@@ -3,6 +3,8 @@ package com.king_grey.yozora.ui.downloads
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.king_grey.yozora.ui.components.ConfirmDialog
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.MotionIconButton
 import com.king_grey.yozora.ui.components.SwipeToRemove
 import android.text.format.Formatter
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -125,13 +124,8 @@ fun DownloadList(
             Heading(stringResource(R.string.downloads_active), summary) {
                 if (running.isNotEmpty() || paused.isNotEmpty()) {
                     val pause = running.isNotEmpty()
-                    IconButton(onClick = { (if (pause) running else paused).forEach { actions.onSetPaused(it.id, pause) } }) {
-                        Icon(
-                            painterResource(if (pause) R.drawable.ic_pause else R.drawable.ic_play),
-                            stringResource(if (pause) R.string.download_pause_all else R.string.download_resume_all),
-                            Modifier.size(20.dp),
-                            Yozora.colors.text,
-                        )
+                    MotionIconButton(onClick = { (if (pause) running else paused).forEach { actions.onSetPaused(it.id, pause) } }) {
+                        MotionIcon(if (pause) R.drawable.ic_pause else R.drawable.ic_play, stringResource(if (pause) R.string.download_pause_all else R.string.download_resume_all), size = 20.dp, tint = Yozora.colors.text)
                     }
                 }
             }
@@ -262,7 +256,7 @@ private fun ActiveRow(item: AnimeDownloadRecord, actions: DownloadActions, onAsk
                     Download.STATE_FAILED -> R.drawable.ic_retry to R.string.action_retry
                     else -> R.drawable.ic_pause to R.string.download_pause
                 }
-                IconButton(
+                MotionIconButton(
                     onClick = {
                         when (item.state) {
                             Download.STATE_STOPPED -> actions.onSetPaused(item.id, false)
@@ -272,11 +266,11 @@ private fun ActiveRow(item: AnimeDownloadRecord, actions: DownloadActions, onAsk
                     },
                     modifier = Modifier.size(40.dp),
                 ) {
-                    Icon(painterResource(icon), stringResource(label), Modifier.size(20.dp), c.text)
+                    MotionIcon(icon, stringResource(label), size = 20.dp, tint = c.text)
                 }
             }
-            IconButton(onClick = onAskRemove, modifier = Modifier.size(40.dp)) {
-                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.download_cancel), Modifier.size(20.dp), c.text2)
+            MotionIconButton(onClick = onAskRemove, modifier = Modifier.size(40.dp)) {
+                MotionIcon(R.drawable.ic_close, stringResource(R.string.download_cancel), size = 20.dp, tint = c.text2)
             }
         }
     }
@@ -319,8 +313,8 @@ private fun DoneRow(item: AnimeDownloadRecord, mixed: Boolean, actions: Download
                 maxLines = 1,
             )
         }
-        IconButton(onClick = onAskRemove) {
-            Icon(painterResource(R.drawable.ic_trash), stringResource(R.string.downloads_remove), Modifier.size(20.dp), c.text2)
+        MotionIconButton(onClick = onAskRemove) {
+            MotionIcon(R.drawable.ic_trash, stringResource(R.string.downloads_remove), size = 20.dp, tint = c.text2)
         }
     }
 }

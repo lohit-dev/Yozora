@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconToggleButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,7 +27,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AiringEpisode
+import com.king_grey.yozora.ui.components.IconMoves
+import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.pressable
 import com.king_grey.yozora.ui.theme.Motion
@@ -120,36 +120,34 @@ fun EpisodeRow(
             Spacer(Modifier.width(48.dp))
         }
         // A sibling of the row, drawn after it, so the row's own tap can never take the bell's touch. Material 3 toggle button: the bell turns into a check with a small pop when the reminder is set.
-        FilledIconToggleButton(
-            checked = reminded,
-            enabled = !reminderPending && (upcoming || reminded),
-            onCheckedChange = { on ->
-                haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                onToggleReminder()
-            },
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(48.dp),
-            colors = IconButtonDefaults.filledIconToggleButtonColors(
-                containerColor = c.surface2,
-                contentColor = c.text,
-                checkedContainerColor = c.btn,
-                checkedContentColor = c.onBtn,
-                disabledContainerColor = c.surface2.copy(alpha = 0.5f),
-                disabledContentColor = c.text2.copy(alpha = 0.5f),
-            ),
-        ) {
-            AnimatedContent(
-                targetState = reminded,
-                transitionSpec = {
-                    (fadeIn(tween(Motion.Short)) + scaleIn(tween(Motion.Medium, easing = Motion.Decelerate), initialScale = 0.6f)) togetherWith
-                        fadeOut(tween(Motion.Short))
+        IconMoves { tap ->
+            FilledIconToggleButton(
+                checked = reminded,
+                enabled = !reminderPending && (upcoming || reminded),
+                onCheckedChange = { on ->
+                    haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                    onToggleReminder()
                 },
-                label = "bell",
-            ) { on ->
-                Icon(
-                    painterResource(if (on) R.drawable.ic_check else R.drawable.ic_bell),
-                    contentDescription = stringResource(if (on) R.string.schedule_reminder_on else R.string.schedule_remind_me),
-                    modifier = Modifier.size(22.dp),
-                )
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(48.dp).then(tap),
+                colors = IconButtonDefaults.filledIconToggleButtonColors(
+                    containerColor = c.surface2,
+                    contentColor = c.text,
+                    checkedContainerColor = c.btn,
+                    checkedContentColor = c.onBtn,
+                    disabledContainerColor = c.surface2.copy(alpha = 0.5f),
+                    disabledContentColor = c.text2.copy(alpha = 0.5f),
+                ),
+            ) {
+                AnimatedContent(
+                    targetState = reminded,
+                    transitionSpec = {
+                        (fadeIn(tween(Motion.Short)) + scaleIn(tween(Motion.Medium, easing = Motion.Decelerate), initialScale = 0.6f)) togetherWith
+                            fadeOut(tween(Motion.Short))
+                    },
+                    label = "bell",
+                ) { on ->
+                    MotionIcon(if (on) R.drawable.ic_check else R.drawable.ic_bell, stringResource(if (on) R.string.schedule_reminder_on else R.string.schedule_remind_me), size = 22.dp)
+                }
             }
         }
     }

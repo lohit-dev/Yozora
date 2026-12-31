@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -29,6 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
+import com.king_grey.yozora.ui.components.IconMoves
+import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.theme.Yozora
 
@@ -106,9 +106,11 @@ internal fun PersonSection(title: String, modifier: Modifier = Modifier, end: St
 @Composable
 internal fun RoundBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    Surface(onClick = onBack, modifier = modifier.size(44.dp), shape = CircleShape, color = c.surface2) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = c.text, modifier = Modifier.size(24.dp))
+    IconMoves { tap ->
+        Surface(onClick = onBack, modifier = modifier.size(44.dp).then(tap), shape = CircleShape, color = c.surface2) {
+            Box(contentAlignment = Alignment.Center) {
+                MotionIcon(R.drawable.ic_back, stringResource(R.string.back), size = 24.dp, tint = c.text)
+            }
         }
     }
 }

@@ -5,6 +5,8 @@ import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.verticalScroll
+import com.king_grey.yozora.ui.components.IconMoves
+import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.downloads.DownloadNote
 import com.king_grey.yozora.ui.sources.episodeLabel
 import androidx.activity.compose.BackHandler
@@ -62,7 +64,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -82,7 +83,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -109,7 +109,6 @@ import com.king_grey.yozora.data.models.StreamingEpisode
 import com.king_grey.yozora.data.models.TitleDetails
 import com.king_grey.yozora.data.models.TitleStatus
 import com.king_grey.yozora.ui.components.EmptyState
-import com.king_grey.yozora.ui.components.MorphIcon
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.PillButton
 import com.king_grey.yozora.ui.components.WatchedBar
@@ -516,14 +515,16 @@ private fun ShareButton(details: TitleDetails) {
 /** A dark translucent circle, the design's glass button: readable over any artwork. */
 @Composable
 internal fun GlassButton(icon: Int, label: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.size(44.dp).semantics { contentDescription = label },
-        shape = CircleShape,
-        color = Color.Black.copy(alpha = 0.4f),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), contentDescription = null, tint = OnArt, modifier = Modifier.size(22.dp))
+    IconMoves { tap ->
+        Surface(
+            onClick = onClick,
+            modifier = Modifier.size(44.dp).semantics { contentDescription = label }.then(tap),
+            shape = CircleShape,
+            color = Color.Black.copy(alpha = 0.4f),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                MotionIcon(icon, null, size = 22.dp, tint = OnArt)
+            }
         }
     }
 }
@@ -742,18 +743,20 @@ private fun TrailerCard(trailer: Trailer, playing: Boolean, onPlay: () -> Unit, 
         TrailerPlayer(trailer, embed, onStop, modifier)
         return
     }
-    Surface(
-        onClick = onPlay,
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
-        shape = RoundedCornerShape(Corners.Card),
-        color = c.surface2,
-    ) {
-        Box(Modifier.aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
-            // The picture rounds itself: relying on the surface's clip left square corners while the image faded in.
-            Poster(url = trailer.thumbnail.orEmpty(), radius = 16.dp, modifier = Modifier.fillMaxSize())
-            Box(Modifier.size(56.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
-                // A triangle's weight sits left of its box, so it is nudged right to look centred in the circle.
-                Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = OnArt, modifier = Modifier.size(28.dp))
+    IconMoves { tap ->
+        Surface(
+            onClick = onPlay,
+            modifier = modifier.fillMaxWidth().semantics { contentDescription = label }.then(tap),
+            shape = RoundedCornerShape(Corners.Card),
+            color = c.surface2,
+        ) {
+            Box(Modifier.aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
+                // The picture rounds itself: relying on the surface's clip left square corners while the image faded in.
+                Poster(url = trailer.thumbnail.orEmpty(), radius = 16.dp, modifier = Modifier.fillMaxSize())
+                Box(Modifier.size(56.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                    // A triangle's weight sits left of its box, so it is nudged right to look centred in the circle.
+                    MotionIcon(R.drawable.ic_play, null, size = 28.dp, tint = OnArt)
+                }
             }
         }
     }
@@ -822,7 +825,7 @@ private fun EpisodeRow(
             DownloadButton(record, stringResource(R.string.download_episode, number), onDownload, onChoose)
         } else {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
+                MotionIcon(R.drawable.ic_play, null, size = 20.dp, tint = c.text2)
             }
         }
     }
@@ -921,7 +924,7 @@ private fun Hero(
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 details.score?.let { score ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_star), contentDescription = null, tint = c.text, modifier = Modifier.size(16.dp))
+                        MotionIcon(R.drawable.ic_star, null, size = 16.dp, tint = c.text)
                         Text(String.format(Locale.ROOT, "%.1f", score), style = YozoraText.Mono.copy(fontSize = 14.sp), color = c.text)
                     }
                 }
@@ -929,28 +932,30 @@ private fun Hero(
             }
             Row(Modifier.padding(top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (match != null || looking) {
-                    Button(
-                        onClick = { if (match != null) onWatch(match, next) },
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        enabled = !opening && !looking,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = button, contentColor = c.onBtn),
-                    ) {
-                        if (opening || looking) {
-                            CircularProgressIndicator(Modifier.size(18.dp), color = c.text, strokeWidth = 2.dp)
-                        } else {
-                            Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
+                    IconMoves { tap ->
+                        Button(
+                            onClick = { if (match != null) onWatch(match, next) },
+                            modifier = Modifier.weight(1f).height(48.dp).then(tap),
+                            enabled = !opening && !looking,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = button, contentColor = c.onBtn),
+                        ) {
+                            if (opening || looking) {
+                                CircularProgressIndicator(Modifier.size(18.dp), color = c.text, strokeWidth = 2.dp)
+                            } else {
+                                MotionIcon(R.drawable.ic_play, null, size = 20.dp)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                when {
+                                    looking -> stringResource(R.string.details_looking)
+                                    opening -> stringResource(R.string.details_finding)
+                                    else -> watchLabel
+                                },
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                maxLines = 1,
+                            )
                         }
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            when {
-                                looking -> stringResource(R.string.details_looking)
-                                opening -> stringResource(R.string.details_finding)
-                                else -> watchLabel
-                            },
-                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                            maxLines = 1,
-                        )
                     }
                     SurfaceIconButton(
                         icon = if (entry != null) R.drawable.ic_check else R.drawable.ic_plus,
@@ -960,20 +965,22 @@ private fun Hero(
                     )
                 } else if (primary != null) {
                     val (site, url) = primary
-                    Button(
-                        onClick = { if (site == null) onTrailer() else openLink(context, url) },
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = button, contentColor = c.onBtn),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (site != null) stringResource(R.string.details_watch_on, site) else stringResource(R.string.details_trailer),
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    IconMoves { tap ->
+                        Button(
+                            onClick = { if (site == null) onTrailer() else openLink(context, url) },
+                            modifier = Modifier.weight(1f).height(48.dp).then(tap),
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = button, contentColor = c.onBtn),
+                        ) {
+                            MotionIcon(R.drawable.ic_play, null, size = 20.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (site != null) stringResource(R.string.details_watch_on, site) else stringResource(R.string.details_trailer),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     SurfaceIconButton(
                         icon = if (entry != null) R.drawable.ic_check else R.drawable.ic_plus,
@@ -983,18 +990,20 @@ private fun Hero(
                     )
                 } else {
                     // Nothing to play, so the list is the one thing to do here and gets the width.
-                    Button(
-                        onClick = onList,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = button, contentColor = c.onBtn),
-                    ) {
-                        MorphIcon(if (entry != null) R.drawable.ic_check else R.drawable.ic_plus, null, size = 20.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (entry != null) stringResource(entry.status.label()) else stringResource(R.string.details_add_to_list),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                    IconMoves { tap ->
+                        Button(
+                            onClick = onList,
+                            modifier = Modifier.weight(1f).height(48.dp).then(tap),
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = button, contentColor = c.onBtn),
+                        ) {
+                            MotionIcon(if (entry != null) R.drawable.ic_check else R.drawable.ic_plus, null, size = 20.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (entry != null) stringResource(entry.status.label()) else stringResource(R.string.details_add_to_list),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                     }
                 }
             }
@@ -1150,7 +1159,7 @@ private fun FriendsFact(friends: List<Friend>, onClick: () -> Unit, modifier: Mo
             Text(stringResource(R.string.details_friends), style = MaterialTheme.typography.bodySmall, color = c.text2)
             // What they thought, at a glance; the sheet has each rating.
             if (scores.isNotEmpty()) {
-                Icon(painterResource(R.drawable.ic_star), contentDescription = null, tint = c.text, modifier = Modifier.size(12.dp))
+                MotionIcon(R.drawable.ic_star, null, size = 12.dp, tint = c.text)
                 Text(String.format(Locale.ROOT, "%.1f", scores.average()), style = YozoraText.Mono.copy(fontSize = 12.sp), color = c.text)
             }
         }

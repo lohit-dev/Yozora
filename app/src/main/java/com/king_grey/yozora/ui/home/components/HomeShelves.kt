@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -48,6 +46,7 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.ContinueEntry
 import com.king_grey.yozora.data.models.HomeTitle
 import com.king_grey.yozora.data.models.RankedTitle
+import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.PosterCard
 import com.king_grey.yozora.ui.components.fadeEdges
 import com.king_grey.yozora.ui.components.parallaxX
@@ -219,13 +218,7 @@ private fun RankChange(change: Int) {
     val up = change > 0
     val tint = if (up) c.ok else c.err
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            painterResource(R.drawable.ic_next),
-            contentDescription = null,
-            tint = tint,
-            // The chevron points right in the icon set: turned up for a rise, down for a fall.
-            modifier = Modifier.size(14.dp).rotate(if (up) -90f else 90f),
-        )
+        MotionIcon(R.drawable.ic_next, null, modifier = Modifier.rotate(if (up) -90f else 90f), size = 14.dp, tint = tint)
         Text(abs(change).toString(), style = YozoraText.Mono.copy(fontSize = 12.sp), color = tint)
     }
 }

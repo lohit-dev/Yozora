@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,7 +31,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +47,7 @@ import com.king_grey.yozora.data.models.CharacterDetails
 import com.king_grey.yozora.data.models.FactKind
 import com.king_grey.yozora.data.models.Person
 import com.king_grey.yozora.ui.components.EmptyState
+import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.RubberBandOverscroll
 import com.king_grey.yozora.ui.components.contentWidth
 import com.king_grey.yozora.ui.components.stretchOnPull
@@ -203,7 +202,7 @@ private fun Content(character: CharacterDetails, onOpenActor: (Long) -> Unit, on
 private fun VoiceLink(person: Person, language: String, onOpen: (Long) -> Unit) {
     val c = Yozora.colors
     PersonRow(person.image, person.name, language, onClick = { onOpen(person.id) }, divider = false) {
-        Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = c.text2, modifier = Modifier.size(16.dp))
+        MotionIcon(R.drawable.ic_next, null, size = 16.dp, tint = c.text2)
     }
 }
 

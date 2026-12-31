@@ -23,14 +23,18 @@ fun SurfaceIconButton(
     iconSize: Dp = 20.dp,
 ) {
     val c = Yozora.colors
+    val taps = rememberIconTaps()
     // Material pads small buttons out to a 48 dp layout box; the design's spacing assumes the visible size.
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+    CompositionLocalProvider(
+        LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
+        LocalIconTaps provides taps.count,
+    ) {
         FilledTonalIconButton(
             onClick = onClick,
-            modifier = modifier.size(size),
+            modifier = modifier.size(size).then(taps.modifier),
             colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surface2, contentColor = c.text),
         ) {
-            MorphIcon(icon, contentDescription, size = iconSize)
+            MotionIcon(icon, contentDescription, size = iconSize)
         }
     }
 }

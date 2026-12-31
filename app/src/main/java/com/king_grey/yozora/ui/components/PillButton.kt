@@ -11,15 +11,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,11 +46,14 @@ fun PillButton(
 
     val press = rememberPressScale()
 
+    val taps = rememberIconTaps()
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
             .then(press.modifier)
+            .then(taps.modifier)
             .clip(CircleShape)
             .background(container)
             .clickable(enabled = enabled, interactionSource = press.interactionSource, indication = ripple(), role = Role.Button, onClick = onClick),
@@ -59,7 +61,9 @@ fun PillButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {
-            Icon(painterResource(leadingIcon), contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+            CompositionLocalProvider(LocalIconTaps provides taps.count) {
+                MotionIcon(leadingIcon, null, size = 20.dp, tint = content)
+            }
             Spacer(Modifier.width(8.dp))
         }
         if (labelContent != null) labelContent() else Text(label, style = MaterialTheme.typography.labelLarge, color = content)

@@ -1,6 +1,11 @@
 package com.king_grey.yozora.ui.sources
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.alpha
+import com.king_grey.yozora.ui.components.LocalIconTaps
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.MotionIconButton
+import com.king_grey.yozora.ui.components.rememberIconTaps
 import com.king_grey.yozora.ui.downloads.DownloadNote
 import com.king_grey.yozora.ui.components.fadeTop
 import com.king_grey.yozora.ui.components.fadeEdges
@@ -37,8 +42,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -132,16 +134,11 @@ fun SourceShowScreen(
             action = {
                 // Out by 8, so these sit in one column with the buttons on the rows below.
                 Row(Modifier.offset(x = 8.dp)) {
-                    IconButton(onClick = { reversed = !reversed }) {
-                        Icon(painterResource(R.drawable.ic_sort), stringResource(R.string.show_reverse), tint = c.text, modifier = Modifier.size(22.dp))
+                    MotionIconButton(onClick = { reversed = !reversed }) {
+                        MotionIcon(R.drawable.ic_sort, stringResource(R.string.show_reverse), size = 22.dp, tint = c.text)
                     }
-                    IconButton(onClick = { numbers = !numbers }) {
-                        Icon(
-                            painterResource(if (numbers) R.drawable.ic_episodes else R.drawable.ic_grid),
-                            stringResource(if (numbers) R.string.show_as_list else R.string.show_as_grid),
-                            tint = c.text,
-                            modifier = Modifier.size(22.dp),
-                        )
+                    MotionIconButton(onClick = { numbers = !numbers }) {
+                        MotionIcon(if (numbers) R.drawable.ic_episodes else R.drawable.ic_grid, stringResource(if (numbers) R.string.show_as_list else R.string.show_as_grid), size = 22.dp, tint = c.text)
                     }
                 }
             },
@@ -226,11 +223,13 @@ fun SourceShowScreen(
 private fun SourceChip(source: SourceUi, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val c = Yozora.colors
     val content = if (selected) c.onBtn else c.text
+    val taps = rememberIconTaps()
     Row(
         Modifier
             .height(40.dp)
             .clip(CircleShape)
             .background(if (selected) c.btn else c.surface2)
+            .then(taps.modifier)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(start = 10.dp, end = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -239,7 +238,9 @@ private fun SourceChip(source: SourceUi, selected: Boolean, enabled: Boolean, on
         if (source.iconPath != null) {
             SourceIconTile(source, size = 20)
         } else {
-            Icon(painterResource(source.kind.icon), contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
+            CompositionLocalProvider(LocalIconTaps provides taps.count) {
+            MotionIcon(source.kind.icon, null, size = 16.dp, tint = content)
+        }
         }
         Text(source.name, style = MaterialTheme.typography.labelMedium, color = content)
     }

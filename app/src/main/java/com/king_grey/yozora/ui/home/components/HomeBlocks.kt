@@ -1,6 +1,5 @@
 package com.king_grey.yozora.ui.home.components
 
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -26,7 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +46,8 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.AiringEpisode
 import com.king_grey.yozora.data.models.GenreTile
 import com.king_grey.yozora.data.models.SeasonSpotlight
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.MotionIconButton
 import com.king_grey.yozora.ui.home.label
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.fadeBottom
@@ -147,11 +146,11 @@ private fun AiringRow(
             val tint = if (nextUp) c.ok else c.text2
             if (aired) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    MotionIcon(R.drawable.ic_check, null, size = 22.dp, tint = tint)
                 }
             } else {
                 // Filled once a reminder is set, so it reads as on.
-                IconButton(
+                MotionIconButton(
                     onClick = onBell,
                     modifier = Modifier.size(48.dp),
                     colors = IconButtonDefaults.iconButtonColors(
@@ -159,11 +158,7 @@ private fun AiringRow(
                         contentColor = if (reminded) c.onBtn else tint,
                     ),
                 ) {
-                    Icon(
-                        painterResource(R.drawable.ic_bell),
-                        stringResource(if (reminded) R.string.airing_reminder_off else R.string.airing_reminder_on),
-                        Modifier.size(22.dp),
-                    )
+                    MotionIcon(R.drawable.ic_bell, stringResource(if (reminded) R.string.airing_reminder_off else R.string.airing_reminder_on), size = 22.dp)
                 }
             }
         },

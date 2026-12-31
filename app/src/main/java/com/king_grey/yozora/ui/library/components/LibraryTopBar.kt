@@ -6,8 +6,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -17,10 +15,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.MotionIconButton
 import com.king_grey.yozora.ui.components.YozoraTopBar
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.Corners
@@ -50,13 +49,13 @@ fun LibraryTopBar(
         modifier = modifier,
         scrollBehavior = scrollBehavior,
         actions = {
-            IconButton(onClick = onSearch, modifier = searchModifier) {
-                Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.library_search), modifier = Modifier.size(24.dp))
+            MotionIconButton(onClick = onSearch, modifier = searchModifier) {
+                MotionIcon(R.drawable.ic_search, stringResource(R.string.library_search), size = 24.dp)
             }
             if (actions.isNotEmpty()) {
                 Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.library_more), modifier = Modifier.size(24.dp))
+                    MotionIconButton(onClick = { menuOpen = true }) {
+                        MotionIcon(R.drawable.ic_more, stringResource(R.string.library_more), size = 24.dp)
                     }
                     DropdownMenu(
                         expanded = menuOpen,
@@ -71,7 +70,7 @@ fun LibraryTopBar(
                                     menuOpen = false
                                     action.run()
                                 },
-                                leadingIcon = { Icon(painterResource(action.icon), contentDescription = null, modifier = Modifier.size(20.dp)) },
+                                leadingIcon = { MotionIcon(action.icon, null, size = 20.dp) },
                             )
                         }
                     }

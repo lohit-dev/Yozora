@@ -12,14 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -29,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.NavStyle
 import com.king_grey.yozora.data.models.UserSettings
+import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.SegmentedControl
 import com.king_grey.yozora.ui.theme.AppFont
 import com.king_grey.yozora.ui.theme.AppTheme
@@ -89,7 +88,7 @@ private fun Line(
         Modifier.fillMaxWidth().heightIn(min = height).padding(start = 16.dp, end = end),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
+        MotionIcon(icon, null, size = 20.dp, tint = c.text2)
         Text(title, style = MaterialTheme.typography.bodyLarge, color = c.text, modifier = Modifier.weight(1f).padding(start = 14.dp, end = 8.dp))
         trailing()
     }
@@ -107,7 +106,7 @@ private fun Dot(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
     ) {
         Box(Modifier.size(24.dp).clip(CircleShape).background(theme.swatch), contentAlignment = Alignment.Center) {
             if (selected) {
-                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Yozora.colors.text, modifier = Modifier.size(14.dp))
+                MotionIcon(R.drawable.ic_check, null, size = 14.dp, tint = Yozora.colors.text)
             }
         }
     }

@@ -25,17 +25,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -43,8 +41,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.king_grey.yozora.R
+import com.king_grey.yozora.ui.components.LocalIconTaps
+import com.king_grey.yozora.ui.components.MotionIcon
+import com.king_grey.yozora.ui.components.MotionIconButton
 import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.components.contentWidth
+import com.king_grey.yozora.ui.components.rememberIconTaps
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
@@ -64,8 +66,8 @@ internal fun SettingsTopBar(
     Box(Modifier.statusBarsPadding().contentWidth()) {
         if (subtitle == null && action == null) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = c.text, modifier = Modifier.size(24.dp))
+                MotionIconButton(onClick = onBack) {
+                    MotionIcon(R.drawable.ic_back, stringResource(R.string.back), size = 24.dp, tint = c.text)
                 }
                 Text(title, style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.padding(start = 4.dp).semantics { heading() })
             }
@@ -116,17 +118,20 @@ internal fun SettingRow(
     trailing: @Composable () -> Unit = {},
 ) {
     val c = Yozora.colors
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = c.text)
-            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = c.text2)
+    val taps = rememberIconTaps()
+    CompositionLocalProvider(LocalIconTaps provides taps.count) {
+        Row(
+            modifier.then(taps.modifier).fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) MotionIcon(icon, null, size = 20.dp, tint = c.text2)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = c.text)
+                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = c.text2)
+            }
+            trailing()
         }
-        trailing()
     }
 }
 
@@ -135,7 +140,7 @@ internal fun SettingRow(
 internal fun LinkRow(title: String, onClick: () -> Unit, note: String? = null, @DrawableRes icon: Int? = null) {
     SettingRow(title, Modifier.clickable(onClick = onClick), note, icon) {
         // The chevron has empty space on its right inside the 24 grid; nudge it so it ends where switches do.
-        Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = Yozora.colors.text2, modifier = Modifier.offset(x = 5.dp).size(16.dp))
+        MotionIcon(R.drawable.ic_next, null, modifier = Modifier.offset(x = 5.dp), size = 16.dp, tint = Yozora.colors.text2)
     }
 }
 
@@ -180,26 +185,29 @@ internal fun FlatRow(
     trailing: @Composable () -> Unit = {},
 ) {
     val c = Yozora.colors
-    Column(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(icon), contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, color = c.text)
-                if (note != null) Text(
-                    note,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.text2,
-                    maxLines = noteMaxLines,
-                    overflow = noteOverflow,
-                )
+    val taps = rememberIconTaps()
+    CompositionLocalProvider(LocalIconTaps provides taps.count) {
+        Column(modifier.then(taps.modifier).fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MotionIcon(icon, null, size = 20.dp, tint = c.text2)
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.bodyLarge, color = c.text)
+                    if (note != null) Text(
+                        note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.text2,
+                        maxLines = noteMaxLines,
+                        overflow = noteOverflow,
+                    )
+                }
+                trailing()
             }
-            trailing()
+            HorizontalDivider(color = c.line)
         }
-        HorizontalDivider(color = c.line)
     }
 }
 
@@ -225,7 +233,7 @@ internal fun FlatSwitchRow(title: String, note: String, @DrawableRes icon: Int, 
 /** The "this opens something" chevron at the end of a row. */
 @Composable
 internal fun Chevron() {
-    Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = Yozora.colors.text2, modifier = Modifier.size(16.dp))
+    MotionIcon(R.drawable.ic_next, null, size = 16.dp, tint = Yozora.colors.text2)
 }
 
 /** A settings sub-page: top bar, then a scrolling column on the page margins. */
@@ -264,7 +272,7 @@ internal fun CheckCircle(selected: Boolean) {
     val c = Yozora.colors
     if (selected) {
         Box(Modifier.size(24.dp).clip(CircleShape).background(c.btn), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = c.onBtn, modifier = Modifier.size(15.dp))
+            MotionIcon(R.drawable.ic_check, null, size = 15.dp, tint = c.onBtn)
         }
     } else {
         Box(Modifier.size(24.dp).border(1.5.dp, c.text2, CircleShape))

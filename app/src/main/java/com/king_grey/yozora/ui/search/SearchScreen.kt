@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.Dp
 import com.king_grey.yozora.data.models.CatalogSort
 import com.king_grey.yozora.data.models.SearchFilters
 import com.king_grey.yozora.data.models.Season
+import com.king_grey.yozora.ui.components.LocalIconTaps
+import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.SurfaceIconButton
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -54,7 +56,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,13 +73,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import com.king_grey.yozora.ui.components.rememberIconTaps
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.unit.dp
@@ -281,13 +282,16 @@ private fun StudioList(studios: List<StudioHit>, query: String, onOpen: (StudioH
     }
     LazyColumn(Modifier.contentWidth(max = 900.dp).fillMaxSize(), contentPadding = PaddingValues(horizontal = Space.Page, vertical = 8.dp)) {
         items(studios, key = { it.id }, contentType = { "studio" }) { studio ->
+            val taps = rememberIconTaps()
             Row(
-                Modifier.fillMaxWidth().clickable { onOpen(studio) }.padding(vertical = 16.dp),
+                Modifier.fillMaxWidth().then(taps.modifier).clickable { onOpen(studio) }.padding(vertical = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(studio.name, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.weight(1f))
-                Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
+                CompositionLocalProvider(LocalIconTaps provides taps.count) {
+                    MotionIcon(R.drawable.ic_next, null, size = 20.dp, tint = c.text2)
+                }
             }
             HorizontalDivider(color = c.text.copy(alpha = 0.08f))
         }
@@ -530,7 +534,7 @@ private fun RemovableChip(label: String, onRemove: () -> Unit) {
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.btn, selectedLabelColor = c.onBtn, selectedTrailingIconColor = c.onBtn),
             label = { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
             trailingIcon = {
-                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.filters_remove, label), modifier = Modifier.size(16.dp))
+                MotionIcon(R.drawable.ic_close, stringResource(R.string.filters_remove, label), size = 16.dp)
             },
         )
     }
@@ -557,7 +561,7 @@ private fun SortMenu(sort: CatalogSort?, bestMatch: Boolean, onPick: (CatalogSor
         ) {
             Text(stringResource(label(shown)), style = MaterialTheme.typography.bodySmall, color = c.text2)
             val turn by animateFloatAsState(if (open) 270f else 90f, tween(Motion.Short, easing = Motion.Standard), label = "sortArrow")
-            Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = c.text2, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = turn })
+            MotionIcon(R.drawable.ic_next, null, modifier = Modifier.graphicsLayer { rotationZ = turn }, size = 16.dp, tint = c.text2)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.surface2) {
             val all = (if (bestMatch) listOf<CatalogSort?>(null, CatalogSort.Popular) else listOf<CatalogSort?>(CatalogSort.Popular)) + listOf(CatalogSort.TopRated, CatalogSort.New, CatalogSort.Title)

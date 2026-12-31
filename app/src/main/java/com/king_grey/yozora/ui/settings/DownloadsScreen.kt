@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -37,7 +36,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -46,6 +44,8 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.DownloadQuality
 import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.UserSettings
+import com.king_grey.yozora.ui.components.IconMoves
+import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.SegmentedControl
 import com.king_grey.yozora.ui.settings.components.SettingsPage
 import com.king_grey.yozora.ui.theme.Corners
@@ -186,11 +186,13 @@ private fun Legend(color: Color, label: String) {
 @Composable
 private fun DangerButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     val c = Yozora.colors
-    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(48.dp), shape = CircleShape, color = c.surface2) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-            val tint = if (enabled) c.err else c.text2
-            Icon(painterResource(R.drawable.ic_trash), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = tint)
+    IconMoves { tap ->
+        Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(48.dp).then(tap), shape = CircleShape, color = c.surface2) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                val tint = if (enabled) c.err else c.text2
+                MotionIcon(R.drawable.ic_trash, null, size = 20.dp, tint = tint)
+                Text(label, style = MaterialTheme.typography.labelLarge, color = tint)
+            }
         }
     }
 }
