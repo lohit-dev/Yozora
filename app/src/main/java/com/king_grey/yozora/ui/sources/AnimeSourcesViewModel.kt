@@ -77,7 +77,7 @@ data class AnimeSourcesUiState(
 /** What AniList knows about a show, to fill in what a source leaves out. */
 private data class ShowInfo(val watched: Int, val thumbnails: Map<Int, String>, val names: Map<Int, String>)
 
-data class SourceTitleMatch(val sourceId: String, val sourceName: String, val titleUrl: String, val query: String, val title: String = query)
+data class SourceTitleMatch(val sourceId: String, val sourceName: String, val titleUrl: String, val query: String, val title: String = query, val thumbnail: String? = null)
 
 /** What searching by a show's other names turned up: a sure [match], or else shows to choose from. */
 data class OtherNames(val match: SourceTitleMatch?, val candidates: List<SourceTitleMatch>)
@@ -272,7 +272,7 @@ class AnimeSourcesViewModel @Inject constructor(
         return OtherNames(
             null,
             candidates.values.take(MaxCandidates).map { (title, query) ->
-                SourceTitleMatch(sourceId, sourceName, title.url, query, title.title)
+                SourceTitleMatch(sourceId, sourceName, title.url, query, title.title, title.thumbnailUrl)
             },
         )
     }

@@ -1,10 +1,14 @@
 package com.king_grey.yozora.ui.details
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.ui.draw.alpha
 import android.widget.Toast
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.verticalScroll
 import com.king_grey.yozora.ui.components.IconMoves
 import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.downloads.DownloadNote
@@ -288,7 +292,7 @@ fun DetailsScreen(
     BackHandler(enabled = trailerPlaying) { trailerPlaying = false }
     DetailsContent(ui, watching, sourcesViewModel, onOpenSourceTitle, opening, trailerPlaying, onBack, actions, viewModel::retry, modifier)
     if (candidates.isNotEmpty()) {
-        CandidateDialog(
+        CandidateSheet(
             candidates = candidates,
             onPick = { found ->
                 candidates = emptyList()
@@ -341,34 +345,50 @@ private class Watching(
     val onTryOtherNames: () -> Unit,
 )
 
-/** Shows that might be this one, for the user to say which. */
+/** Shows that might be this one, as posters in a bottom sheet, for the user to say which. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CandidateDialog(candidates: List<SourceTitleMatch>, onPick: (SourceTitleMatch) -> Unit, onDismiss: () -> Unit) {
+private fun CandidateSheet(candidates: List<SourceTitleMatch>, onPick: (SourceTitleMatch) -> Unit, onDismiss: () -> Unit) {
     val c = Yozora.colors
-    AlertDialog(
+    val sources = candidates.map { it.sourceName }.distinct()
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
         containerColor = c.surface,
-        titleContentColor = c.text,
-        title = { Text(stringResource(R.string.details_names_pick), style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                candidates.forEach { found ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(Corners.Control))
-                            .clickable { onPick(found) }
-                            .padding(vertical = 10.dp, horizontal = 8.dp),
-                    ) {
-                        Text(found.title, style = MaterialTheme.typography.bodyMedium, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        contentColor = c.text,
+    ) {
+        Column(Modifier.padding(horizontal = Space.Page)) {
+            Text(stringResource(R.string.details_names_pick), style = MaterialTheme.typography.titleLarge, color = c.text)
+            Text(sources.joinToString(), style = MaterialTheme.typography.bodySmall, color = c.text2)
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(start = Space.Page, end = Space.Page, top = 16.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.Gap),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            items(candidates, key = { it.sourceId + it.titleUrl }) { found ->
+                Column(Modifier.clip(RoundedCornerShape(Corners.Control)).clickable { onPick(found) }) {
+                    Poster(url = found.thumbnail.orEmpty(), radius = Corners.Control, modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+                    Text(
+                        found.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = c.text,
+                        minLines = 2,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    if (sources.size > 1) {
                         Text(found.sourceName, style = MaterialTheme.typography.bodySmall, color = c.text2)
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel), color = c.text) } },
-    )
+        }
+    }
 }
 
 private enum class Phase { Loading, Failed, Ready }

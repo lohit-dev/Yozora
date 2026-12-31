@@ -146,10 +146,14 @@ private val Speeds = listOf(0.5f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
 
 /** The picture sizes, in the order the button steps through them. */
 @androidx.annotation.OptIn(UnstableApi::class)
+/** How the picture can sit on the screen. The button shows the icon of the one in use. */
+private class PictureSize(val mode: Int, val name: Int, val icon: Int)
+
+@androidx.annotation.OptIn(UnstableApi::class)
 private val PictureSizes = listOf(
-    AspectRatioFrameLayout.RESIZE_MODE_FIT to R.string.player_fit,
-    AspectRatioFrameLayout.RESIZE_MODE_ZOOM to R.string.player_crop,
-    AspectRatioFrameLayout.RESIZE_MODE_FILL to R.string.player_stretch,
+    PictureSize(AspectRatioFrameLayout.RESIZE_MODE_FIT, R.string.player_fit, R.drawable.ic_picture_fit),
+    PictureSize(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, R.string.player_crop, R.drawable.ic_picture_crop),
+    PictureSize(AspectRatioFrameLayout.RESIZE_MODE_FILL, R.string.player_stretch, R.drawable.ic_picture_stretch),
 )
 
 private val ParsingErrors = setOf(
@@ -602,11 +606,11 @@ fun AnimePlayerScreen(
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        BareIcon(R.drawable.ic_aspect, stringResource(R.string.player_picture_size), {
-                            val at = PictureSizes.indexOfFirst { it.first == fill }
-                            val (mode, name) = PictureSizes[(at + 1) % PictureSizes.size]
-                            fill = mode
-                            readout = context.getString(name)
+                        BareIcon(PictureSizes.first { it.mode == fill }.icon, stringResource(R.string.player_picture_size), {
+                            val at = PictureSizes.indexOfFirst { it.mode == fill }
+                            val size = PictureSizes[(at + 1) % PictureSizes.size]
+                            fill = size.mode
+                            readout = context.getString(size.name)
                             touched++
                         })
                         if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true) {
