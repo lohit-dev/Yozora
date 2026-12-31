@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import com.king_grey.yozora.ui.settings.components.FlatRow
 import com.king_grey.yozora.ui.settings.components.FlatSwitchRow
 import com.king_grey.yozora.ui.settings.components.PageCaption
+import com.king_grey.yozora.ui.theme.YozoraFonts
 
 /** How subtitles look, with a live preview. */
 @Composable
@@ -87,7 +89,13 @@ fun SubtitlesScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewM
 @Composable
 private fun Preview(settings: UserSettings) {
     val line = stringResource(R.string.subtitles_sample)
-    val base = MaterialTheme.typography.bodyLarge.copy(fontSize = settings.subtitleSize.sp.sp, lineHeight = (settings.subtitleSize.sp + 6).sp)
+    val base = MaterialTheme.typography.bodyLarge.copy(
+        // The player's subtitle face, so the preview is what plays.
+        fontFamily = YozoraFonts.TrebuchetMs,
+        fontWeight = FontWeight.Bold,
+        fontSize = settings.subtitleSize.sp.sp,
+        lineHeight = (settings.subtitleSize.sp + 6).sp,
+    )
     val boxed = settings.subtitles == SubtitleStyle.Box || settings.isOn(Toggle.SubtitleBox)
     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp))) {
         Image(painterResource(R.drawable.moon_mountain), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())

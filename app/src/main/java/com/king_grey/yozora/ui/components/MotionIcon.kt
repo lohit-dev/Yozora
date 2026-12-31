@@ -177,7 +177,7 @@ private fun damped(t: Float): Float = when {
 private fun moveFor(@DrawableRes icon: Int): IconMove = when (icon) {
     R.drawable.ic_play, R.drawable.ic_skip, R.drawable.ic_next, R.drawable.ic_share, R.drawable.ic_link -> IconMove.Nudge
     R.drawable.ic_back -> IconMove.NudgeBack
-    R.drawable.ic_pause -> IconMove.Squash
+    R.drawable.ic_pause, R.drawable.ic_audio -> IconMove.Squash
     R.drawable.ic_replay10 -> IconMove.WindBack
     R.drawable.ic_forward10 -> IconMove.WindOn
     R.drawable.ic_search -> IconMove.Swing

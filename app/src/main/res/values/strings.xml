@@ -509,9 +509,6 @@
     <string name="player_skipped_85">Skipped 85 s</string>
     <string name="player_speed">Speed %1$s</string>
     <string name="player_picture_size">Picture size</string>
-    <string name="player_audio_track">Audio track</string>
-    <string name="player_stream">Stream</string>
-    <string name="player_stream_kind">%1$s stream</string>
     <string name="player_brightness">Brightness %1$d%%</string>
     <string name="player_volume">Volume %1$d%%</string>
     <string name="details_show_all">Show all %1$d episodes</string>

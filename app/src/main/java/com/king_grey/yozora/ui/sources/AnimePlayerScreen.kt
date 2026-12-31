@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
+import android.graphics.Typeface
 import android.media.AudioManager
 import android.net.Uri
 import android.provider.Settings
@@ -77,6 +78,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.PictureInPictureModeChangedInfo
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -760,25 +762,7 @@ fun AnimePlayerScreen(
 
                 Panel.Audio -> SidePanel(stringResource(R.string.player_audio), 340.dp, close) {
                     PanelScroll {
-                        // The languages inside this stream, then the other streams the source has: sub, hard sub, dub.
-                        if (tracks.supported(C.TRACK_TYPE_AUDIO) > 0) {
-                            PanelLabel(stringResource(R.string.player_audio_track))
-                            TrackChoices(tracks, C.TRACK_TYPE_AUDIO, enabled = true) { player.choose(C.TRACK_TYPE_AUDIO, it) }
-                        }
-                        val now = streamOf(video)
-                        val kinds = videos.ifEmpty { listOf(video) }.map(::streamOf).groupBy { it.kind }
-                        PanelLabel(stringResource(R.string.player_stream))
-                        kinds.keys.sortedBy { it.ordinal }.forEach { kind ->
-                            PanelChoice(stringResource(R.string.player_stream_kind, stringResource(kind.label)), kind == now.kind) {
-                                if (kind != now.kind) {
-                                    // The same server and size as now, or the nearest there is.
-                                    val best = kinds.getValue(kind).minWith(
-                                        compareBy<Stream>({ it.server != now.server }, { abs((it.height ?: 0) - (now.height ?: 0)) }),
-                                    )
-                                    onSelectVideo(best.video)
-                                }
-                            }
-                        }
+                        TrackChoices(tracks, C.TRACK_TYPE_AUDIO, enabled = true) { player.choose(C.TRACK_TYPE_AUDIO, it) }
                     }
                 }
 
@@ -1042,7 +1026,8 @@ private fun SubtitleView.applySubtitleSettings(settings: UserSettings, small: Bo
             AndroidColor.TRANSPARENT,
             edgeType,
             AndroidColor.BLACK,
-            null,
+            // Trebuchet in bold, the face most hard subtitles are set in, so the two kinds read alike.
+            Typeface.create(ResourcesCompat.getFont(context, R.font.trebuchet_ms), Typeface.BOLD),
         ),
     )
     // A picture in picture window is tiny, so there the size follows the window.

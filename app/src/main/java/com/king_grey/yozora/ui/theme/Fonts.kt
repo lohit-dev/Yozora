@@ -56,12 +56,13 @@ object YozoraFonts {
         variable(R.font.source_serif_4_italic, FontWeight.SemiBold, FontStyle.Italic),
     )
 
-    /** Trebuchet MS, classic sans-serif face. */
+    /**
+     * Trebuchet MS, classic sans-serif face. There is no bold file, so only the regular weight is named: asked for
+     * bold, Compose then thickens it, where a regular file listed as bold would be drawn as it is.
+     */
     val TrebuchetMs = FontFamily(
         Font(R.font.trebuchet_ms, FontWeight.Normal),
-        Font(R.font.trebuchet_ms, FontWeight.Bold),
         Font(R.font.trebuchet_ms_italic, FontWeight.Normal, FontStyle.Italic),
-        Font(R.font.trebuchet_ms_italic, FontWeight.Bold, FontStyle.Italic),
     )
 
     /** Quiet, literary moments: the end-of-Home card, empty states. */
