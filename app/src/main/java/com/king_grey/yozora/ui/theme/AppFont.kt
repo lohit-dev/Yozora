@@ -20,4 +20,5 @@ enum class AppFont(
     Geist("Geist", "Yozora's own", YozoraFonts.Geist, YozoraFonts.GeistMono),
     Inter("Inter", "Neutral and open", YozoraFonts.Inter, YozoraFonts.Inter, monoFeatures = "tnum"),
     SourceSerif4("Source Serif 4", "Classic serif", YozoraFonts.SourceSerif4, YozoraFonts.SourceSerif4, monoFeatures = "tnum"),
+    TrebuchetMs("Trebuchet MS", "Clean sans-serif", YozoraFonts.TrebuchetMs, YozoraFonts.TrebuchetMs, monoFeatures = "tnum"),
 }

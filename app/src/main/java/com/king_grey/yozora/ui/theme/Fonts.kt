@@ -56,6 +56,14 @@ object YozoraFonts {
         variable(R.font.source_serif_4_italic, FontWeight.SemiBold, FontStyle.Italic),
     )
 
+    /** Trebuchet MS, classic sans-serif face. */
+    val TrebuchetMs = FontFamily(
+        Font(R.font.trebuchet_ms, FontWeight.Normal),
+        Font(R.font.trebuchet_ms, FontWeight.Bold),
+        Font(R.font.trebuchet_ms_italic, FontWeight.Normal, FontStyle.Italic),
+        Font(R.font.trebuchet_ms_italic, FontWeight.Bold, FontStyle.Italic),
+    )
+
     /** Quiet, literary moments: the end-of-Home card, empty states. */
     val ShipporiMincho = FontFamily(
         Font(R.font.shippori_mincho_regular, FontWeight.Normal),
