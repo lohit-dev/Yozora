@@ -19,6 +19,7 @@ jobs:
 
     env:
       GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx4096m -XX:+UseParallelGC' -Dfile.encoding=UTF-8"
+      YOZORA_TMDB_TOKEN: ${{ secrets.YOZORA_TMDB_TOKEN }}
 
     steps:
       - name: Checkout Repository

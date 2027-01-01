@@ -5,6 +5,10 @@ import com.king_grey.yozora.data.repositories.AniListDetailsRepository
 import com.king_grey.yozora.data.repositories.AniListHomeRepository
 import com.king_grey.yozora.data.repositories.AniListLibraryRepository
 import com.king_grey.yozora.data.repositories.AniListScheduleRepository
+import com.king_grey.yozora.data.repositories.AniSkipRepository
+import com.king_grey.yozora.data.repositories.LogoRepository
+import com.king_grey.yozora.data.repositories.SkipRepository
+import com.king_grey.yozora.data.repositories.TmdbLogoRepository
 import com.king_grey.yozora.data.repositories.AnimeExtensionRepository
 import com.king_grey.yozora.data.repositories.AnimeExtensionRepositoryImpl
 import com.king_grey.yozora.data.repositories.AnimeExtensionRuntime
@@ -40,6 +44,12 @@ abstract class AppModule {
 
     @Binds
     abstract fun catalogRepository(impl: AniListCatalogRepository): CatalogRepository
+
+    @Binds
+    abstract fun logoRepository(impl: TmdbLogoRepository): LogoRepository
+
+    @Binds
+    abstract fun skipRepository(impl: AniSkipRepository): SkipRepository
 
     @Binds
     abstract fun animeExtensionRepository(impl: AnimeExtensionRepositoryImpl): AnimeExtensionRepository

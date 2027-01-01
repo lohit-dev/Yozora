@@ -52,6 +52,17 @@ or `YozoraText`. They never use raw hex values.
 Sign-in uses AniList's implicit grant, so no client secret ships in the app. To use your own AniList API client,
 set its redirect URL to `yozora://auth` and change `ClientId` in `data/remote/anilist/AniListAuth.kt`.
 
+## Title logos and skip times
+
+Title logos come from [TMDB](https://www.themoviedb.org). Add your API Read Access Token to `local.properties` as
+`tmdbToken=...`, or set `YOZORA_TMDB_TOKEN` (the release workflow reads a secret of that name). Without it the app
+builds and runs with no logos. The token ends up inside the APK, so use one you can revoke.
+
+[arm.haglund.dev](https://arm.haglund.dev/docs) matches AniList shows to TMDB entries. Opening and ending times
+come from [AniSkip](https://aniskip.com).
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
 ## Notifications
 
 The app checks AniList about once an hour when there is a connection. Android may delay checks and reminders to

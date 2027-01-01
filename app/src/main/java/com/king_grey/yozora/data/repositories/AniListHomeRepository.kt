@@ -32,6 +32,9 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -56,6 +59,7 @@ class AniListHomeRepository @Inject constructor(
     private val accounts: AccountRepository,
     private val library: LibraryRepository,
     private val store: SnapshotStore,
+    private val logos: LogoRepository,
     private val clock: Clock,
 ) : HomeRepository {
 
@@ -98,13 +102,17 @@ class AniListHomeRepository @Inject constructor(
         val trending = browse.trending.mapNotNull { it.toHomeTitle() }
             .mapIndexed { i, title -> RankedTitle(title, rank = i + 1) }
         // A different handful each time Home loads, from what is popular, not from what the user is watching.
-        val heroes = (browse.trending + browse.popular + browse.top)
-            .distinctBy { it.id }
+        val pool = (browse.trending + browse.popular + browse.top).distinctBy { it.id }
+        val picks = pool
             .mapNotNull { it.toFeatured() }
             .filter { it.cover.isNotEmpty() }
             .shuffled()
             .take(HeroCount)
             .ifEmpty { throw AniListException("AniList returned no titles for the hero") }
+        val formats = pool.associate { it.id to it.format }
+        val heroes = coroutineScope {
+            picks.map { hero -> async { hero.copy(logo = logos.logo(hero.id, formats[hero.id])) } }.awaitAll()
+        }
 
         // Based on the show the user touched last, never on one they have not started.
         val seed = entries

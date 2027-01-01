@@ -37,6 +37,7 @@ import kotlinx.serialization.json.put
 class AniListDetailsRepository @Inject constructor(
     private val client: AniListClient,
     private val clock: Clock,
+    private val logos: LogoRepository,
 ) : DetailsRepository {
 
     private class Cached(val at: Instant, val details: TitleDetails)
@@ -53,8 +54,9 @@ class AniListDetailsRepository @Inject constructor(
         }
         val reply = client.query(DetailsQuery, buildJsonObject { put("id", id) }, DetailsResponse.serializer())
         val details = reply.media.toDetails() ?: throw AniListException("AniList has no title for show $id")
-        synchronized(cache) { cache[id] = Cached(now, details) }
-        return details
+        val complete = details.copy(logo = logos.logo(id, reply.media.format))
+        synchronized(cache) { cache[id] = Cached(now, complete) }
+        return complete
     }
 
     override suspend fun similar(id: Long, page: Int): SimilarPage {

@@ -31,6 +31,8 @@ import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.downloads.AnimeDownloadRepository
 import com.king_grey.yozora.data.downloads.AnimeDownloadRecord
 import com.king_grey.yozora.data.repositories.SettingsRepository
+import com.king_grey.yozora.data.repositories.SkipRepository
+import com.king_grey.yozora.data.models.SkipSegment
 import com.king_grey.yozora.data.repositories.AnimeExtensionRepository
 import com.king_grey.yozora.data.repositories.AnimeExtensionRuntime
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -94,6 +96,7 @@ class AnimeSourcesViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val history: WatchHistory,
     private val library: LibraryRepository,
+    private val skips: SkipRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AnimeSourcesUiState(busy = true))
@@ -747,6 +750,17 @@ class AnimeSourcesViewModel @Inject constructor(
                 at = now,
             ),
         )
+    }
+
+    /**
+     * The opening and ending of the episode saved under [key], once the player knows it is [durationMs] long.
+     * Empty when "Skip intros" is off, and for shows that were not opened from their AniList page.
+     */
+    suspend fun skipSegments(key: String, durationMs: Long): List<SkipSegment> {
+        if (!settings.isOn(Toggle.SkipIntros)) return emptyList()
+        val watched = history.items.value.firstOrNull { it.key == key } ?: return emptyList()
+        val titleId = watched.titleId ?: return emptyList()
+        return skips.segments(titleId, watched.number, durationMs)
     }
 
     /** Moves AniList on once the episode saved under [key] has been watched. Only shows AniList knows are tracked. */

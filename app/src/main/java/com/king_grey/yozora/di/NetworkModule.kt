@@ -1,5 +1,7 @@
 package com.king_grey.yozora.di
 
+import com.king_grey.yozora.BuildConfig
+import com.king_grey.yozora.data.repositories.TmdbConfig
 import eu.kanade.tachiyomi.network.NetworkHelper
 import dagger.Module
 import dagger.Provides
@@ -31,6 +33,10 @@ object NetworkModule {
             chain.proceed(chain.request().newBuilder().header("User-Agent", "Yozora/1.0 (Android)").build())
         }
         .build()
+
+    @Provides
+    @Singleton
+    fun tmdbConfig(): TmdbConfig = TmdbConfig(BuildConfig.TMDB_TOKEN)
 
     @Provides
     @Singleton

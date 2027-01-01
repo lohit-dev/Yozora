@@ -56,4 +56,6 @@ data class TitleDetails(
     val similar: List<HomeTitle>,
     /** Every name the show goes by, for sources that list it under another. */
     val names: List<String> = emptyList(),
+    /** The title as artwork, to draw in place of [title]; null when there is none. */
+    val logo: String? = null,
 )

@@ -42,6 +42,8 @@ data class Featured(
     val cover: String,
     val genres: List<String>,
     val episodeMinutes: Int?,
+    /** The title as artwork, to draw in place of [title]; null when there is none. */
+    val logo: String? = null,
 )
 
 /** The seasonal banner. */

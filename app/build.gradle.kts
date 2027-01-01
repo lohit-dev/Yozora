@@ -19,6 +19,13 @@ fun signingValue(property: String, variable: String): String? =
 
 val releaseStore = signingValue("storeFile", "YOZORA_KEYSTORE_FILE")
 
+// TMDB's API Read Access Token, for title logos. Locally from local.properties, on CI from the environment.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val tmdbToken = localProperties.getProperty("tmdbToken") ?: System.getenv("YOZORA_TMDB_TOKEN").orEmpty()
+
 android {
     namespace = "com.king_grey.yozora"
     compileSdk {
@@ -35,6 +42,8 @@ android {
         versionName = providers.gradleProperty("yozoraVersionName").orNull ?: "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "TMDB_TOKEN", "\"$tmdbToken\"")
     }
 
     signingConfigs {
@@ -63,6 +72,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
