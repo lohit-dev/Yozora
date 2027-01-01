@@ -150,6 +150,8 @@ fun PosterCard(
     /** Right end of the meta line, for things like a rank change. */
     metaEnd: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    /** Grids give titles two rows, always both, so long names are not cut off and rows stay level. */
+    titleLines: Int = 1,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val c = Yozora.colors
@@ -178,7 +180,7 @@ fun PosterCard(
             }
         }
         Column(Modifier.padding(top = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = c.text, minLines = titleLines, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(meta, style = MaterialTheme.typography.bodySmall, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 metaEnd?.invoke()

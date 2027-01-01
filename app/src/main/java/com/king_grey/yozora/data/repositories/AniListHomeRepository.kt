@@ -90,7 +90,7 @@ class AniListHomeRepository @Inject constructor(
         val entries = optional { library.current(refresh) }.orEmpty()
 
         val watching = entries
-            .filter { it.status == WatchStatus.Watching }
+            .filter { it.status == WatchStatus.Watching || it.status == WatchStatus.Rewatching }
             .sortedByDescending { it.updatedAt }
             .take(MaxContinue)
         // Wide pictures for the shelf; without them (or offline) the cards simply keep their posters.
@@ -108,7 +108,7 @@ class AniListHomeRepository @Inject constructor(
 
         // Based on the show the user touched last, never on one they have not started.
         val seed = entries
-            .filter { it.status == WatchStatus.Watching || it.status == WatchStatus.Completed }
+            .filter { it.status != WatchStatus.Planning && it.status != WatchStatus.Paused && it.status != WatchStatus.Dropped }
             .maxByOrNull { it.updatedAt }
         val recommended =
             seed?.let { recommendationsFor(it, owned = entries.mapTo(HashSet()) { e -> e.id }) }

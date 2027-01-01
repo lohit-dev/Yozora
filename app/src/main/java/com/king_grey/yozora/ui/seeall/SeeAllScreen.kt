@@ -261,6 +261,7 @@ private fun PosterGrid(state: SeeAllUiState, gridState: LazyGridState, intro: Bo
         itemsIndexed(state.items, key = { _, title -> title.id }, contentType = { _, _ -> "poster" }) { index, title ->
             Enter(delayMs = Motion.stagger(index), enabled = intro && index < IntroRows, fade = false, rise = 16.dp) {
                 PosterCard(
+                    titleLines = 2,
                     cover = title.cover,
                     title = title.title,
                     meta = title.meta,

@@ -9,6 +9,7 @@ import com.king_grey.yozora.data.models.WatchStatus
 @StringRes
 internal fun WatchStatus.label(): Int = when (this) {
     WatchStatus.Watching -> R.string.status_watching
+    WatchStatus.Rewatching -> R.string.status_rewatching
     WatchStatus.Planning -> R.string.status_planning
     WatchStatus.Completed -> R.string.status_completed
     WatchStatus.Paused -> R.string.status_paused

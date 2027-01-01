@@ -371,8 +371,8 @@ private fun CandidateSheet(candidates: List<SourceTitleMatch>, onPick: (SourceTi
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             items(candidates, key = { it.sourceId + it.titleUrl }) { found ->
-                Column(Modifier.clip(RoundedCornerShape(Corners.Control)).clickable { onPick(found) }) {
-                    Poster(url = found.thumbnail.orEmpty(), radius = Corners.Control, modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+                Column(Modifier.clip(RoundedCornerShape(Corners.Poster)).clickable { onPick(found) }) {
+                    Poster(url = found.thumbnail.orEmpty(), radius = Corners.Poster, modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f))
                     Text(
                         found.title,
                         style = MaterialTheme.typography.titleSmall,
@@ -818,8 +818,8 @@ private fun EpisodeRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (picture != null) {
-            // 16 outside, 8 padding, 8 inside: concentric corners.
-            Poster(url = picture, radius = 8.dp, modifier = Modifier.width(128.dp).height(72.dp).alpha(if (watched) 0.4f else 1f)) {
+            // 20 outside, 8 padding, 12 inside: concentric corners.
+            Poster(url = picture, radius = Corners.Control, modifier = Modifier.width(128.dp).height(72.dp).alpha(if (watched) 0.4f else 1f)) {
                 if (progress > 0f && !watched) WatchedBar(progress, Modifier.align(Alignment.BottomCenter))
             }
         }

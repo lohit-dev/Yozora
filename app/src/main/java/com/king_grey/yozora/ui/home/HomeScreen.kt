@@ -80,6 +80,8 @@ fun HomeScreen(
     onOpenAiring: () -> Unit,
     onOpenSeeAll: (CatalogSource) -> Unit,
     onAllGenres: () -> Unit,
+    onContinue: (titleId: Long, episode: Int) -> Unit,
+    openingId: Long?,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -149,6 +151,8 @@ fun HomeScreen(
                     onOpenAiring = onOpenAiring,
                     onOpenSeeAll = onOpenSeeAll,
                     onAllGenres = onAllGenres,
+                    onContinue = onContinue,
+                    openingId = openingId,
                 )
             }
         }
@@ -176,6 +180,8 @@ private fun HomeContent(
     onOpenAiring: () -> Unit,
     onOpenSeeAll: (CatalogSource) -> Unit,
     onAllGenres: () -> Unit,
+    onContinue: (titleId: Long, episode: Int) -> Unit,
+    openingId: Long?,
 ) {
     YozoraPullToRefresh(refreshing = state.refreshing, onRefresh = onRefresh, belowStatusBar = true) {
         LazyColumn(
@@ -200,7 +206,7 @@ private fun HomeContent(
                         actionLabel = stringResource(R.string.home_see_all),
                         onAction = onOpenLibrary,
                     )
-                    ContinueShelf(state.continueWatching, onOpenTitle, onRemoveContinue, Modifier.padding(top = Space.Header))
+                    ContinueShelf(state.continueWatching, onContinue, openingId, onRemoveContinue, Modifier.padding(top = Space.Header))
                 }
             }
             section("trending", intro, 1, Modifier.padding(top = Space.Section)) {

@@ -20,7 +20,7 @@ enum class AudioLanguage(val label: String) { Japanese("Japanese"), English("Eng
 
 enum class SubtitleStyle(val label: String) { Plain("Plain"), Outline("Outline"), Box("Box"), Shadow("Shadow") }
 
-enum class SubtitleSize(val label: String, val sp: Int) { Small("Small", 16), Medium("Medium", 20), Large("Large", 24) }
+enum class SubtitleSize(val label: String, val sp: Int) { Small("Small", 18), Medium("Medium", 23), Large("Large", 28) }
 
 enum class DownloadQuality(val label: String, val detail: String, val height: Int) {
     Low("Low", "360p, about 120 MB per episode", 360),

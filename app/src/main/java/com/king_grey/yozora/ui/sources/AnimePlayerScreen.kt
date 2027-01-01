@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.sources
 
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -156,6 +158,9 @@ private val PictureSizes = listOf(
     PictureSize(AspectRatioFrameLayout.RESIZE_MODE_FILL, R.string.player_stretch, R.drawable.ic_picture_stretch),
 )
 
+/** The slider, the times under it and their padding, with a little air. */
+private val SliderClearance = 64.dp
+
 private val ParsingErrors = setOf(
     PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
     PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
@@ -185,6 +190,8 @@ fun AnimePlayerScreen(
     downloadId: String? = null,
     /** Names this episode in [PlaybackPositions], so it carries on where it was left. */
     resumeKey: String? = null,
+    /** The show's picture, for when the episode has none. */
+    cover: String? = null,
     /** Called once the episode is all but over. */
     onWatched: () -> Unit = {},
     downloadsViewModel: AnimeDownloadsViewModel = hiltViewModel(),
@@ -196,9 +203,10 @@ fun AnimePlayerScreen(
     // Dubbed playback starts without subtitles; they stay available in the panel.
     val subtitlesOffByDefault = video.isDubVariant() || !settings.isOn(Toggle.SubtitlesAlways)
 
+    val sources = remember(video.url) { DefaultMediaSourceFactory(downloadsViewModel.cacheDataSourceFactory(video)) }
     val player = remember(video.url) {
         ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(downloadsViewModel.cacheDataSourceFactory(video)))
+            .setMediaSourceFactory(sources)
             .build()
     }
     // Kept per episode, so changing quality or rotating carries on from the same second.
@@ -256,7 +264,7 @@ fun AnimePlayerScreen(
                     retriedAsOther = true
                     val first = video.videoType ?: video.url.toMediaMimeType()
                     val other = if (first == MimeTypes.APPLICATION_M3U8) MimeTypes.VIDEO_UNKNOWN else MimeTypes.APPLICATION_M3U8
-                    player.setMediaItem(video.toMediaItem(subtitlesOffByDefault, other), savedPosition)
+                    player.setMediaSource(video.toMediaSource(sources, subtitlesOffByDefault, other), savedPosition)
                     player.prepare()
                 } else {
                     failure = error
@@ -279,7 +287,7 @@ fun AnimePlayerScreen(
             }
         }
         player.addListener(listener)
-        player.setMediaItem(video.toMediaItem(subtitlesOffByDefault), savedPosition)
+        player.setMediaSource(video.toMediaSource(sources, subtitlesOffByDefault), savedPosition)
         player.setPlaybackSpeed(speed)
         player.prepare()
         player.playWhenReady = true
@@ -438,7 +446,7 @@ fun AnimePlayerScreen(
     PlaybackNotification(
         title = title,
         showTitle = showTitle,
-        artwork = episodes.firstOrNull { it.url == currentEpisode }?.thumbnail,
+        artwork = listOfNotNull(episodes.firstOrNull { it.url == currentEpisode }?.thumbnail, cover).filter { it.isNotBlank() },
         playing = playing && playbackState != Player.STATE_ENDED,
         position = { player.currentPosition },
         duration = duration,
@@ -469,12 +477,16 @@ fun AnimePlayerScreen(
             },
         )
         val bottomShown = if (locked) unlockShown else controls && panel == null
-        val lift by animateDpAsState(if (bottomShown && !inPip) 116.dp else 0.dp, label = "subtitles")
+        // Lines are centred and the buttons sit at the two sides, so they only have to clear the slider and its
+        // times, and a line already set higher than that stays where it is.
+        val resting = if (settings.isOn(Toggle.SubtitleRaised)) 0.2f else 0.05f
+        val clearance = (SliderClearance - LocalConfiguration.current.screenHeightDp.dp * resting).coerceAtLeast(0.dp)
+        val lift by animateDpAsState(if (bottomShown && !inPip) clearance else 0.dp, label = "subtitles")
         AndroidView(
             modifier = Modifier.fillMaxSize().padding(bottom = lift),
             factory = { viewContext -> SubtitleView(viewContext) },
             update = {
-                it.applySubtitleSettings(settings, small = inPip, lifted = lift > 0.dp)
+                it.applySubtitleSettings(settings, small = inPip)
                 it.setCues(cues)
             },
         )
@@ -766,7 +778,12 @@ fun AnimePlayerScreen(
 
                 Panel.Audio -> SidePanel(stringResource(R.string.player_audio), 340.dp, close) {
                     PanelScroll {
-                        TrackChoices(tracks, C.TRACK_TYPE_AUDIO, enabled = true) { player.choose(C.TRACK_TYPE_AUDIO, it) }
+                        if (tracks.supported(C.TRACK_TYPE_AUDIO) == 0) {
+                            PanelNote(stringResource(R.string.player_audio_none))
+                        }
+                        TrackChoices(tracks, C.TRACK_TYPE_AUDIO, enabled = true, names = video.audioTracks.map { it.language }) {
+                            player.choose(C.TRACK_TYPE_AUDIO, it)
+                        }
                     }
                 }
 
@@ -943,14 +960,17 @@ private fun UpNext(episode: SourceEpisodeUi, countdown: Boolean, onPlay: () -> U
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-private fun TrackChoices(tracks: Tracks, type: Int, enabled: Boolean, onChoose: (TrackSelectionOverride) -> Unit) {
+private fun TrackChoices(tracks: Tracks, type: Int, enabled: Boolean, names: List<String> = emptyList(), onChoose: (TrackSelectionOverride) -> Unit) {
     var number = 0
     tracks.groups.filter { it.type == type }.forEach { group ->
         for (i in 0 until group.length) {
             if (!group.isTrackSupported(i)) continue
             number++
             val format = group.getTrackFormat(i)
-            val name = format.label?.takeIf { it.length > 3 }
+            // A merged source's groups are numbered "1:", "2:" and so on, after the video's own "0:".
+            val separate = names.getOrNull((group.mediaTrackGroup.id.substringBefore(':').toIntOrNull() ?: 0) - 1)
+            val name = separate?.takeIf(String::isNotBlank)
+                ?: format.label?.takeIf { it.length > 3 }
                 ?: (format.label ?: format.language)?.let(::languageName)?.let { code ->
                     Locale.forLanguageTag(code).displayLanguage.takeIf { it.isNotBlank() && code.length <= 3 } ?: code
                 }
@@ -999,6 +1019,17 @@ private fun AnimeVideo.toMediaItem(subtitlesOffByDefault: Boolean, type: String?
         .build()
 }
 
+/** The video, with any audio that comes separately laid alongside it. */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun AnimeVideo.toMediaSource(factory: MediaSource.Factory, subtitlesOffByDefault: Boolean, type: String? = null): MediaSource {
+    val main = factory.createMediaSource(toMediaItem(subtitlesOffByDefault, type))
+    if (audioTracks.isEmpty()) return main
+    val audio = audioTracks.map { track ->
+        factory.createMediaSource(MediaItem.Builder().setUri(track.url).setMimeType(track.url.toMediaMimeType()).build())
+    }
+    return MergingMediaSource(main, *audio.toTypedArray())
+}
+
 private fun fraction(part: Long, whole: Long): Float = if (whole > 0) (part.toFloat() / whole).coerceIn(0f, 1f) else 0f
 
 private fun signedTime(millis: Long): String = (if (millis < 0) "-" else "+") + formatPlayerTime(abs(millis))
@@ -1012,7 +1043,7 @@ private fun String.toMediaMimeType(): String = when {
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-private fun SubtitleView.applySubtitleSettings(settings: UserSettings, small: Boolean, lifted: Boolean) {
+private fun SubtitleView.applySubtitleSettings(settings: UserSettings, small: Boolean) {
     val style = settings.subtitles
     val edgeType = when (style) {
         SubtitleStyle.Outline -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
@@ -1040,13 +1071,7 @@ private fun SubtitleView.applySubtitleSettings(settings: UserSettings, small: Bo
     } else {
         setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, settings.subtitleSize.sp.toFloat())
     }
-    setBottomPaddingFraction(
-        when {
-            lifted -> 0.02f
-            settings.isOn(Toggle.SubtitleRaised) -> 0.2f
-            else -> 0.05f
-        },
-    )
+    setBottomPaddingFraction(if (settings.isOn(Toggle.SubtitleRaised)) 0.2f else 0.05f)
 }
 
 private fun String.isEnglishSubtitle(): Boolean {

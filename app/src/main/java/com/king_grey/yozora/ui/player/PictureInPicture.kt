@@ -72,9 +72,9 @@ internal fun PictureInPictureControls(
     onForward: () -> Unit,
 ) {
     if (activity == null) return
-    val rewind by rememberUpdatedState(onRewind)
-    val playPause by rememberUpdatedState(onPlayPause)
-    val forward by rememberUpdatedState(onForward)
+    val rewind = rememberLatest(onRewind)
+    val playPause = rememberLatest(onPlayPause)
+    val forward = rememberLatest(onForward)
     val isPlaying by rememberUpdatedState(playing)
     val isActive by rememberUpdatedState(active)
 
@@ -82,9 +82,9 @@ internal fun PictureInPictureControls(
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.getIntExtra(PipControl, 0)) {
-                    Rewind -> rewind()
-                    PlayPause -> playPause()
-                    Forward -> forward()
+                    Rewind -> rewind.value()
+                    PlayPause -> playPause.value()
+                    Forward -> forward.value()
                 }
             }
         }

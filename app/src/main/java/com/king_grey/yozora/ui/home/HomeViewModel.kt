@@ -129,7 +129,7 @@ class HomeViewModel @Inject constructor(
         val byId = list.associateBy { it.id }
         val stills = saved.associateBy { it.id }
         val found = linkedMapOf<Long, Pair<Long, ContinueEntry>>()
-        list.filter { it.status == WatchStatus.Watching }.forEach { entry ->
+        list.filter { it.status == WatchStatus.Watching || it.status == WatchStatus.Rewatching }.forEach { entry ->
             val next = entry.toContinueEntry()
             val still = stills[entry.id]?.takeIf { it.episode == next.episode }?.still
             found[entry.id] = entry.updatedAt.toEpochMilli() to next.copy(still = still ?: stills[entry.id]?.still)

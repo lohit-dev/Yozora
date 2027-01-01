@@ -155,6 +155,9 @@ class AnimeExtensionRuntimeImpl @Inject constructor(
                             )
                         },
                         audioLanguages = resolved.audioTracks.map { it.lang }.filter(String::isNotBlank).distinct(),
+                        audioTracks = resolved.audioTracks.map { track ->
+                            com.king_grey.yozora.data.models.AnimeAudio(track.lang, playerStreamUrl(track.url))
+                        },
                     )
                 }
             }.distinctBy { it.url to it.headers }

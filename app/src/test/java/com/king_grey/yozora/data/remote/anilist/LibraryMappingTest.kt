@@ -42,7 +42,7 @@ class LibraryMappingTest {
 
     @Test
     fun mapsStatusesAndAiringState() {
-        assertEquals(listOf(WatchStatus.Watching, WatchStatus.Watching, WatchStatus.Dropped), entries.map { it.status })
+        assertEquals(listOf(WatchStatus.Watching, WatchStatus.Rewatching, WatchStatus.Dropped), entries.map { it.status })
         assertEquals(listOf(AiringState.Finished, AiringState.Airing, AiringState.Upcoming), entries.map { it.airing })
     }
 

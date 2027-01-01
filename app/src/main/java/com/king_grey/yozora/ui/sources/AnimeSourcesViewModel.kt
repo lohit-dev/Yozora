@@ -332,7 +332,8 @@ class AnimeSourcesViewModel @Inject constructor(
         mutableState.value = mutableState.value.copy(
             // Only the subtitle files saved with the download; a remote address may not answer.
             selectedVideo = download.metadata.video.run {
-                copy(subtitles = subtitles.filter { it.url.startsWith("file:") })
+                // Audio streams are not saved with a download, and one that cannot load would stop the video.
+                copy(subtitles = subtitles.filter { it.url.startsWith("file:") }, audioTracks = emptyList())
             },
             selectedDownloadId = download.id,
             resolvedTitle = download.metadata.episodeTitle,
@@ -716,6 +717,7 @@ class AnimeSourcesViewModel @Inject constructor(
                     titleId = known?.titleId ?: record.metadata.titleId,
                     cover = known?.cover,
                     downloadId = downloadId,
+                    stream = known?.stream,
                     at = now,
                 ),
             )
@@ -740,6 +742,7 @@ class AnimeSourcesViewModel @Inject constructor(
                 titleId = meta?.titleId,
                 cover = meta?.cover,
                 downloadId = null,
+                stream = state.selectedVideo?.let { streamOf(it).choiceKey() },
                 at = now,
             ),
         )
@@ -764,15 +767,26 @@ class AnimeSourcesViewModel @Inject constructor(
         }
     }
 
+    /** The last play of a show on this phone, when it is the one Continue watching means by [episode]. */
+    fun lastWatched(titleId: Long, episode: Int): WatchedEpisode? =
+        history.items.value.firstOrNull { it.titleId == titleId && (it.number == episode || it.number + 1 == episode) }
+
     /** Picks up a History row: the saved copy when there is one, else the episode from its source. */
     fun resume(
         entry: WatchedEpisode,
         onDownloaded: () -> Unit,
         onEpisode: (String, SourceEpisodeUi) -> Unit,
         onFailed: () -> Unit,
+        /** The episode after the row's, for one that was finished. */
+        next: Boolean = false,
     ) {
+        val number = if (next) entry.number + 1 else entry.number
         val saved = downloadRepository.downloads.value.firstOrNull {
-            it.completed && (it.id == entry.downloadId || (entry.episodeUrl.isNotEmpty() && it.metadata.sourceEpisodeUrl == entry.episodeUrl))
+            it.completed && if (next) {
+                it.metadata.showTitle == entry.showTitle && it.number == number
+            } else {
+                it.id == entry.downloadId || (entry.episodeUrl.isNotEmpty() && it.metadata.sourceEpisodeUrl == entry.episodeUrl)
+            }
         }
         if (saved != null) {
             playDownloaded(saved)
@@ -786,7 +800,7 @@ class AnimeSourcesViewModel @Inject constructor(
         }
         entry.titleId?.let { id -> showMeta[entry.sourceId to entry.showUrl] = ShowMeta(id, entry.showTitle, entry.cover.orEmpty()) }
         openTitleMatch(SourceTitleMatch(entry.sourceId, name, entry.showUrl, entry.query), onFailed) {
-            val episode = source(entry.sourceId)?.show(entry.showUrl)?.episodes?.firstOrNull { it.url == entry.episodeUrl }
+            val episode = source(entry.sourceId)?.show(entry.showUrl)?.episodes?.firstOrNull { if (next) it.number == number else it.url == entry.episodeUrl }
             if (episode != null) onEpisode(entry.sourceId, episode) else onFailed()
         }
     }

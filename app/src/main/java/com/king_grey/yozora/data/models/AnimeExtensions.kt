@@ -76,7 +76,12 @@ data class AnimeVideo(
     val headers: Map<String, String> = emptyMap(),
     val subtitles: List<AnimeSubtitle> = emptyList(),
     val audioLanguages: List<String> = emptyList(),
+    /** Sound that comes as its own stream, beside a video that may carry none. */
+    val audioTracks: List<AnimeAudio> = emptyList(),
 )
+
+@Serializable
+data class AnimeAudio(val language: String, val url: String)
 
 @Serializable
 data class AnimeSubtitle(

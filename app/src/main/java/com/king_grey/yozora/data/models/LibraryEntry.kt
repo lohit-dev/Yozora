@@ -4,7 +4,7 @@ import java.time.Instant
 import kotlinx.serialization.Serializable
 
 /** Which of the user's lists a title is on. */
-enum class WatchStatus { Watching, Planning, Completed, Paused, Dropped }
+enum class WatchStatus { Watching, Rewatching, Planning, Completed, Paused, Dropped }
 
 /** Where the show itself is in its run. */
 enum class AiringState { Airing, Finished, Upcoming }

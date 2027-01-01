@@ -462,6 +462,7 @@ private fun Results(state: SearchUiState, onLoadMore: () -> Unit, onFilters: (Se
             }
             itemsIndexed(state.items, key = { _, title -> title.id }, contentType = { _, _ -> "poster" }) { _, title ->
                 PosterCard(
+                    titleLines = 2,
                     cover = title.cover,
                     title = title.title,
                     meta = title.meta,

@@ -12,7 +12,7 @@ import com.king_grey.yozora.data.models.WatchStatus
 import com.king_grey.yozora.ui.components.YozoraFilterChip
 import com.king_grey.yozora.ui.library.label
 
-/** One chip per list with its count. Scrolls sideways when the screen is too narrow for all four. */
+/** One chip per list with its count. Scrolls sideways when the screen is too narrow for them all. */
 @Composable
 fun StatusChips(
     selected: WatchStatus,

@@ -483,6 +483,7 @@ private fun ListsPage(
                     ),
                 ) {
                     PosterCard(
+                        titleLines = 2,
                         cover = entry.cover,
                         title = entry.title,
                         meta = entry.meta(),

@@ -24,6 +24,8 @@ class StreamActions(
     /** Always opens the sheet, to pick another stream or download one. */
     val choose: (sourceId: String, episode: SourceEpisodeUi) -> Unit,
     val cancel: () -> Unit,
+    /** Plays the stream last watched, else as [play] does. */
+    val resume: (sourceId: String, episode: SourceEpisodeUi, stream: String?) -> Unit,
     /** Downloads the stream the user said to always use; else opens the sheet to pick one. */
     val download: (sourceId: String, episode: SourceEpisodeUi) -> Unit,
 )
@@ -34,6 +36,8 @@ private data class StreamRequest(
     val autoPlay: Boolean,
     /** Picking a row downloads it instead of playing it. */
     val downloading: Boolean = false,
+    /** The stream to carry on with. */
+    val stream: String? = null,
 )
 
 /** Gets an episode's streams, plays the kept choice or shows [StreamSheet]. [onPlay] opens the player. */
@@ -64,12 +68,12 @@ fun StreamHost(
         }
         request = next
         // Nothing to wait behind the screen for unless a choice has been kept.
-        val kept = next.autoPlay && viewModel.streamChoice(next.sourceId, showName(next)) != null
+        val kept = next.autoPlay && (next.stream != null || viewModel.streamChoice(next.sourceId, showName(next)) != null)
         sheet = !kept
         viewModel.loadVideos(next.sourceId, next.episode) {
             if (kept) {
                 scope.launch {
-                    val pick = viewModel.watchPick(next.sourceId, showName(next), viewModel.state.value.videos)
+                    val pick = viewModel.state.value.videos.matching(next.stream) ?: viewModel.watchPick(next.sourceId, showName(next), viewModel.state.value.videos)
                     // Another episode may have been tapped in the meantime.
                     if (request != next) return@launch
                     if (pick != null) {
@@ -89,6 +93,7 @@ fun StreamHost(
             loading = request?.episode?.takeIf { state.busy && !sheet },
             play = { source, episode -> load(StreamRequest(source, episode, autoPlay = true)) },
             choose = { source, episode -> load(StreamRequest(source, episode, autoPlay = false)) },
+            resume = { source, episode, stream -> load(StreamRequest(source, episode, autoPlay = true, stream = stream)) },
             cancel = {
                 request?.let { viewModel.cancelSourceFetch(it.sourceId) }
                 request = null

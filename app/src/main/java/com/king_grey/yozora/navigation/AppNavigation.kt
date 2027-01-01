@@ -226,6 +226,9 @@ fun AppNavigation(
                 },
             ) {
               CompositionLocalProvider(LocalScreenVisibility provides this) {
+                var searching by remember { mutableStateOf<Long?>(null) }
+                var resumed by remember { mutableStateOf<Long?>(null) }
+                StreamHost(sourcesViewModel, onPlay = { go(Routes.AnimePlayer) }) { streams ->
                 HomeScreen(
                     onOpenTitle = ::openTitle,
                     onOpenProfile = { go(Routes.Settings) },
@@ -234,8 +237,35 @@ fun AppNavigation(
                     onOpenAiring = { openTab(Tab.Airing) },
                     onOpenSeeAll = { source -> go(Routes.seeAll(source)) },
                     onAllGenres = { go(Routes.Genres) },
+                    openingId = searching ?: resumed?.takeIf { streams.loading != null },
+                    onContinue = { id, number ->
+                        val last = sourcesViewModel.lastWatched(id, number)
+                        if (last == null) {
+                            openTitle(id)
+                        } else if (searching == null) {
+                            searching = id
+                            resumed = id
+                            sourcesViewModel.resume(
+                                last,
+                                onDownloaded = {
+                                    searching = null
+                                    go(Routes.AnimePlayer)
+                                },
+                                onEpisode = { source, episode ->
+                                    searching = null
+                                    streams.resume(source, episode, last.stream)
+                                },
+                                onFailed = {
+                                    searching = null
+                                    openTitle(id)
+                                },
+                                next = last.number + 1 == number,
+                            )
+                        }
+                    },
                     modifier = tabModifier,
                 )
+                }
               }
             }
             composable(
@@ -470,7 +500,7 @@ fun AppNavigation(
                                 },
                                 onEpisode = { source, episode ->
                                     done()
-                                    streams.play(source, episode)
+                                    streams.resume(source, episode, entry.stream)
                                 },
                                 onFailed = {
                                     done()

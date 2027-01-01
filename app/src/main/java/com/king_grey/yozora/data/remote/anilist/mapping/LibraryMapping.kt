@@ -30,8 +30,9 @@ private fun ListEntry.toEntry(): LibraryEntry? {
     )
 }
 
-/** Rewatching counts as watching. */
+/** AniList calls rewatching "repeating". */
 internal fun String.toWatchStatus(): WatchStatus = when (this) {
+    "REPEATING" -> WatchStatus.Rewatching
     "PLANNING" -> WatchStatus.Planning
     "COMPLETED" -> WatchStatus.Completed
     "PAUSED" -> WatchStatus.Paused
@@ -42,6 +43,7 @@ internal fun String.toWatchStatus(): WatchStatus = when (this) {
 /** What AniList calls each list: its "current" is our Watching. */
 fun WatchStatus.toApiName(): String = when (this) {
     WatchStatus.Watching -> "CURRENT"
+    WatchStatus.Rewatching -> "REPEATING"
     WatchStatus.Planning -> "PLANNING"
     WatchStatus.Completed -> "COMPLETED"
     WatchStatus.Paused -> "PAUSED"

@@ -73,6 +73,7 @@
     <string name="filter">Filter</string>
 
     <string name="status_watching">Watching</string>
+    <string name="status_rewatching">Rewatching</string>
     <string name="status_planning">Planning</string>
     <string name="status_completed">Completed</string>
     <string name="status_paused">Paused</string>
@@ -191,6 +192,18 @@
     <string name="search_error_title">Search did not work</string>
     <string name="search_empty_title">No matches</string>
     <string name="search_empty_body">Nothing found for \u201c%1$s\u201d. Try another spelling or title.</string>
+    <string name="hub_appearance">Appearance</string>
+    <string name="hub_app">App</string>
+    <string name="hub_playback">Playback</string>
+    <string name="hub_playback_note">%1$s \u00B7 %2$s subtitles</string>
+    <string name="hub_notifications">Notifications</string>
+    <string name="hub_content">Content and accessibility</string>
+    <string name="hub_content_note">18+ %1$s \u00B7 %2$s</string>
+    <string name="hub_on">on</string>
+    <string name="hub_off">off</string>
+    <string name="hub_motion_full">full motion</string>
+    <string name="hub_motion_reduced">reduced motion</string>
+    <string name="hub_about">About and privacy</string>
     <string name="settings_title">Settings</string>
     <string name="settings_account">ACCOUNT</string>
     <string name="settings_signed_out">Not signed in</string>
@@ -508,6 +521,7 @@
     <string name="player_skip_85">+85 s</string>
     <string name="player_skipped_85">Skipped 85 s</string>
     <string name="player_speed">Speed %1$s</string>
+    <string name="player_audio_none">This stream has no audio this phone can play. Try another quality or server.</string>
     <string name="player_picture_size">Picture size</string>
     <string name="player_brightness">Brightness %1$d%%</string>
     <string name="player_volume">Volume %1$d%%</string>

@@ -46,7 +46,8 @@ private const val Forward = 3
 internal fun PlaybackNotification(
     title: String,
     showTitle: String?,
-    artwork: String?,
+    /** Pictures to try in order: the episode's, then the show's. */
+    artwork: List<String>,
     playing: Boolean,
     position: () -> Long,
     duration: Long,
@@ -55,45 +56,50 @@ internal fun PlaybackNotification(
     onSeekTo: (Long) -> Unit,
 ) {
     val context = LocalContext.current
-    val playPause by rememberUpdatedState(onPlayPause)
-    val seekBy by rememberUpdatedState(onSeekBy)
-    val seekTo by rememberUpdatedState(onSeekTo)
+    val playPause = rememberLatest(onPlayPause)
+    val seekBy = rememberLatest(onSeekBy)
+    val seekTo = rememberLatest(onSeekTo)
     val isPlaying by rememberUpdatedState(playing)
     val session = remember { MediaSession(context, "yozora") }
     var picture by remember(artwork) { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(artwork) {
-        if (artwork.isNullOrBlank()) return@LaunchedEffect
-        val request = ImageRequest.Builder(context).data(artwork).size(512).allowHardware(false).build()
-        picture = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
+        for (url in artwork) {
+            val request = ImageRequest.Builder(context).data(url).size(512).allowHardware(false).build()
+            val loaded = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
+            if (loaded != null) {
+                picture = loaded
+                break
+            }
+        }
     }
 
     DisposableEffect(session) {
         // Android 13 and later drives the buttons through the session; before that, through the broadcast.
         session.setCallback(object : MediaSession.Callback() {
             override fun onPlay() {
-                if (!isPlaying) playPause()
+                if (!isPlaying) playPause.value()
             }
 
             override fun onPause() {
-                if (isPlaying) playPause()
+                if (isPlaying) playPause.value()
             }
 
-            override fun onRewind() = seekBy(-10)
+            override fun onRewind() = seekBy.value(-10)
 
-            override fun onFastForward() = seekBy(10)
+            override fun onFastForward() = seekBy.value(10)
 
-            override fun onSeekTo(pos: Long) = seekTo(pos)
+            override fun onSeekTo(pos: Long) = seekTo.value(pos)
 
-            override fun onCustomAction(action: String, extras: android.os.Bundle?) = seekBy(if (action == "back") -10 else 10)
+            override fun onCustomAction(action: String, extras: android.os.Bundle?) = seekBy.value(if (action == "back") -10 else 10)
         })
         session.isActive = true
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.getIntExtra(Control, 0)) {
-                    Rewind -> seekBy(-10)
-                    PlayPause -> playPause()
-                    Forward -> seekBy(10)
+                    Rewind -> seekBy.value(-10)
+                    PlayPause -> playPause.value()
+                    Forward -> seekBy.value(10)
                 }
             }
         }

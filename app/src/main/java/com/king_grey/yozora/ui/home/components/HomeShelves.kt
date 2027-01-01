@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.home.components
 
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,7 +109,8 @@ private val ShelfParallax = 24.dp
 @Composable
 fun ContinueShelf(
     items: List<ContinueEntry>,
-    onOpen: (Long) -> Unit,
+    onContinue: (titleId: Long, episode: Int) -> Unit,
+    openingId: Long?,
     onRemove: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -136,13 +138,17 @@ fun ContinueShelf(
                 } else {
                     stringResource(R.string.home_next_episode, entry.episode)
                 },
-                onClick = { onOpen(entry.id) },
+                onClick = { onContinue(entry.id, entry.episode) },
                 onLongClick = { removing = entry },
                 modifier = Modifier.width(236.dp),
                 aspectRatio = 16f / 9f,
                 imageModifier = Modifier.parallaxX(ShelfParallax) { listState.rowFraction(entry.id) },
-                sharedId = entry.id,
-                overlay = { ProgressLine(entry.progress, Modifier.align(Alignment.BottomStart)) },
+                overlay = {
+                    if (entry.id == openingId) {
+                        CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = OnArt, strokeWidth = 3.dp)
+                    }
+                    ProgressLine(entry.progress, Modifier.align(Alignment.BottomStart))
+                },
             )
         }
     }

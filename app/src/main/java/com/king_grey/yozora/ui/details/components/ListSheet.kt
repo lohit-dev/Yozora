@@ -120,6 +120,8 @@ fun ListSheet(
                             status = option
                             // Completed means every episode: AniList does the same, so the number on screen is the number kept.
                             if (option == WatchStatus.Completed && episodes != null) progress = episodes
+                            // A rewatch of a finished show starts over.
+                            if (option == WatchStatus.Rewatching && progress == episodes) progress = 0
                         },
                     )
                 }

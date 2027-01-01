@@ -258,6 +258,11 @@ fun NavGraphBuilder.sourcesGraph(
             episodeError = state.error.takeIf { asked && !state.busy },
             downloadId = state.selectedDownloadId,
             resumeKey = resumeKey,
+            cover = if (online) {
+                state.resolvedSourceId?.let { source -> state.resolvedEpisode?.let { viewModel.coverForEpisode(source, it) } }
+            } else {
+                downloads.firstOrNull { it.id == state.selectedDownloadId }?.metadata?.thumbnail
+            },
             onWatched = { resumeKey?.let(viewModel::markWatched) },
         )
     }

@@ -234,7 +234,7 @@ fun TitleListScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     items(state.items, key = { it.id }, contentType = { "title" }) { item ->
-                        PosterCard(cover = item.cover, title = item.title, meta = item.meta, onClick = { onOpenTitle(item.id) })
+                        PosterCard(cover = item.cover, title = item.title, meta = item.meta, onClick = { onOpenTitle(item.id) }, titleLines = 2)
                     }
                     if (state.loadingMore || state.moreFailed) {
                         item(key = "footer", span = { GridItemSpan(maxLineSpan) }, contentType = "footer") {

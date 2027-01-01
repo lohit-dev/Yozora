@@ -31,6 +31,8 @@ data class WatchedEpisode(
     val titleId: Long? = null,
     val cover: String? = null,
     val downloadId: String? = null,
+    /** Which of the source's streams was played: its kind, server and resolution. */
+    val stream: String? = null,
     val at: Long,
 ) {
     /** One row per show, whichever source or copy it was played from. */

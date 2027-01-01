@@ -125,7 +125,7 @@ class AiringCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         if (newEpisodes || seasonStarts) {
             val entries = app.library().current(refresh = true)
             fun idsOn(status: WatchStatus) = entries.filter { it.status == status }.mapTo(HashSet()) { it.id }
-            val watching = if (newEpisodes) idsOn(WatchStatus.Watching) else emptySet<Long>()
+            val watching = if (newEpisodes) idsOn(WatchStatus.Watching) + idsOn(WatchStatus.Rewatching) else emptySet<Long>()
             val planning = if (seasonStarts) idsOn(WatchStatus.Planning) else emptySet<Long>()
             val from = maxOf(last, now - MaxLookBack)
             val aired = app.airing().between(watching + planning, from, now)
