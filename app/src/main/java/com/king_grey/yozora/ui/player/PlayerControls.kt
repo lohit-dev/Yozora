@@ -47,6 +47,7 @@ import com.king_grey.yozora.R
 import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.MotionIconButton
 import com.king_grey.yozora.ui.theme.YozoraText
+import androidx.compose.foundation.layout.PaddingValues
 
 /** Everything drawn over the picture is this, whatever the theme. */
 internal val OnVideo = Color(0xFFF4F4F1)
@@ -77,7 +78,7 @@ internal fun BareIcon(
 
 @Composable
 internal fun PlayerTopBar(title: String, subtitle: String?, onBack: () -> Unit, actions: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         BareIcon(R.drawable.ic_back, stringResource(R.string.back), onBack)
         // A title stops at a comfortable line length however wide the screen is.
         Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
@@ -120,7 +121,9 @@ internal fun Transport(playing: Boolean, onToggle: () -> Unit, onBack10: () -> U
 internal fun SpeedButton(label: String, description: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
-        modifier = Modifier.height(48.dp).semantics { contentDescription = description },
+        // One width for every speed, so the button beside it does not move as the label changes.
+        modifier = Modifier.width(64.dp).height(48.dp).semantics { contentDescription = description },
+        contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.textButtonColors(contentColor = OnVideo),
     ) {
         AnimatedContent(

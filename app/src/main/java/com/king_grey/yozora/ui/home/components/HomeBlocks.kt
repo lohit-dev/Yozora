@@ -299,7 +299,7 @@ fun CaughtUpFooter(
             )
             Button(
                 onClick = onBrowse,
-                modifier = Modifier.padding(top = 14.dp).height(34.dp),
+                modifier = Modifier.padding(top = 14.dp).height(36.dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = c.btn, contentColor = c.onBtn),
                 contentPadding = PaddingValues(horizontal = 18.dp),

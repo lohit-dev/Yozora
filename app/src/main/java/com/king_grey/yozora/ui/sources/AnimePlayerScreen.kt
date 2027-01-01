@@ -562,7 +562,7 @@ fun AnimePlayerScreen(
                     )
                 },
         )
-        readout?.let { Readout(it, Modifier.align(Alignment.TopCenter).padding(top = if (controls && !locked) 72.dp else 24.dp)) }
+        readout?.let { Readout(it, Modifier.align(Alignment.TopCenter).padding(top = if (controls && !locked) 76.dp else 24.dp)) }
 
         if (flash != 0) {
             SeekFlash(
@@ -626,15 +626,17 @@ fun AnimePlayerScreen(
                             }
                         }
                         Spacer(Modifier.weight(1f))
+                        // Without the skip button an icon is last, so it steps out like the ones on the left.
+                        val endOut = if (settings.isOn(Toggle.SkipIntros)) 0.dp else 12.dp
                         BareIcon(PictureSizes.first { it.mode == fill }.icon, stringResource(R.string.player_picture_size), {
                             val at = PictureSizes.indexOfFirst { it.mode == fill }
                             val size = PictureSizes[(at + 1) % PictureSizes.size]
                             fill = size.mode
                             readout = context.getString(size.name)
                             touched++
-                        })
+                        }, Modifier.offset(x = endOut))
                         if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) == true) {
-                            BareIcon(R.drawable.ic_pip, stringResource(R.string.player_pip), { activity.enterPlayerPip(playing) })
+                            BareIcon(R.drawable.ic_pip, stringResource(R.string.player_pip), { activity.enterPlayerPip(playing) }, Modifier.offset(x = endOut))
                         }
                         if (settings.isOn(Toggle.SkipIntros)) {
                             Spacer(Modifier.width(8.dp))
@@ -743,7 +745,7 @@ fun AnimePlayerScreen(
 
         // The error message has no top bar of its own, so keep a way out.
         if (failed && !locked && !controls) {
-            BareIcon(R.drawable.ic_back, stringResource(R.string.back), leave, Modifier.padding(start = side + 12.dp, top = 8.dp))
+            BareIcon(R.drawable.ic_back, stringResource(R.string.back), leave, Modifier.padding(start = side + 12.dp, top = 12.dp))
         }
 
         // Remembers the last panel so it still has content while sliding out.

@@ -229,7 +229,7 @@ private fun RankChange(change: Int) {
     }
 }
 
-/** Plain poster shelf; [cardWidth] is 120 for recommendations and 110 for Top rated, as in the design. */
+/** Plain poster shelf, [cardWidth] wide. */
 @Composable
 fun PosterShelf(
     items: List<HomeTitle>,

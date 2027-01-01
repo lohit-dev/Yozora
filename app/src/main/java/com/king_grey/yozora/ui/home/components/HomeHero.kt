@@ -81,8 +81,8 @@ internal val OnArt = Color(0xFFF4F4F1)
 internal val OnArtQuiet = Color(0xFFC9C9C4)
 
 /**
- * 67.5% of the screen's height, but never taller than 1.35 x the hero's own width: a tablet or a phone on its side
- * would otherwise get a hero several screens wide and short of everything else. 440 to 640 dp either way.
+ * 60% of the screen's height, but never taller than 1.2 x the hero's own width: a tablet or a phone on its side
+ * would otherwise get a hero several screens wide and short of everything else. 400 to 560 dp either way.
  */
 @Composable
 fun heroHeight(): Dp {
@@ -90,9 +90,9 @@ fun heroHeight(): Dp {
     val windowInfo = LocalWindowInfo.current
     val containerWidthDp = with(density) { windowInfo.containerSize.width.toDp().value }
     val containerHeightDp = with(density) { windowInfo.containerSize.height.toDp().value }
-    val byHeight = containerHeightDp * 0.675f
-    val byWidth = min(containerWidthDp, MaxHeroWidth.toFloat()) * 1.35f
-    return min(byHeight, byWidth).coerceIn(440f, 640f).dp
+    val byHeight = containerHeightDp * 0.6f
+    val byWidth = min(containerWidthDp, MaxHeroWidth.toFloat()) * 1.2f
+    return min(byHeight, byWidth).coerceIn(400f, 560f).dp
 }
 
 private const val MaxHeroWidth = 900
@@ -107,7 +107,7 @@ private const val LoopPages = 10_000
  * The top of Home: a carousel of featured shows, edge to edge behind the status bar, fading into the page.
  * Swipe, or wait: it turns by itself every few seconds unless a finger is on it or it is [autoAdvance]d off
  * (Home turns it off once the hero has scrolled away).
- * Height follows the screen (570 dp on the design's 844 dp phone) so short phones do not lose the shelves below it.
+ * Height follows the screen (about 506 dp on the design's 844 dp phone) so short phones do not lose the shelves below it.
  */
 @Composable
 fun HomeHero(

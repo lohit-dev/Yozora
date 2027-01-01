@@ -79,7 +79,6 @@ fun SettingsScreen(
     onOpenSources: () -> Unit,
     onSignIn: () -> Unit,
     onOpenPrivacy: () -> Unit,
-    onOpenAudio: () -> Unit,
     onOpenSubtitles: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenNotifications: () -> Unit,
@@ -112,7 +111,9 @@ fun SettingsScreen(
     // Held here, so coming back from a page lands where the user left the list.
     val mainScroll = rememberScrollState()
     val toMain = { page = SettingsHubPage.Main }
-    BackHandler(enabled = page != SettingsHubPage.Main, onBack = toMain)
+    // Player controls sits one level further in, so back from it returns to Playback.
+    val up = { page = if (page == SettingsHubPage.Controls) SettingsHubPage.Playback else SettingsHubPage.Main }
+    BackHandler(enabled = page != SettingsHubPage.Main, onBack = up)
 
     // The open list of choices, if any. It is rebuilt from the row that opened it, never saved.
     var sheet by remember { mutableStateOf<Choices?>(null) }
@@ -121,7 +122,7 @@ fun SettingsScreen(
     AnimatedContent(
         targetState = page,
         transitionSpec = {
-            if (targetState != SettingsHubPage.Main) {
+            if (targetState != SettingsHubPage.Main && !(initialState == SettingsHubPage.Controls && targetState == SettingsHubPage.Playback)) {
                 NavTransitions.DetailEnter togetherWith NavTransitions.BackdropExit
             } else {
                 NavTransitions.DetailPopEnter togetherWith NavTransitions.DetailPopExit
@@ -227,7 +228,11 @@ fun SettingsScreen(
             }
 
             SettingsHubPage.Playback -> SettingsPage(stringResource(R.string.hub_playback), toMain, modifier) {
-                PlaybackPage(settings, settingsViewModel, onOpenAudio, onOpenSubtitles) { sheet = it }
+                PlaybackPage(settings, settingsViewModel, onOpenSubtitles, { page = SettingsHubPage.Controls }) { sheet = it }
+            }
+
+            SettingsHubPage.Controls -> SettingsPage(stringResource(R.string.settings_controls), { page = SettingsHubPage.Playback }, modifier) {
+                PlayerControlsPage(settings, settingsViewModel)
             }
 
             SettingsHubPage.Notifications -> SettingsPage(stringResource(R.string.hub_notifications), toMain, modifier) {
@@ -235,7 +240,7 @@ fun SettingsScreen(
             }
 
             SettingsHubPage.Content -> SettingsPage(stringResource(R.string.hub_content), toMain, modifier) {
-                ContentPage(settings, settingsViewModel) { sheet = it }
+                ContentPage(settings, settingsViewModel)
             }
 
             SettingsHubPage.About -> SettingsPage(stringResource(R.string.hub_about), toMain, modifier) {
@@ -253,7 +258,7 @@ fun SettingsScreen(
     }
 }
 
-private enum class SettingsHubPage { Main, Playback, Notifications, Content, About }
+private enum class SettingsHubPage { Main, Playback, Controls, Notifications, Content, About }
 
 /** A section's name on the page, in line with the card's rounded corner. */
 @Composable

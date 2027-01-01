@@ -51,7 +51,6 @@ object Routes {
     const val Settings = "settings"
 
     const val Privacy = "privacy"
-    const val Audio = "settings/audio"
     const val Subtitles = "settings/subtitles"
     const val Downloads = "settings/downloads"
     const val Notifications = "settings/notifications"
@@ -82,7 +81,7 @@ object Routes {
 
     /** True for the screens that open over a tab with the detail motion instead of a tab switch. */
     fun isDetail(route: String?): Boolean = route == SeeAll || route == Genres || route == Titles || route == Title || route == Cast || route == Character || route == Actor || route == Settings || route == Privacy ||
-        route == Audio || route == Subtitles || route == Downloads || route == Notifications || route == License ||
+        route == Subtitles || route == Downloads || route == Notifications || route == License ||
         route == Sources || route == SourceDetails || route == CatalogLink || route == CatalogInstall || route == JellyfinSetup || route == SourceShow || route == AnimePlayer
 }
 

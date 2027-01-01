@@ -91,7 +91,9 @@ internal fun SeekBar(
             },
     ) {
         val y = size.height / 2
-        val x = size.width * fraction.coerceIn(0f, 1f)
+        // The handle stays inside the slider at both ends, so it never sticks out past the times below.
+        val halfHandle = 2.dp.toPx()
+        val x = halfHandle + (size.width - 2 * halfHandle) * fraction.coerceIn(0f, 1f)
         val stroke = thickness.toPx()
         val gap = 6.dp.toPx()
         val restStart = (x + gap).coerceAtMost(size.width)
@@ -117,7 +119,7 @@ internal fun SeekBar(
             drawPath(path, OnVideo, style = Stroke(stroke, cap = StrokeCap.Round))
         }
         // The upright handle of the M3 slider.
-        val handle = Size(4.dp.toPx(), (if (scrubbing) 30.dp else 20.dp).toPx())
+        val handle = Size(halfHandle * 2, (if (scrubbing) 30.dp else 20.dp).toPx())
         drawRoundRect(OnVideo, Offset(x - handle.width / 2, y - handle.height / 2), handle, CornerRadius(handle.width / 2))
         drawCircle(OnVideo, 2.dp.toPx(), Offset(size.width - 2.dp.toPx(), y))
     }

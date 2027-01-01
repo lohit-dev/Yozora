@@ -78,7 +78,10 @@ fun FiltersSheet(
     onDismiss: () -> Unit,
 ) {
     val c = Yozora.colors
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Expanded)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var moreGenres by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(current) }
     var found by remember { mutableStateOf<Int?>(null) }

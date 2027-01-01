@@ -34,6 +34,7 @@ import com.king_grey.yozora.ui.components.skeleton
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.home.SectionGap
 
 /**
  * What Home looks like before its data arrives: the same blocks in the same places and sizes, as quiet shapes.
@@ -47,8 +48,8 @@ fun HomeSkeleton(modifier: Modifier = Modifier) {
         Column(modifier.fillMaxSize().background(c.bg).contentWidth(max = 900.dp).clipToBounds()) {
             HeroSkeleton()
             SectionSkeleton(Modifier.padding(top = Space.Header)) { ShelfSkeleton(cardWidth = 236.dp, aspect = 16f / 9f, count = 3) }
-            SectionSkeleton(Modifier.padding(top = Space.Section)) { ShelfSkeleton(cardWidth = 136.dp, aspect = 2f / 3f, count = 4) }
-            SectionSkeleton(Modifier.padding(top = Space.Section)) { AiringSkeleton() }
+            SectionSkeleton(Modifier.padding(top = SectionGap)) { ShelfSkeleton(cardWidth = 136.dp, aspect = 2f / 3f, count = 4) }
+            SectionSkeleton(Modifier.padding(top = SectionGap)) { AiringSkeleton() }
         }
     }
 }

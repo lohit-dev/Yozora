@@ -159,6 +159,9 @@ fun HomeScreen(
     }
 }
 
+/** Home is long and mostly artwork, so its sections get more air than a settings or list screen. */
+internal val SectionGap = 28.dp
+
 private enum class HomePhase { Loading, Failed, Content }
 
 @Composable
@@ -209,7 +212,7 @@ private fun HomeContent(
                     ContinueShelf(state.continueWatching, onContinue, openingId, onRemoveContinue, Modifier.padding(top = Space.Header))
                 }
             }
-            section("trending", intro, 1, Modifier.padding(top = Space.Section)) {
+            section("trending", intro, 1, Modifier.padding(top = SectionGap)) {
                 SectionHeader(
                     title = stringResource(R.string.home_trending),
                     actionLabel = stringResource(R.string.home_see_all),
@@ -218,7 +221,7 @@ private fun HomeContent(
                 TrendingShelf(feed.trending, onOpenTitle, Modifier.padding(top = Space.Header))
             }
             if (state.airingToday.isNotEmpty()) {
-                section("airing", intro, 2, Modifier.padding(top = Space.Section)) {
+                section("airing", intro, 2, Modifier.padding(top = SectionGap)) {
                     SectionHeader(
                         title = stringResource(R.string.home_airing_today),
                         actionLabel = stringResource(R.string.home_airing_link),
@@ -227,7 +230,7 @@ private fun HomeContent(
                     AiringTodayRows(state.airingToday, state.now, zone, state.reminders, onToggleReminder, onOpenTitle, Modifier)
                 }
             }
-            section("because", intro, 3, Modifier.padding(top = Space.Section)) {
+            section("because", intro, 3, Modifier.padding(top = SectionGap)) {
                 SectionHeader(
                     title = feed.recommendedFor?.let { stringResource(R.string.home_because, it) } ?: stringResource(R.string.home_popular),
                     // A personalised shelf already shows every pick; only the generic popular one has more behind it.
@@ -236,10 +239,10 @@ private fun HomeContent(
                 )
                 PosterShelf(feed.recommended, 120.dp, onOpenTitle, Modifier.padding(top = Space.Header))
             }
-            section("season", intro, 4, Modifier.padding(top = Space.Section)) {
+            section("season", intro, 4, Modifier.padding(top = SectionGap)) {
                 SeasonBanner(feed.season, onClick = { onOpenSeeAll(CatalogSource.CurrentSeason) })
             }
-            section("genres", intro, 5, Modifier.padding(top = Space.Section)) {
+            section("genres", intro, 5, Modifier.padding(top = SectionGap)) {
                 SectionHeader(
                     title = stringResource(R.string.home_browse_genre),
                     actionLabel = stringResource(R.string.search_all_genres),
@@ -247,15 +250,15 @@ private fun HomeContent(
                 )
                 GenreGrid(feed.genres, onOpen = { onOpenSeeAll(CatalogSource.Genre(it.name)) }, modifier = Modifier.padding(top = Space.Header))
             }
-            section("top", intro, 6, Modifier.padding(top = Space.Section)) {
+            section("top", intro, 6, Modifier.padding(top = SectionGap)) {
                 SectionHeader(
                     title = stringResource(R.string.home_top_rated),
                     actionLabel = stringResource(R.string.home_see_all),
                     onAction = { onOpenSeeAll(CatalogSource.TopRated) },
                 )
-                PosterShelf(feed.topRated, 110.dp, onOpenTitle, Modifier.padding(top = Space.Header))
+                PosterShelf(feed.topRated, 120.dp, onOpenTitle, Modifier.padding(top = Space.Header))
             }
-            section("end", intro, 7, Modifier.padding(top = Space.Section)) {
+            section("end", intro, 7, Modifier.padding(top = SectionGap)) {
                 CaughtUpFooter(cover = R.drawable.moon_mountain_no_bg, onBrowse = onOpenSearch)
             }
         }

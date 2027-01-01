@@ -48,7 +48,8 @@ import com.king_grey.yozora.ui.theme.YozoraText
 
 private val PanelRadius = 26.dp
 private val PanelInset = 8.dp
-private val RowInset = 8.dp
+/** Row padding that puts thumbnails on the same line as the panel's title and choices. */
+private val RowInset = 12.dp
 
 /** A sheet on the right edge, so the video keeps playing beside it. */
 @Composable
@@ -137,7 +138,17 @@ internal fun EpisodeList(episodes: List<SourceEpisodeUi>, current: Int, onPlay: 
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Poster(url = episode.thumbnail, radius = PanelRadius - PanelInset - RowInset, modifier = Modifier.size(width = 112.dp, height = 63.dp).alpha(if (episode.watched && index != current) 0.4f else 1f))
+                Poster(url = episode.thumbnail, radius = PanelRadius - PanelInset - RowInset, modifier = Modifier.size(width = 112.dp, height = 63.dp).alpha(if (episode.watched && index != current) 0.4f else 1f)) {
+                    // A source without pictures still says which episode the tile is, instead of an empty box.
+                    if (episode.thumbnail.isEmpty()) {
+                        Text(
+                            episode.number.toString(),
+                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                            color = c.text2,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         episodeLabel(episode),

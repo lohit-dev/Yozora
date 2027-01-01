@@ -58,7 +58,6 @@ import com.king_grey.yozora.ui.cast.ActorScreen
 import com.king_grey.yozora.ui.cast.CastScreen
 import com.king_grey.yozora.ui.cast.CharacterScreen
 import com.king_grey.yozora.ui.search.SearchScreen
-import com.king_grey.yozora.ui.settings.AudioScreen
 import com.king_grey.yozora.ui.settings.DownloadsScreen
 import com.king_grey.yozora.ui.settings.LicenseScreen
 import com.king_grey.yozora.ui.settings.NotificationsScreen
@@ -414,7 +413,6 @@ fun AppNavigation(
                     onOpenSources = { go(Routes.Sources) },
                     onSignIn = signIn,
                     onOpenPrivacy = { go(Routes.Privacy) },
-                    onOpenAudio = { go(Routes.Audio) },
                     onOpenSubtitles = { go(Routes.Subtitles) },
                     onOpenDownloads = { go(Routes.Downloads) },
                     onOpenNotifications = { go(Routes.Notifications) },
@@ -428,15 +426,6 @@ fun AppNavigation(
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
                 PrivacyScreen(onBack = ::back, onOpenLicense = { file -> go(Routes.license(file)) })
-            }
-            composable(
-                route = Routes.Audio,
-                enterTransition = { NavTransitions.DetailEnter },
-                exitTransition = { NavTransitions.BackdropExit },
-                popEnterTransition = { NavTransitions.DetailPopEnter },
-                popExitTransition = { NavTransitions.DetailPopExit },
-            ) {
-                AudioScreen(onBack = ::back)
             }
             composable(
                 route = Routes.Subtitles,

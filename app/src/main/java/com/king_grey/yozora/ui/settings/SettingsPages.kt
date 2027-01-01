@@ -5,14 +5,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.king_grey.yozora.R
 import com.king_grey.yozora.data.models.CheckEvery
 import com.king_grey.yozora.data.models.DownloadQuality
@@ -20,8 +17,6 @@ import com.king_grey.yozora.data.models.PictureFit
 import com.king_grey.yozora.data.models.PlaybackSpeed
 import com.king_grey.yozora.data.models.QuietRange
 import com.king_grey.yozora.data.models.SeekStep
-import com.king_grey.yozora.data.models.SubtitleSize
-import com.king_grey.yozora.data.models.SubtitleStyle
 import com.king_grey.yozora.data.models.TitleLanguage
 import com.king_grey.yozora.data.models.Toggle
 import com.king_grey.yozora.data.models.UserSettings
@@ -30,11 +25,15 @@ import com.king_grey.yozora.ui.settings.components.Choices
 import com.king_grey.yozora.ui.settings.components.LinkRow
 import com.king_grey.yozora.ui.settings.components.PlainSwitchRow
 import com.king_grey.yozora.ui.settings.components.RowDivider
-import com.king_grey.yozora.ui.settings.components.SettingRow
 import com.king_grey.yozora.ui.settings.components.SettingsGroup
 import com.king_grey.yozora.ui.settings.components.ValueRow
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import com.king_grey.yozora.data.models.AudioLanguage
+import com.king_grey.yozora.ui.components.YozoraFilterChip
+import com.king_grey.yozora.ui.settings.components.SegmentRow
 
 /** A named card of rows. */
 @Composable
@@ -54,53 +53,18 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 internal fun PlaybackPage(
     settings: UserSettings,
     viewModel: SettingsViewModel,
-    onOpenAudio: () -> Unit,
     onOpenSubtitles: () -> Unit,
+    onOpenControls: () -> Unit,
     choose: (Choices) -> Unit,
 ) {
-    val speed = stringResource(R.string.settings_speed)
-    val fit = stringResource(R.string.player_picture_size)
-    val seek = stringResource(R.string.settings_seek_step)
-    val watchedAt = stringResource(R.string.settings_watched_at)
-    val wifi = stringResource(R.string.settings_quality_wifi)
     val mobile = stringResource(R.string.settings_quality_mobile)
     val same = stringResource(R.string.settings_quality_same)
+    val qualities = DownloadQuality.entries.map { it.label }
 
-    Group(stringResource(R.string.settings_player)) {
-        SettingRow(stringResource(R.string.settings_engine), note = stringResource(R.string.settings_engine_note)) {
-            Text("ExoPlayer", style = MaterialTheme.typography.bodySmall, color = Yozora.colors.text2)
+    Group(stringResource(R.string.settings_streaming)) {
+        SegmentRow(stringResource(R.string.settings_quality_wifi), qualities, settings.watchQuality.ordinal) {
+            viewModel.setWatchQuality(DownloadQuality.entries[it])
         }
-        RowDivider()
-        ValueRow(speed, settings.speed.label, {
-            choose(Choices(speed, PlaybackSpeed.entries.map { it.label }, settings.speed.ordinal) { viewModel.setSpeed(PlaybackSpeed.entries[it]) })
-        })
-        RowDivider()
-        ValueRow(fit, settings.pictureFit.label, {
-            choose(Choices(fit, PictureFit.entries.map { it.label }, settings.pictureFit.ordinal) { viewModel.setPictureFit(PictureFit.entries[it]) })
-        })
-        RowDivider()
-        ValueRow(seek, settings.seekStep.label, {
-            choose(Choices(seek, SeekStep.entries.map { it.label }, settings.seekStep.ordinal) { viewModel.setSeekStep(SeekStep.entries[it]) })
-        })
-        RowDivider()
-        PlainSwitchRow(stringResource(R.string.settings_hold_speed), settings.isOn(Toggle.HoldSpeed)) { viewModel.setToggle(Toggle.HoldSpeed, it) }
-    }
-
-    Group(stringResource(R.string.settings_episodes)) {
-        PlainSwitchRow(stringResource(R.string.settings_autoplay), settings.isOn(Toggle.Autoplay)) { viewModel.setToggle(Toggle.Autoplay, it) }
-        RowDivider()
-        PlainSwitchRow(stringResource(R.string.settings_skip_intros), settings.isOn(Toggle.SkipIntros)) { viewModel.setToggle(Toggle.SkipIntros, it) }
-        RowDivider()
-        ValueRow(watchedAt, settings.watchedAt.label, {
-            choose(Choices(watchedAt, WatchedAt.entries.map { it.label }, settings.watchedAt.ordinal) { viewModel.setWatchedAt(WatchedAt.entries[it]) })
-        })
-    }
-
-    Group(stringResource(R.string.settings_picture_sound)) {
-        val qualities = DownloadQuality.entries.map { it.label }
-        ValueRow(wifi, settings.watchQuality.label, {
-            choose(Choices(wifi, qualities, settings.watchQuality.ordinal) { viewModel.setWatchQuality(DownloadQuality.entries[it]) })
-        })
         RowDivider()
         ValueRow(mobile, settings.mobileQuality?.label ?: same, {
             // "Same as on Wi-Fi" comes first and is saved as nothing.
@@ -108,15 +72,49 @@ internal fun PlaybackPage(
             choose(Choices(mobile, listOf(same) + qualities, selected) { viewModel.setMobileQuality(DownloadQuality.entries.getOrNull(it - 1)) })
         })
         RowDivider()
-        ValueRow(stringResource(R.string.settings_audio), settings.audio.label, onOpenAudio)
-        RowDivider()
-        ValueRow(stringResource(R.string.settings_subtitles), settings.subtitles.label + " \u00B7 " + settings.subtitleSize.label, onOpenSubtitles)
+        SegmentRow(stringResource(R.string.settings_audio), AudioLanguage.entries.map { it.label }, settings.audio.ordinal) {
+            viewModel.setAudio(AudioLanguage.entries[it])
+        }
     }
 
-    Group(stringResource(R.string.settings_leaving)) {
+    Group(stringResource(R.string.settings_while_watching)) {
+        PlainSwitchRow(stringResource(R.string.settings_autoplay), settings.isOn(Toggle.Autoplay)) { viewModel.setToggle(Toggle.Autoplay, it) }
+        RowDivider()
+        PlainSwitchRow(stringResource(R.string.settings_skip_intros), settings.isOn(Toggle.SkipIntros)) { viewModel.setToggle(Toggle.SkipIntros, it) }
+        RowDivider()
         PlainSwitchRow(stringResource(R.string.player_pip), settings.isOn(Toggle.PictureInPicture), stringResource(R.string.settings_pip_note)) {
             viewModel.setToggle(Toggle.PictureInPicture, it)
         }
+        RowDivider()
+        SegmentRow(stringResource(R.string.settings_watched_at), WatchedAt.entries.map { it.label }, settings.watchedAt.ordinal) {
+            viewModel.setWatchedAt(WatchedAt.entries[it])
+        }
+    }
+
+    SettingsGroup {
+        ValueRow(stringResource(R.string.settings_subtitles), settings.subtitles.label + " \u00B7 " + settings.subtitleSize.label, onOpenSubtitles)
+        RowDivider()
+        LinkRow(stringResource(R.string.settings_controls), onOpenControls, stringResource(R.string.settings_controls_note))
+    }
+}
+
+/** How the player behaves under your fingers. */
+@Composable
+internal fun PlayerControlsPage(settings: UserSettings, viewModel: SettingsViewModel) {
+    SettingsGroup {
+        SegmentRow(stringResource(R.string.settings_speed), PlaybackSpeed.entries.map { it.label }, settings.speed.ordinal) {
+            viewModel.setSpeed(PlaybackSpeed.entries[it])
+        }
+        RowDivider()
+        SegmentRow(stringResource(R.string.player_picture_size), PictureFit.entries.map { it.label }, settings.pictureFit.ordinal) {
+            viewModel.setPictureFit(PictureFit.entries[it])
+        }
+        RowDivider()
+        SegmentRow(stringResource(R.string.settings_seek_step), SeekStep.entries.map { it.label }, settings.seekStep.ordinal) {
+            viewModel.setSeekStep(SeekStep.entries[it])
+        }
+        RowDivider()
+        PlainSwitchRow(stringResource(R.string.settings_hold_speed), settings.isOn(Toggle.HoldSpeed)) { viewModel.setToggle(Toggle.HoldSpeed, it) }
     }
 }
 
@@ -126,22 +124,33 @@ internal fun NotificationsPage(
     viewModel: SettingsViewModel,
     setNotify: (Toggle, Boolean) -> Unit,
     onOpenAll: () -> Unit,
-    notifications: NotificationsViewModel = hiltViewModel(),
     choose: (Choices) -> Unit,
 ) {
-    // Collected so a test shows the newest real notice rather than a made-up one.
-    val feed by notifications.feed.collectAsStateWithLifecycle()
-    val check = stringResource(R.string.settings_check_every)
-    val hours = stringResource(R.string.settings_quiet_range)
-    val sample = stringResource(R.string.notifications_test_title)
+    val quiet = stringResource(R.string.settings_quiet)
+    val off = stringResource(R.string.settings_quiet_off)
 
     @Composable
     fun Notify(title: Int, toggle: Toggle) {
         PlainSwitchRow(stringResource(title), settings.isOn(toggle)) { setNotify(toggle, it) }
     }
 
-    Group(stringResource(R.string.settings_tell_me)) {
+    SettingsGroup {
         Notify(R.string.settings_new_episodes, Toggle.NewEpisodes)
+        // Which lists "new episodes" follows, right under the switch it belongs to.
+        if (settings.isOn(Toggle.NewEpisodes)) {
+            Row(
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    R.string.settings_shows_watching to Toggle.NotifyWatching,
+                    R.string.settings_shows_rewatching to Toggle.NotifyRewatching,
+                    R.string.settings_shows_planning to Toggle.NotifyPlanning,
+                ).forEach { (label, toggle) ->
+                    YozoraFilterChip(stringResource(label), settings.isOn(toggle), onClick = { setNotify(toggle, !settings.isOn(toggle)) })
+                }
+            }
+        }
         RowDivider()
         Notify(R.string.settings_season_starts, Toggle.SeasonStarts)
         RowDivider()
@@ -150,68 +159,44 @@ internal fun NotificationsPage(
         Notify(R.string.settings_finished_downloads, Toggle.NotifyDownloads)
     }
 
-    Group(stringResource(R.string.settings_which_shows)) {
-        Notify(R.string.settings_shows_watching, Toggle.NotifyWatching)
-        RowDivider()
-        Notify(R.string.settings_shows_rewatching, Toggle.NotifyRewatching)
-        RowDivider()
-        Notify(R.string.settings_shows_planning, Toggle.NotifyPlanning)
-    }
-
-    Group(stringResource(R.string.settings_when)) {
-        ValueRow(check, settings.checkEvery.label, {
-            choose(Choices(check, CheckEvery.entries.map { it.label }, settings.checkEvery.ordinal) { viewModel.setCheckEvery(CheckEvery.entries[it]) })
-        })
-        RowDivider()
-        PlainSwitchRow(stringResource(R.string.settings_quiet), settings.isOn(Toggle.QuietHours), stringResource(R.string.settings_quiet_note)) {
-            viewModel.setToggle(Toggle.QuietHours, it)
+    Group(stringResource(R.string.settings_timing)) {
+        SegmentRow(stringResource(R.string.settings_check_every), CheckEvery.entries.map { it.label }, settings.checkEvery.ordinal) {
+            viewModel.setCheckEvery(CheckEvery.entries[it])
         }
-        if (settings.isOn(Toggle.QuietHours)) {
-            RowDivider()
-            ValueRow(hours, settings.quietRange.label, {
-                choose(Choices(hours, QuietRange.entries.map { it.label }, settings.quietRange.ordinal) { viewModel.setQuietRange(QuietRange.entries[it]) })
+        RowDivider()
+        // Off and the hours are one choice, so they are one row.
+        val quietOn = settings.isOn(Toggle.QuietHours)
+        ValueRow(quiet, if (quietOn) settings.quietRange.label else off, {
+            val selected = if (quietOn) settings.quietRange.ordinal + 1 else 0
+            choose(Choices(quiet, listOf(off) + QuietRange.entries.map { it.label }, selected) {
+                viewModel.setToggle(Toggle.QuietHours, it > 0)
+                QuietRange.entries.getOrNull(it - 1)?.let(viewModel::setQuietRange)
             })
-        }
+        }, note = stringResource(R.string.settings_quiet_note))
     }
 
     SettingsGroup {
         LinkRow(stringResource(R.string.settings_all_notifications), onOpenAll)
-        RowDivider()
-        LinkRow(stringResource(R.string.notifications_test), onClick = { notifications.sendTest(feed?.firstOrNull()?.title ?: sample) })
     }
 }
 
 @Composable
-internal fun ContentPage(settings: UserSettings, viewModel: SettingsViewModel, choose: (Choices) -> Unit) {
-    val language = stringResource(R.string.settings_title_language)
-    val size = stringResource(R.string.settings_subtitle_size)
-    val style = stringResource(R.string.settings_subtitle_style)
-
-    Group(stringResource(R.string.settings_what_you_see)) {
-        PlainSwitchRow(stringResource(R.string.settings_adult), settings.isOn(Toggle.Adult)) { viewModel.setToggle(Toggle.Adult, it) }
-        RowDivider()
-        ValueRow(language, settings.titleLanguage.label, {
-            choose(Choices(language, TitleLanguage.entries.map { it.label }, settings.titleLanguage.ordinal) { viewModel.setTitleLanguage(TitleLanguage.entries[it]) })
-        })
+internal fun ContentPage(settings: UserSettings, viewModel: SettingsViewModel) {
+    Group(stringResource(R.string.settings_titles)) {
+        SegmentRow(stringResource(R.string.settings_title_language), TitleLanguage.entries.map { it.label }, settings.titleLanguage.ordinal) {
+            viewModel.setTitleLanguage(TitleLanguage.entries[it])
+        }
         RowDivider()
         PlainSwitchRow(stringResource(R.string.settings_spoilers), settings.isOn(Toggle.HideSpoilers), stringResource(R.string.settings_spoilers_note)) {
             viewModel.setToggle(Toggle.HideSpoilers, it)
         }
+        RowDivider()
+        PlainSwitchRow(stringResource(R.string.settings_adult), settings.isOn(Toggle.Adult)) { viewModel.setToggle(Toggle.Adult, it) }
     }
 
-    Group(stringResource(R.string.settings_motion_touch)) {
+    Group(stringResource(R.string.settings_comfort)) {
         PlainSwitchRow(stringResource(R.string.settings_reduce_motion), settings.reduceMotion, onChange = viewModel::setReduceMotion)
         RowDivider()
         PlainSwitchRow(stringResource(R.string.settings_vibrate), settings.isOn(Toggle.Vibrate)) { viewModel.setToggle(Toggle.Vibrate, it) }
-    }
-
-    Group(stringResource(R.string.settings_subtitles)) {
-        ValueRow(size, settings.subtitleSize.label, {
-            choose(Choices(size, SubtitleSize.entries.map { it.label }, settings.subtitleSize.ordinal) { viewModel.setSubtitleSize(SubtitleSize.entries[it]) })
-        })
-        RowDivider()
-        ValueRow(style, settings.subtitles.label, {
-            choose(Choices(style, SubtitleStyle.entries.map { it.label }, settings.subtitles.ordinal) { viewModel.setSubtitles(SubtitleStyle.entries[it]) })
-        })
     }
 }

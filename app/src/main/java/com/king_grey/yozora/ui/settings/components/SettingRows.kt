@@ -51,6 +51,7 @@ import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import androidx.compose.ui.unit.sp
+import com.king_grey.yozora.ui.components.SegmentedControl
 
 /** Round back button, title with an optional line under it, and room for one action at the end. */
 @Composable
@@ -296,5 +297,14 @@ internal fun ValueRow(title: String, value: String, onClick: () -> Unit, note: S
 internal fun PlainSwitchRow(title: String, checked: Boolean, note: String? = null, onChange: (Boolean) -> Unit) {
     SettingRow(title, Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange), note) {
         YozoraSwitch(checked, onChange = null)
+    }
+}
+
+/** A short list of choices picked right in the card, under its title. For two to five short labels. */
+@Composable
+internal fun SegmentRow(title: String, labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = Yozora.colors.text)
+        SegmentedControl(labels, selected, onSelect, compact = true)
     }
 }
