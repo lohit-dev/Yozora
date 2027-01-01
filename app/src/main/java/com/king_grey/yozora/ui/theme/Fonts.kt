@@ -39,25 +39,9 @@ object YozoraFonts {
         variable(R.font.geist_mono_italic, FontWeight.Medium, FontStyle.Italic),
     )
 
-    /** Inter, for comparing the app in another face. One variable file; no italics are shipped. */
-    val Inter = FontFamily(
-        variable(R.font.inter, FontWeight.Normal),
-        variable(R.font.inter, FontWeight.Medium),
-        variable(R.font.inter, FontWeight.SemiBold),
-    )
-
-    /** Source Serif 4, classic serif face. Variable font. */
-    val SourceSerif4 = FontFamily(
-        variable(R.font.source_serif_4, FontWeight.Normal),
-        variable(R.font.source_serif_4, FontWeight.Medium),
-        variable(R.font.source_serif_4, FontWeight.SemiBold),
-        variable(R.font.source_serif_4_italic, FontWeight.Normal, FontStyle.Italic),
-        variable(R.font.source_serif_4_italic, FontWeight.Medium, FontStyle.Italic),
-        variable(R.font.source_serif_4_italic, FontWeight.SemiBold, FontStyle.Italic),
-    )
-
     /**
-     * Trebuchet MS, classic sans-serif face. There is no bold file, so only the regular weight is named: asked for
+     * Trebuchet MS, for subtitles only, so it is not one of the [AppFont] choices.
+     * There is no bold file, so only the regular weight is named: asked for
      * bold, Compose then thickens it, where a regular file listed as bold would be drawn as it is.
      */
     val TrebuchetMs = FontFamily(

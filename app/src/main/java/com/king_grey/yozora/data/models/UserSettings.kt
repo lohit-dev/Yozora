@@ -23,8 +23,19 @@ data class UserSettings(
     val sourceDownloadQuality: Map<String, DownloadQuality> = emptyMap(),
     /** Set once the user has picked "Continue with AniList" or "Skip", so onboarding is not shown again. */
     val onboarded: Boolean = false,
+    val speed: PlaybackSpeed = PlaybackSpeed.Normal,
+    val pictureFit: PictureFit = PictureFit.Fit,
+    val seekStep: SeekStep = SeekStep.Ten,
+    val watchedAt: WatchedAt = WatchedAt.P90,
+    /** Null streams on mobile data the same as on Wi-Fi. */
+    val mobileQuality: DownloadQuality? = null,
+    val checkEvery: CheckEvery = CheckEvery.Hourly,
+    val quietRange: QuietRange = QuietRange.Night,
+    val titleLanguage: TitleLanguage = TitleLanguage.English,
 ) {
-    fun watchQualityFor(sourceId: String?): DownloadQuality = sourceWatchQuality[sourceId] ?: watchQuality
+    /** On [mobileData] the mobile setting, if one is chosen, comes before the source's own. */
+    fun watchQualityFor(sourceId: String?, mobileData: Boolean = false): DownloadQuality =
+        mobileQuality?.takeIf { mobileData } ?: sourceWatchQuality[sourceId] ?: watchQuality
 
     fun downloadQualityFor(sourceId: String?): DownloadQuality = sourceDownloadQuality[sourceId] ?: downloadQuality
 

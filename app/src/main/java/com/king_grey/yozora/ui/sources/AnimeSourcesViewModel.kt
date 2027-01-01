@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.utils.onMobileData
 import com.king_grey.yozora.data.repositories.LibraryRepository
 import androidx.media3.exoplayer.offline.Download
 import com.king_grey.yozora.data.WatchHistory
@@ -667,7 +668,7 @@ class AnimeSourcesViewModel @Inject constructor(
     /** The stream to take without asking: only ever asked for when "Always use this" is on for the show. */
     suspend fun watchPick(sourceId: String, show: String, videos: List<AnimeVideo>): AnimeVideo? {
         val choice = streamChoice(sourceId, show) ?: return null
-        val quality = settingsRepository.settings.first().watchQualityFor(sourceId)
+        val quality = settingsRepository.settings.first().watchQualityFor(sourceId, context.onMobileData())
         return videos.matching(choice) ?: videos.preferred(quality, prefersDub, choice)
     }
 

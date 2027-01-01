@@ -278,3 +278,23 @@ internal fun CheckCircle(selected: Boolean) {
         Box(Modifier.size(24.dp).border(1.5.dp, c.text2, CircleShape))
     }
 }
+
+/** A row showing what is chosen, which opens the choices. */
+@Composable
+internal fun ValueRow(title: String, value: String, onClick: () -> Unit, note: String? = null) {
+    val c = Yozora.colors
+    SettingRow(title, Modifier.clickable(onClick = onClick), note) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(value, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.text2)
+            MotionIcon(R.drawable.ic_next, null, modifier = Modifier.offset(x = 5.dp), size = 16.dp, tint = c.text2)
+        }
+    }
+}
+
+/** A switch row without an icon, for the settings sub-pages. */
+@Composable
+internal fun PlainSwitchRow(title: String, checked: Boolean, note: String? = null, onChange: (Boolean) -> Unit) {
+    SettingRow(title, Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange), note) {
+        YozoraSwitch(checked, onChange = null)
+    }
+}

@@ -1,5 +1,10 @@
 package com.king_grey.yozora
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.king_grey.yozora.data.models.Toggle
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -25,6 +30,10 @@ import com.king_grey.yozora.ui.theme.YozoraTheme
 import com.king_grey.yozora.utils.requestHighestRefreshRate
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+
+private object NoHaptics : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+}
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -62,11 +71,15 @@ class MainActivity : ComponentActivity() {
             } else {
                 settings?.let { current ->
                     YozoraTheme(current.theme, current.font, current.reduceMotion) {
-                        AppNavigation(
-                            settings = current,
-                            account = account,
-                            onOnboarded = settingsViewModel::setOnboarded,
-                        )
+                        val haptics = LocalHapticFeedback.current
+                        val vibrate = current.isOn(Toggle.Vibrate)
+                        CompositionLocalProvider(LocalHapticFeedback provides if (vibrate) haptics else NoHaptics) {
+                            AppNavigation(
+                                settings = current,
+                                account = account,
+                                onOnboarded = settingsViewModel::setOnboarded,
+                            )
+                        }
                     }
                 }
             }

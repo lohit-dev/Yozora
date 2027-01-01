@@ -245,7 +245,10 @@ private fun SortChips(sorts: List<CatalogSort>, selected: CatalogSort, onSelect:
     }
 }
 
-/** Every list is the poster grid, which adds columns on wide screens; a ranked list lays its rank over each poster. */
+/** Ranks stop mattering further down the list, so only the first posters are numbered. */
+private const val NumberedRanks = 20
+
+/** Every list is the poster grid, which adds columns on wide screens; a ranked list lays its rank over the top ones. */
 @Composable
 private fun PosterGrid(state: SeeAllUiState, gridState: LazyGridState, intro: Boolean, onLoadMore: () -> Unit, onOpenTitle: (Long) -> Unit) {
     PrefetchWhenNearEnd(gridState, state, onLoadMore)
@@ -268,7 +271,7 @@ private fun PosterGrid(state: SeeAllUiState, gridState: LazyGridState, intro: Bo
                     onClick = { onOpenTitle(title.id) },
                     imageModifier = Modifier.parallaxY(GridParallax) { gridState.columnFraction(title.id) },
                     sharedId = title.id,
-                    overlay = if (state.source.ranked) {
+                    overlay = if (state.source.ranked && index < NumberedRanks) {
                         { RankOverlay(rank = index + 1) }
                     } else {
                         {}

@@ -87,7 +87,7 @@ fun CatalogLinkScreen(
         }
     }
     Column(modifier.fillMaxSize().background(c.bg).imePadding()) {
-        SettingsTopBar(stringResource(R.string.source_catalog), onBack)
+        SettingsTopBar(stringResource(R.string.catalog_add_repository), onBack)
         var filter by rememberSaveable { mutableStateOf(AllExtensions) }
         val extensions = preview?.extensions.orEmpty().filter { it.passes(filter) }.distinctBy { it.packageName }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -102,15 +102,18 @@ fun CatalogLinkScreen(
                             .padding(horizontal = Space.Page, vertical = 8.dp),
                         verticalArrangement = if (preview == null) Arrangement.Center else Arrangement.Top,
                     ) {
-                        LinkField(sanitizedUrl, onUrlChange, check, enabled = !busy)
-                        PillButton(
-                            stringResource(if (busy) R.string.catalog_checking else R.string.catalog_check),
-                            check,
-                            Modifier.padding(top = 12.dp),
-                            filled = preview == null,
-                            height = 52.dp,
-                            enabled = !busy,
-                        )
+                        LinkField(sanitizedUrl, onUrlChange, check, enabled = !busy, found = preview != null)
+                        // Once something is found the one button left is Add; the keyboard's Go still checks again.
+                        if (preview == null) {
+                            PillButton(
+                                stringResource(if (busy) R.string.catalog_checking else R.string.catalog_check),
+                                check,
+                                Modifier.padding(top = 12.dp),
+                                filled = true,
+                                height = 52.dp,
+                                enabled = !busy,
+                            )
+                        }
                         if (busy) {
                             Row(
                                 Modifier.fillMaxWidth().padding(top = 20.dp),
@@ -163,10 +166,14 @@ fun CatalogLinkScreen(
 }
 
 @Composable
-private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () -> Unit, enabled: Boolean) {
+private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () -> Unit, enabled: Boolean, found: Boolean) {
     val c = Yozora.colors
     val field = rememberTextFieldState(url)
     val latestUrl by rememberUpdatedState(url)
+    // A checked link reads from its start: the host says more than the file name at the end.
+    LaunchedEffect(field, found) {
+        if (found && field.text.isNotEmpty()) field.edit { placeCursorBeforeCharAt(0) }
+    }
     LaunchedEffect(field) {
         snapshotFlow { field.text.toString() }
             .collect { newUrl ->
@@ -210,20 +217,13 @@ private fun LinkField(url: String, onUrlChange: (String) -> Unit, onCheck: () ->
     }
 }
 
-/** The repository's name and size. */
+/** The repository's name, that it loaded, and its size. */
 @Composable
 private fun Found(preview: CatalogPreviewUi, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(preview.name, style = MaterialTheme.typography.titleMedium, color = c.text)
-            Text(
-                stringResource(R.string.catalog_extension_counts, preview.titleCount, preview.episodeCount),
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                color = c.text2,
-            )
-        }
-        StatusLine(SourceHealth.Working, stringResource(R.string.catalog_found))
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(preview.name, style = MaterialTheme.typography.headlineSmall, color = c.text)
+        StatusLine(SourceHealth.Working, stringResource(R.string.catalog_found_counts, preview.titleCount, preview.episodeCount))
     }
 }
 

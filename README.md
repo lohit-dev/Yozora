@@ -97,7 +97,7 @@ contrast in `PaletteContrastTest`.
 
 | Font | Use |
 | --- | --- |
-| System (default), Geist, Inter, Source Serif 4, Trebuchet MS | Text, picked in Settings |
+| System (default), Geist | Text, picked in Settings |
 | Geist Mono | Numbers, timers, episode counters |
 | Shippori Mincho | Wordmark and quiet moments |
 | Anton | Outlined rank numerals |

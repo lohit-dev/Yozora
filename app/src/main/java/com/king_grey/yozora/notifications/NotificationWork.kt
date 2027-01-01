@@ -38,18 +38,24 @@ private const val SlotKey = "slot"
 private const val ItemKey = "item"
 private fun reminderWork(id: Long) = "reminder-$id"
 
-/** Queues the background work: a check every hour, and one job per reminder. Both survive a restart of the phone. */
+/** Queues the background work: a regular check, and one job per reminder. Both survive a restart of the phone. */
 class NotificationScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val clock: Clock,
 ) {
     fun startChecking() {
-        val request = PeriodicWorkRequestBuilder<AiringCheckWorker>(1, TimeUnit.HOURS)
+        // Keeps whatever interval is already queued.
+        enqueueChecks(1, ExistingPeriodicWorkPolicy.KEEP)
+        checkNow()
+    }
+
+    fun setInterval(hours: Long) = enqueueChecks(hours, ExistingPeriodicWorkPolicy.UPDATE)
+
+    private fun enqueueChecks(hours: Long, policy: ExistingPeriodicWorkPolicy) {
+        val request = PeriodicWorkRequestBuilder<AiringCheckWorker>(hours, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        WorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork("airing-check", ExistingPeriodicWorkPolicy.KEEP, request)
-        checkNow()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork("airing-check", policy, request)
     }
 
     /** A check straight away, so opening the app does not wait up to an hour for one. */
@@ -125,7 +131,12 @@ class AiringCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         if (newEpisodes || seasonStarts) {
             val entries = app.library().current(refresh = true)
             fun idsOn(status: WatchStatus) = entries.filter { it.status == status }.mapTo(HashSet()) { it.id }
-            val watching = if (newEpisodes) idsOn(WatchStatus.Watching) + idsOn(WatchStatus.Rewatching) else emptySet<Long>()
+            val followed = listOfNotNull(
+                WatchStatus.Watching.takeIf { settings.isOn(Toggle.NotifyWatching) },
+                WatchStatus.Rewatching.takeIf { settings.isOn(Toggle.NotifyRewatching) },
+                WatchStatus.Planning.takeIf { settings.isOn(Toggle.NotifyPlanning) },
+            )
+            val watching = if (newEpisodes) followed.flatMapTo(HashSet()) { idsOn(it) } else emptySet<Long>()
             val planning = if (seasonStarts) idsOn(WatchStatus.Planning) else emptySet<Long>()
             val from = maxOf(last, now - MaxLookBack)
             val aired = app.airing().between(watching + planning, from, now)

@@ -1,5 +1,7 @@
 package com.king_grey.yozora.data.remote.anilist.dto
 
+import com.king_grey.yozora.data.models.CurrentSettings
+import com.king_grey.yozora.data.models.TitleLanguage
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -7,8 +9,9 @@ class PageInfo(val hasNextPage: Boolean = false, val total: Int = 0)
 
 @Serializable
 class MediaTitle(val romaji: String? = null, val english: String? = null) {
-    /** English when AniList has one, otherwise the romaji title. */
-    val display: String? get() = english ?: romaji
+    /** The language picked in Settings when AniList has it, otherwise the other one. */
+    val display: String?
+        get() = if (CurrentSettings.value.titleLanguage == TitleLanguage.Romaji) romaji ?: english else english ?: romaji
 }
 
 /** AniList's cover sizes: [large] is about 230 px wide, [extraLarge] about 460 px. */

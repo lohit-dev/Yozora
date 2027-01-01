@@ -4,9 +4,9 @@ package com.king_grey.yozora.ui.theme
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -85,11 +85,11 @@ fun YozoraTheme(
             typography = remember(font) { yozoraTypography(font.family) },
             motionScheme = MotionScheme.expressive(),
         ) {
-            // One ripple for every tappable: the text colour at a soft strength, so it reads on all five themes.
+            // No ripple anywhere. Material's own components get none, and everything tappable through
+            // foundation gets the soft wash instead.
             CompositionLocalProvider(
-                LocalRippleConfiguration provides RippleConfiguration(
-                    color = colors.text,
-                ),
+                LocalRippleConfiguration provides null,
+                LocalIndication provides remember(colors.text) { SoftPress(colors.text) },
                 // Every list, pager and scroll view stretches and springs back the same way.
                 LocalOverscrollFactory provides RubberBandOverscrollFactory,
                 content = content,

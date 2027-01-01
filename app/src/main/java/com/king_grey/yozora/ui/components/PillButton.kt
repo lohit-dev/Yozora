@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -56,7 +56,7 @@ fun PillButton(
             .then(taps.modifier)
             .clip(CircleShape)
             .background(container)
-            .clickable(enabled = enabled, interactionSource = press.interactionSource, indication = ripple(), role = Role.Button, onClick = onClick),
+            .clickable(enabled = enabled, interactionSource = press.interactionSource, indication = LocalIndication.current, role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {

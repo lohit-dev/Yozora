@@ -1,5 +1,8 @@
 package com.king_grey.yozora.ui.details
 
+import com.king_grey.yozora.data.models.CurrentSettings
+import com.king_grey.yozora.data.models.Toggle
+import com.king_grey.yozora.ui.sources.titleWithoutSpoiler
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -804,8 +807,9 @@ private fun EpisodeRow(
     val c = Yozora.colors
     val context = LocalContext.current
     val progress = remember(sourceId, episode.url) { PlaybackPositions.fraction(context, "$sourceId|${episode.url}") }
-    val picture = episode.thumbnail?.takeIf(String::isNotBlank)
-    val watched = onList || progress > 0.9f
+    val watched = onList || progress > CurrentSettings.value.watchedAt.fraction
+    val hidden = !watched && CurrentSettings.value.isOn(Toggle.HideSpoilers)
+    val picture = episode.thumbnail?.takeIf { it.isNotBlank() && !hidden }
     Row(
         modifier
             .fillMaxWidth()
@@ -825,7 +829,7 @@ private fun EpisodeRow(
         }
         Column(Modifier.weight(1f).padding(start = if (picture == null) 8.dp else 0.dp)) {
             Text(
-                episode.title,
+                if (hidden) titleWithoutSpoiler(episode.title) else episode.title,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
                 color = if (watched) c.text2 else c.text,
                 maxLines = 2,

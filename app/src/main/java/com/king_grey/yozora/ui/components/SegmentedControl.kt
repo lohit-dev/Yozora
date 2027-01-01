@@ -1,6 +1,5 @@
 package com.king_grey.yozora.ui.components
 
-import androidx.compose.material3.ripple
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +33,7 @@ import com.king_grey.yozora.ui.theme.Yozora
 
 /**
  * The design's segmented control, iPhone style: a surface2 tray and one raised page-coloured thumb that slides to the
- * chosen segment on a spring (and can be turned around mid-way). The ripple is clipped to the thumb's shape.
+ * chosen segment on a spring (and can be turned around mid-way).
  * [selected] may be null when nothing is chosen; the thumb then fades out where it was.
  */
 @Composable
@@ -53,13 +52,11 @@ fun SegmentedControl(
     val position by animateFloatAsState((selected ?: 0).toFloat(), spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium), label = "segmentPosition")
     val shown by animateFloatAsState(if (selected != null) 1f else 0f, tween(Motion.Short), label = "segmentShown")
     val thumb = c.bg
-    // Concentric either way: the thumb's corner is the tray's minus the padding between them.
-    val trayRadius = if (compact) 12.dp else 14.dp
+    // A pill inside a pill, so the corners stay concentric at any height.
     val trayPadding = 3.dp
-    val thumbRadius = trayRadius - trayPadding
     Row(
         modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(trayRadius))
+            .clip(CircleShape)
             .background(c.surface2)
             .padding(trayPadding)
             .drawBehind {
@@ -68,7 +65,7 @@ fun SegmentedControl(
                     color = thumb.copy(alpha = shown),
                     topLeft = Offset(width * position, 0f),
                     size = Size(width, size.height),
-                    cornerRadius = CornerRadius(thumbRadius.toPx()),
+                    cornerRadius = CornerRadius(size.height / 2),
                 )
             },
     ) {
@@ -84,8 +81,8 @@ fun SegmentedControl(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 modifier = Modifier.weight(1f)
-                    .clip(RoundedCornerShape(thumbRadius))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = ripple(), role = Role.Tab) { onSelect(index) }
+                    .clip(CircleShape)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSelect(index) }
                     .padding(vertical = if (compact) 8.5.dp else 11.dp),
             )
         }

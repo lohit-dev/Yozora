@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.home
 
+import com.king_grey.yozora.data.models.CurrentSettings
 import com.king_grey.yozora.data.repositories.NotificationRepository
 import com.king_grey.yozora.notifications.NotificationScheduler
 import android.content.Context
@@ -142,7 +143,7 @@ class HomeViewModel @Inject constructor(
             val old = found[id]
             if (old != null && old.first > local.at) continue
             val fraction = PlaybackPositions.fraction(context, local.key)
-            val finished = fraction > 0.9f
+            val finished = fraction > CurrentSettings.value.watchedAt.fraction
             val episode = if (finished) local.number + 1 else local.number
             val total = entry?.episodes
             if (total != null && episode > total) {

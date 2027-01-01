@@ -70,6 +70,8 @@ internal fun PictureInPictureControls(
     onRewind: () -> Unit,
     onPlayPause: () -> Unit,
     onForward: () -> Unit,
+    /** Whether going home moves into the small window by itself. */
+    autoEnter: Boolean = true,
 ) {
     if (activity == null) return
     val rewind = rememberLatest(onRewind)
@@ -77,6 +79,7 @@ internal fun PictureInPictureControls(
     val forward = rememberLatest(onForward)
     val isPlaying by rememberUpdatedState(playing)
     val isActive by rememberUpdatedState(active)
+    val auto by rememberUpdatedState(autoEnter)
 
     DisposableEffect(activity) {
         val receiver = object : BroadcastReceiver() {
@@ -91,7 +94,7 @@ internal fun PictureInPictureControls(
         ContextCompat.registerReceiver(activity, receiver, IntentFilter(PipBroadcast), ContextCompat.RECEIVER_NOT_EXPORTED)
         // Before Android 12 there is no automatic entry, so leaving is caught here.
         val leaving = Runnable {
-            if (Build.VERSION.SDK_INT < 31 && isActive && isPlaying) activity.enterPlayerPip(true)
+            if (Build.VERSION.SDK_INT < 31 && auto && isActive && isPlaying) activity.enterPlayerPip(true)
         }
         activity.addOnUserLeaveHintListener(leaving)
         onDispose {
@@ -102,7 +105,7 @@ internal fun PictureInPictureControls(
             }
         }
     }
-    LaunchedEffect(activity, playing, active) {
-        runCatching { activity.setPictureInPictureParams(params(activity, playing, autoEnter = active && playing)) }
+    LaunchedEffect(activity, playing, active, autoEnter) {
+        runCatching { activity.setPictureInPictureParams(params(activity, playing, autoEnter = autoEnter && active && playing)) }
     }
 }

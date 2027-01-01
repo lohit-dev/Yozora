@@ -28,8 +28,8 @@ fun AiringEpisode.toNotification(kind: NotificationKind) =
 fun notificationsFor(aired: List<AiringEpisode>, watching: Set<Long>, planning: Set<Long>): List<AppNotification> =
     aired.mapNotNull { episode ->
         when {
-            episode.titleId in watching -> episode.toNotification(NotificationKind.Episode)
             episode.titleId in planning && episode.episode == 1 -> episode.toNotification(NotificationKind.Season)
+            episode.titleId in watching -> episode.toNotification(NotificationKind.Episode)
             else -> null
         }
     }

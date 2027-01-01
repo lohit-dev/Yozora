@@ -17,6 +17,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,7 +44,8 @@ import com.king_grey.yozora.ui.theme.Yozora
 import java.util.Locale
 
 /** A filter over a repository's extensions: everything, what is installed, or one language. */
-internal const val AllExtensions = "all"
+// Not "all": that is the language code of multi-language extensions, and the two chips lit up together.
+internal const val AllExtensions = "*"
 internal const val InstalledExtensions = "installed"
 
 private val PackageLanguage = Regex("\\.animeextension\\.([a-z]{2,3})\\.")
@@ -72,7 +80,37 @@ internal fun ExtensionFilters(extensions: List<CatalogExtensionUi>, selected: St
     ) {
         item { YozoraFilterChip(stringResource(R.string.catalog_all), selected == AllExtensions, { onSelect(AllExtensions) }) }
         item { YozoraFilterChip(stringResource(R.string.catalog_installed), selected == InstalledExtensions, { onSelect(InstalledExtensions) }) }
-        items(languages) { code -> YozoraFilterChip(languageLabel(code), selected == code, { onSelect(code) }) }
+        if (languages.isNotEmpty()) {
+            item { LanguageChip(languages, selected, onSelect) }
+        }
+    }
+}
+
+/** Every language behind one chip, so a long list of them does not push the row off the screen. */
+@Composable
+private fun LanguageChip(languages: List<String>, selected: String, onSelect: (String) -> Unit) {
+    val c = Yozora.colors
+    var open by remember { mutableStateOf(false) }
+    val chosen = selected.takeIf { it in languages }
+    val label = if (chosen != null) languageLabel(chosen) else stringResource(R.string.catalog_language)
+    Box {
+        YozoraFilterChip("$label \u25BE", chosen != null, { open = true })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.surface2) {
+            languages.forEach { code ->
+                DropdownMenuItem(
+                    text = { Text(languageLabel(code), style = MaterialTheme.typography.bodyMedium, color = c.text) },
+                    trailingIcon = if (code == selected) {
+                        { MotionIcon(R.drawable.ic_check, null, size = 18.dp, tint = c.text) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        open = false
+                        onSelect(code)
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -116,8 +154,11 @@ internal fun ExtensionRow(extension: CatalogExtensionUi, installing: Boolean, bu
 
                 installing -> CircularProgressIndicator(Modifier.size(22.dp), color = c.btn, strokeWidth = 2.dp)
 
-                else -> MotionIconButton(onClick = onInstall, enabled = !busy) {
-                    MotionIcon(R.drawable.ic_download, stringResource(R.string.catalog_install_named, extension.name), size = 22.dp, tint = if (busy) c.text2 else c.text)
+                else -> {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(c.surface2))
+                    MotionIconButton(onClick = onInstall, enabled = !busy) {
+                        MotionIcon(R.drawable.ic_download, stringResource(R.string.catalog_install_named, extension.name), size = 20.dp, tint = if (busy) c.text2 else c.text)
+                    }
                 }
             }
         }

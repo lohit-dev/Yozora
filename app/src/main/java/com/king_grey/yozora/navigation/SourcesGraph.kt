@@ -273,6 +273,7 @@ private fun NavGraphBuilder.detail(route: String, content: @Composable (NavBackS
     composable(
         route = route,
         enterTransition = { NavTransitions.DetailEnter },
+        exitTransition = { NavTransitions.BackdropExit },
         popEnterTransition = { NavTransitions.DetailPopEnter },
         popExitTransition = { NavTransitions.DetailPopExit },
     ) { entry -> content(entry) }

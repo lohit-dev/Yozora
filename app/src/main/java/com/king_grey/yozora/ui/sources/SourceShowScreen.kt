@@ -1,5 +1,6 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.data.models.CurrentSettings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.alpha
 import com.king_grey.yozora.ui.components.LocalIconTaps
@@ -263,7 +264,9 @@ private fun EpisodeRow(
     val context = LocalContext.current
     val played = remember(positionKey) { PlaybackPositions.fraction(context, positionKey) }
     // On the list as watched, or played to the end here.
-    val watched = episode.watched || played > 0.9f
+    val watched = episode.watched || played > CurrentSettings.value.watchedAt.fraction
+    // Only what is drawn; the row still plays and downloads the real episode.
+    val shown = episode.withoutSpoilers(watched)
     val color = if (watched) c.text2 else c.text
     val progress = maxOf(played, episode.progress)
     val note = when {
@@ -284,8 +287,8 @@ private fun EpisodeRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (pictures) {
-            Poster(url = episode.thumbnail, radius = Corners.Control, modifier = Modifier.width(128.dp).aspectRatio(16f / 9f).alpha(if (watched) 0.4f else 1f)) {
-                if (episode.thumbnail.isEmpty()) {
+            Poster(url = shown.thumbnail, radius = Corners.Control, modifier = Modifier.width(128.dp).aspectRatio(16f / 9f).alpha(if (watched) 0.4f else 1f)) {
+                if (shown.thumbnail.isEmpty()) {
                     Text(episode.number.toString(), style = YozoraText.Mono, color = c.text2, modifier = Modifier.align(Alignment.Center))
                 }
                 if (progress > 0f && !watched) WatchedBar(progress, Modifier.align(Alignment.BottomCenter))
@@ -302,7 +305,7 @@ private fun EpisodeRow(
         }
         Column(Modifier.weight(1f)) {
             Text(
-                if (pictures) episodeLabel(episode) else episodeName(episode) ?: stringResource(R.string.show_number, episode.number),
+                if (pictures) episodeLabel(shown) else episodeName(shown) ?: stringResource(R.string.show_number, episode.number),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 color = color,
                 maxLines = 2,

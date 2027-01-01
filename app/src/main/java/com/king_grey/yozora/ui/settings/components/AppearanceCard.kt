@@ -53,15 +53,16 @@ internal fun AppearanceRows(
         }
     }
     RowDivider(afterIcon = true)
-    Line(R.drawable.ic_font, stringResource(R.string.appearance_font), height = 44.dp)
-    SegmentedControl(
-        labels = AppFont.entries.map { it.label },
-        selected = settings.font.ordinal,
-        onSelect = { onFontChange(AppFont.entries[it]) },
-        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-        fonts = AppFont.entries.map { it.family },
-        compact = true,
-    )
+    Line(R.drawable.ic_font, stringResource(R.string.appearance_font), height = 56.dp, end = 16.dp) {
+        SegmentedControl(
+            labels = AppFont.entries.map { it.label },
+            selected = settings.font.ordinal,
+            onSelect = { onFontChange(AppFont.entries[it]) },
+            modifier = Modifier.width(160.dp),
+            fonts = AppFont.entries.map { it.family },
+            compact = true,
+        )
+    }
     RowDivider(afterIcon = true)
     Line(R.drawable.ic_navbar, stringResource(R.string.appearance_navigation), height = 56.dp, end = 16.dp) {
         SegmentedControl(
@@ -100,7 +101,8 @@ private fun Dot(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .size(width = 34.dp, height = 48.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            // The tick is the feedback; a highlight here would show the oblong touch target.
+            .selectable(selected = selected, interactionSource = null, indication = null, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = theme.label },
         contentAlignment = Alignment.Center,
     ) {

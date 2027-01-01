@@ -1,5 +1,7 @@
 package com.king_grey.yozora.ui.sources
 
+import com.king_grey.yozora.data.models.CurrentSettings
+import com.king_grey.yozora.utils.onMobileData
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import android.app.Activity
@@ -144,7 +146,7 @@ import kotlin.math.roundToInt
 
 private enum class Panel { Episodes, Subtitles, Audio, Quality }
 
-private val Speeds = listOf(0.5f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
+private val Speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
 
 /** The picture sizes, in the order the button steps through them. */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -217,8 +219,9 @@ fun AnimePlayerScreen(
     // Held sideways or swiped: the speed, brightness or volume being set.
     var readout by remember { mutableStateOf<String?>(null) }
     var holding by remember { mutableStateOf(false) }
-    var speed by rememberSaveable { mutableFloatStateOf(1f) }
-    var fill by rememberSaveable { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var speed by rememberSaveable { mutableFloatStateOf(CurrentSettings.value.speed.value) }
+    // [PictureFit] lists the sizes in the same order as [PictureSizes].
+    var fill by rememberSaveable { mutableIntStateOf(PictureSizes[CurrentSettings.value.pictureFit.ordinal].mode) }
 
     var playing by remember(player) { mutableStateOf(true) }
     var playbackState by remember(player) { mutableIntStateOf(Player.STATE_IDLE) }
@@ -309,7 +312,8 @@ fun AnimePlayerScreen(
 
     // Keyed on the setting too: it is still the default for the first frame.
     // A playlist with several resolutions is held to the preferred one; picking a track by hand still wins.
-    val wanted = settings.watchQualityFor(resumeKey?.substringBeforeLast('|')).height
+    val mobileData = remember(video.url) { context.onMobileData() }
+    val wanted = settings.watchQualityFor(resumeKey?.substringBeforeLast('|'), mobileData).height
     LaunchedEffect(player, wanted) {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setMaxVideoSize(Int.MAX_VALUE, wanted)
@@ -333,7 +337,7 @@ fun AnimePlayerScreen(
                 // Every five seconds is often enough to survive the app being closed.
                 if (++ticks % 20 == 0) resumeKey?.let { PlaybackPositions.save(context, it, position, player.duration) }
                 // Most people leave during the ending, so near the end counts as watched.
-                if (!finished && player.duration > 0 && position > player.duration * 0.9f) {
+                if (!finished && player.duration > 0 && position > player.duration * CurrentSettings.value.watchedAt.fraction) {
                     finished = true
                     downloadsViewModel.onPlaybackCompleted(downloadId)
                     watched()
@@ -440,6 +444,7 @@ fun AnimePlayerScreen(
             onRewind = { seekBy(-10) },
             onPlayPause = ::toggle,
             onForward = { seekBy(10) },
+            autoEnter = settings.isOn(Toggle.PictureInPicture),
         )
     }
 
@@ -459,6 +464,9 @@ fun AnimePlayerScreen(
     )
 
     val isLocked by rememberUpdatedState(locked)
+    // Read inside the gesture detector, which is not restarted when a setting changes.
+    val seekStep by rememberUpdatedState(settings.seekStep.seconds)
+    val holdSpeed by rememberUpdatedState(settings.isOn(Toggle.HoldSpeed))
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (leaving) return@Box
@@ -507,14 +515,14 @@ fun AnimePlayerScreen(
                         },
                         onDoubleTap = { at ->
                             if (!isLocked && panel == null) {
-                                val step = if (at.x > size.width / 2) 10 else -10
+                                val step = if (at.x > size.width / 2) seekStep else -seekStep
                                 // Taps in the same direction add up.
                                 flash = if (flash * step > 0) flash + step else step
                                 seekBy(step)
                             }
                         },
                         onLongPress = {
-                            if (!isLocked && panel == null && player.isPlaying) {
+                            if (holdSpeed && !isLocked && panel == null && player.isPlaying) {
                                 holding = true
                                 controls = false
                                 player.setPlaybackSpeed(2f)
@@ -695,7 +703,7 @@ fun AnimePlayerScreen(
                     Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.45f), 1f to Color.Black.copy(alpha = 0.92f)),
                 ),
             )
-            UpNext(next, settings.isOn(Toggle.Autoplay), onPlay = { onPlayEpisode(next) }, onCancel = { upNextDismissed = true }, Modifier.align(Alignment.CenterEnd))
+            UpNext(next.withoutSpoilers(), settings.isOn(Toggle.Autoplay), onPlay = { onPlayEpisode(next) }, onCancel = { upNextDismissed = true }, Modifier.align(Alignment.CenterEnd))
         }
 
         if (failed && !locked) {
@@ -750,7 +758,7 @@ fun AnimePlayerScreen(
             val close = { panel = null }
             when (shownPanel) {
                 Panel.Episodes -> SidePanel(stringResource(R.string.details_episodes_title), 360.dp, close) {
-                    EpisodeList(ordered, index) {
+                    EpisodeList(ordered.mapIndexed { at, episode -> if (at == index) episode else episode.withoutSpoilers() }, index) {
                         panel = null
                         if (it.url != currentEpisode) onPlayEpisode(it)
                     }

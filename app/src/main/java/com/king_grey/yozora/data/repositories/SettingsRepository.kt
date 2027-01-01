@@ -1,5 +1,14 @@
 package com.king_grey.yozora.data.repositories
 
+import com.king_grey.yozora.data.models.CheckEvery
+import com.king_grey.yozora.data.models.CurrentSettings
+import com.king_grey.yozora.data.models.PictureFit
+import com.king_grey.yozora.data.models.PlaybackSpeed
+import com.king_grey.yozora.data.models.QuietRange
+import com.king_grey.yozora.data.models.SeekStep
+import com.king_grey.yozora.data.models.TitleLanguage
+import com.king_grey.yozora.data.models.WatchedAt
+import kotlinx.coroutines.flow.onEach
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -54,8 +63,17 @@ class SettingsRepository @Inject constructor(
                 sourceWatchQuality = prefs.qualities(WatchPrefix),
                 sourceDownloadQuality = prefs.qualities(DownloadPrefix),
                 onboarded = prefs[Keys.Onboarded] ?: false,
+                speed = prefs[Keys.Speed].toEnumOr(PlaybackSpeed.Normal),
+                pictureFit = prefs[Keys.Fit].toEnumOr(PictureFit.Fit),
+                seekStep = prefs[Keys.Seek].toEnumOr(SeekStep.Ten),
+                watchedAt = prefs[Keys.Watched].toEnumOr(WatchedAt.P90),
+                mobileQuality = DownloadQuality.entries.firstOrNull { it.name == prefs[Keys.MobileQuality] },
+                checkEvery = prefs[Keys.Check].toEnumOr(CheckEvery.Hourly),
+                quietRange = prefs[Keys.Quiet].toEnumOr(QuietRange.Night),
+                titleLanguage = prefs[Keys.Titles].toEnumOr(TitleLanguage.English),
             )
         }
+        .onEach { CurrentSettings.value = it }
 
     suspend fun setTheme(theme: AppTheme) {
         store.edit { it[Keys.Theme] = theme.name }
@@ -99,6 +117,39 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setWatchQuality(quality: DownloadQuality) {
         store.edit { it[Keys.WatchQuality] = quality.name }
+    }
+
+    suspend fun setSpeed(speed: PlaybackSpeed) {
+        store.edit { it[Keys.Speed] = speed.name }
+    }
+
+    suspend fun setPictureFit(fit: PictureFit) {
+        store.edit { it[Keys.Fit] = fit.name }
+    }
+
+    suspend fun setSeekStep(step: SeekStep) {
+        store.edit { it[Keys.Seek] = step.name }
+    }
+
+    suspend fun setWatchedAt(at: WatchedAt) {
+        store.edit { it[Keys.Watched] = at.name }
+    }
+
+    /** Null is the same as on Wi-Fi. */
+    suspend fun setMobileQuality(quality: DownloadQuality?) {
+        store.edit { if (quality == null) it.remove(Keys.MobileQuality) else it[Keys.MobileQuality] = quality.name }
+    }
+
+    suspend fun setCheckEvery(every: CheckEvery) {
+        store.edit { it[Keys.Check] = every.name }
+    }
+
+    suspend fun setQuietRange(range: QuietRange) {
+        store.edit { it[Keys.Quiet] = range.name }
+    }
+
+    suspend fun setTitleLanguage(language: TitleLanguage) {
+        store.edit { it[Keys.Titles] = language.name }
     }
 
     /** Null goes back to the general setting. */
@@ -150,6 +201,14 @@ class SettingsRepository @Inject constructor(
         val Quality = stringPreferencesKey("download_quality")
         val WatchQuality = stringPreferencesKey("watch_quality")
         val Recent = stringPreferencesKey("recent_searches")
+        val Speed = stringPreferencesKey("playback_speed")
+        val Fit = stringPreferencesKey("picture_fit")
+        val Seek = stringPreferencesKey("seek_step")
+        val Watched = stringPreferencesKey("watched_at")
+        val MobileQuality = stringPreferencesKey("mobile_quality")
+        val Check = stringPreferencesKey("check_every")
+        val Quiet = stringPreferencesKey("quiet_range")
+        val Titles = stringPreferencesKey("title_language")
     }
 
     private companion object {

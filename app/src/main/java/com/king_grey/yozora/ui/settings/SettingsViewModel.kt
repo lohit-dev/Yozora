@@ -1,5 +1,13 @@
 package com.king_grey.yozora.ui.settings
 
+import com.king_grey.yozora.data.models.CheckEvery
+import com.king_grey.yozora.data.models.PictureFit
+import com.king_grey.yozora.data.models.PlaybackSpeed
+import com.king_grey.yozora.data.models.QuietRange
+import com.king_grey.yozora.data.models.SeekStep
+import com.king_grey.yozora.data.models.TitleLanguage
+import com.king_grey.yozora.data.models.WatchedAt
+import com.king_grey.yozora.notifications.NotificationScheduler
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.king_grey.yozora.data.models.AudioLanguage
@@ -26,6 +34,7 @@ import kotlinx.coroutines.launch
 class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
     private val downloadRepository: AnimeDownloadRepository,
+    private val scheduler: NotificationScheduler,
 ) : ViewModel() {
 
     /** Null until the saved settings are read, so the first frame already has the right theme. */
@@ -91,6 +100,41 @@ class SettingsViewModel @Inject constructor(
 
     fun setOnboarded() {
         viewModelScope.launch { repository.setOnboarded() }
+    }
+
+    fun setSpeed(speed: PlaybackSpeed) {
+        viewModelScope.launch { repository.setSpeed(speed) }
+    }
+
+    fun setPictureFit(fit: PictureFit) {
+        viewModelScope.launch { repository.setPictureFit(fit) }
+    }
+
+    fun setSeekStep(step: SeekStep) {
+        viewModelScope.launch { repository.setSeekStep(step) }
+    }
+
+    fun setWatchedAt(at: WatchedAt) {
+        viewModelScope.launch { repository.setWatchedAt(at) }
+    }
+
+    fun setMobileQuality(quality: DownloadQuality?) {
+        viewModelScope.launch { repository.setMobileQuality(quality) }
+    }
+
+    fun setCheckEvery(every: CheckEvery) {
+        viewModelScope.launch {
+            repository.setCheckEvery(every)
+            scheduler.setInterval(every.hours)
+        }
+    }
+
+    fun setQuietRange(range: QuietRange) {
+        viewModelScope.launch { repository.setQuietRange(range) }
+    }
+
+    fun setTitleLanguage(language: TitleLanguage) {
+        viewModelScope.launch { repository.setTitleLanguage(language) }
     }
 
     fun setNavStyle(style: NavStyle) {

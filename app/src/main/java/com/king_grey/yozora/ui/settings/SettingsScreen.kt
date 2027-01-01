@@ -1,5 +1,10 @@
 package com.king_grey.yozora.ui.settings
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import com.king_grey.yozora.navigation.NavTransitions
+import com.king_grey.yozora.ui.settings.components.ChoiceSheet
+import com.king_grey.yozora.ui.settings.components.Choices
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.HorizontalDivider
@@ -9,9 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.king_grey.yozora.ui.theme.Space
-import com.king_grey.yozora.data.models.DownloadQuality
 import com.king_grey.yozora.ui.components.MotionIcon
-import com.king_grey.yozora.ui.components.SegmentedControl
 import android.content.pm.PackageManager
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
@@ -66,9 +69,6 @@ import com.king_grey.yozora.ui.theme.Corners
 import java.util.Locale
 import com.king_grey.yozora.ui.components.rememberAskToNotify
 
-/** Autoplay, intro skipping and audio stay hidden until the player supports them; turn this on when it does. */
-private const val HasPlayableSource = false
-
 /** The account and appearance up front; everything else is one row that opens its own page. */
 @Composable
 fun SettingsScreen(
@@ -114,177 +114,140 @@ fun SettingsScreen(
     val toMain = { page = SettingsHubPage.Main }
     BackHandler(enabled = page != SettingsHubPage.Main, onBack = toMain)
 
-    when (page) {
-        SettingsHubPage.Main -> Column(modifier.fillMaxSize().background(c.bg)) {
-            SettingsTopBar(stringResource(R.string.settings_title), onBack)
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(mainScroll).navigationBarsPadding()) {
-                Column(Modifier.contentWidth().padding(horizontal = Space.Page, vertical = 8.dp)) {
-                    val user = account
-                    AccountCard(user, stats, syncing, onSignIn, accountViewModel::sync)
+    // The open list of choices, if any. It is rebuilt from the row that opened it, never saved.
+    var sheet by remember { mutableStateOf<Choices?>(null) }
+    sheet?.let { ChoiceSheet(it) { sheet = null } }
 
-                    HubHeading(stringResource(R.string.hub_appearance))
-                    SettingsGroup {
-                        AppearanceRows(
-                            settings,
-                            onThemeChange = settingsViewModel::setTheme,
-                            onFontChange = settingsViewModel::setFont,
-                            onNavStyleChange = settingsViewModel::setNavStyle,
-                        )
-                        RowDivider(afterIcon = true)
-                        SwitchRow(
-                            stringResource(R.string.settings_poster_colors), note = null, R.drawable.ic_info,
-                            settings.posterColors, settingsViewModel::setPosterColors,
-                        )
-                    }
+    AnimatedContent(
+        targetState = page,
+        transitionSpec = {
+            if (targetState != SettingsHubPage.Main) {
+                NavTransitions.DetailEnter togetherWith NavTransitions.BackdropExit
+            } else {
+                NavTransitions.DetailPopEnter togetherWith NavTransitions.DetailPopExit
+            }
+        },
+        label = "SettingsHubTransition",
+    ) { currentPage ->
+        when (currentPage) {
+            SettingsHubPage.Main -> Column(modifier = Modifier.fillMaxSize().background(c.bg)) {
+                SettingsTopBar(stringResource(R.string.settings_title), onBack)
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(mainScroll).navigationBarsPadding()) {
+                    Column(Modifier.contentWidth().padding(horizontal = Space.Page, vertical = 8.dp)) {
+                        val user = account
+                        AccountCard(user, stats, syncing, onSignIn, accountViewModel::sync)
 
-                    HubHeading(stringResource(R.string.hub_app))
-                    SettingsGroup {
-                        LinkRow(
-                            stringResource(R.string.hub_playback),
-                            { page = SettingsHubPage.Playback },
-                            stringResource(R.string.hub_playback_note, settings.watchQuality.label, settings.subtitles.label),
-                            R.drawable.ic_subs,
-                        )
-                        RowDivider(afterIcon = true)
-                        LinkRow(
-                            stringResource(R.string.sources_title),
-                            onOpenSources,
-                            sourcesNote(sourcesOn, sourcesFailing, repositoriesCount),
-                            R.drawable.ic_server,
-                        )
-                        RowDivider(afterIcon = true)
-                        LinkRow(
-                            stringResource(R.string.download_settings),
-                            onOpenDownloads,
-                            settings.downloadQuality.label,
-                            R.drawable.ic_download,
-                        )
-                        RowDivider(afterIcon = true)
-                        val alerts = listOfNotNull(
-                            stringResource(R.string.settings_new_episodes).takeIf { settings.isOn(Toggle.NewEpisodes) },
-                            stringResource(R.string.settings_season_starts).takeIf { settings.isOn(Toggle.SeasonStarts) },
-                            stringResource(R.string.settings_reminders).takeIf { settings.isOn(Toggle.Reminders) },
-                        )
-                        LinkRow(
-                            stringResource(R.string.hub_notifications),
-                            { page = SettingsHubPage.Notifications },
-                            if (alerts.isEmpty()) stringResource(R.string.hub_off) else alerts.joinToString(" \u00B7 "),
-                            R.drawable.ic_bell,
-                        )
-                    }
+                        HubHeading(stringResource(R.string.hub_appearance))
+                        SettingsGroup {
+                            AppearanceRows(
+                                settings,
+                                onThemeChange = settingsViewModel::setTheme,
+                                onFontChange = settingsViewModel::setFont,
+                                onNavStyleChange = settingsViewModel::setNavStyle,
+                            )
+                            RowDivider(afterIcon = true)
+                            SwitchRow(
+                                stringResource(R.string.settings_poster_colors), note = null, R.drawable.ic_info,
+                                settings.posterColors, settingsViewModel::setPosterColors,
+                            )
+                        }
 
-                    Spacer(Modifier.height(Space.Gap))
-                    SettingsGroup {
-                        LinkRow(
-                            stringResource(R.string.hub_content),
-                            { page = SettingsHubPage.Content },
-                            stringResource(
-                                R.string.hub_content_note,
-                                stringResource(if (settings.isOn(Toggle.Adult)) R.string.hub_on else R.string.hub_off),
-                                stringResource(if (settings.reduceMotion) R.string.hub_motion_reduced else R.string.hub_motion_full),
-                            ),
-                            R.drawable.ic_eye,
-                        )
-                        RowDivider(afterIcon = true)
-                        LinkRow(
-                            stringResource(R.string.hub_about),
-                            { page = SettingsHubPage.About },
-                            if (version.isEmpty()) stringResource(R.string.app_name) else stringResource(R.string.settings_version, version),
-                            R.drawable.ic_info,
-                        )
-                    }
+                        HubHeading(stringResource(R.string.hub_app))
+                        SettingsGroup {
+                            LinkRow(
+                                stringResource(R.string.hub_playback),
+                                { page = SettingsHubPage.Playback },
+                                stringResource(R.string.hub_playback_note, settings.watchQuality.label, settings.subtitles.label),
+                                R.drawable.ic_subs,
+                            )
+                            RowDivider(afterIcon = true)
+                            LinkRow(
+                                stringResource(R.string.sources_title),
+                                onOpenSources,
+                                sourcesNote(sourcesOn, sourcesFailing, repositoriesCount),
+                                R.drawable.ic_server,
+                            )
+                            RowDivider(afterIcon = true)
+                            LinkRow(
+                                stringResource(R.string.download_settings),
+                                onOpenDownloads,
+                                settings.downloadQuality.label,
+                                R.drawable.ic_download,
+                            )
+                            RowDivider(afterIcon = true)
+                            val alerts = listOfNotNull(
+                                stringResource(R.string.settings_new_episodes).takeIf { settings.isOn(Toggle.NewEpisodes) },
+                                stringResource(R.string.settings_season_starts).takeIf { settings.isOn(Toggle.SeasonStarts) },
+                                stringResource(R.string.settings_reminders).takeIf { settings.isOn(Toggle.Reminders) },
+                            )
+                            LinkRow(
+                                stringResource(R.string.hub_notifications),
+                                { page = SettingsHubPage.Notifications },
+                                if (alerts.isEmpty()) stringResource(R.string.hub_off) else alerts.joinToString(" \u00B7 "),
+                                R.drawable.ic_bell,
+                            )
+                        }
 
-                    if (user != null) {
-                        Surface(
-                            onClick = accountViewModel::signOut,
-                            modifier = Modifier.padding(top = Space.Section).fillMaxWidth().height(48.dp),
-                            shape = CircleShape,
-                            color = c.surface2,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(stringResource(R.string.settings_sign_out), style = MaterialTheme.typography.labelLarge, color = c.err)
+                        Spacer(Modifier.height(Space.Gap))
+                        SettingsGroup {
+                            LinkRow(
+                                stringResource(R.string.hub_content),
+                                { page = SettingsHubPage.Content },
+                                stringResource(
+                                    R.string.hub_content_note,
+                                    stringResource(if (settings.isOn(Toggle.Adult)) R.string.hub_on else R.string.hub_off),
+                                    stringResource(if (settings.reduceMotion) R.string.hub_motion_reduced else R.string.hub_motion_full),
+                                ),
+                                R.drawable.ic_eye,
+                            )
+                            RowDivider(afterIcon = true)
+                            LinkRow(
+                                stringResource(R.string.hub_about),
+                                { page = SettingsHubPage.About },
+                                if (version.isEmpty()) stringResource(R.string.app_name) else stringResource(R.string.settings_version, version),
+                                R.drawable.ic_info,
+                            )
+                        }
+
+                        if (user != null) {
+                            Surface(
+                                onClick = accountViewModel::signOut,
+                                modifier = Modifier.padding(top = Space.Section).fillMaxWidth().height(48.dp),
+                                shape = CircleShape,
+                                color = c.surface2,
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(stringResource(R.string.settings_sign_out), style = MaterialTheme.typography.labelLarge, color = c.err)
+                                }
                             }
                         }
+                        Spacer(Modifier.height(Space.ScreenBottom))
                     }
-                    Spacer(Modifier.height(Space.ScreenBottom))
                 }
             }
-        }
 
-        SettingsHubPage.Playback -> SettingsPage(stringResource(R.string.hub_playback), toMain, modifier) {
-            SettingsGroup {
-                // These need the player to act on them.
-                if (HasPlayableSource) {
-                    SwitchRow(
-                        stringResource(R.string.settings_autoplay), stringResource(R.string.settings_autoplay_note), R.drawable.ic_play,
-                        settings.isOn(Toggle.Autoplay),
-                    ) { settingsViewModel.setToggle(Toggle.Autoplay, it) }
-                    RowDivider(afterIcon = true)
-                    SwitchRow(
-                        stringResource(R.string.settings_skip_intros), stringResource(R.string.settings_skip_intros_note), R.drawable.ic_skip,
-                        settings.isOn(Toggle.SkipIntros),
-                    ) { settingsViewModel.setToggle(Toggle.SkipIntros, it) }
-                    RowDivider(afterIcon = true)
-                    LinkRow(stringResource(R.string.settings_audio), onOpenAudio, settings.audio.label, R.drawable.ic_audio)
-                    RowDivider(afterIcon = true)
-                }
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.settings_watch_quality), style = MaterialTheme.typography.bodyLarge, color = c.text)
-                    SegmentedControl(
-                        labels = DownloadQuality.entries.map { it.label },
-                        selected = settings.watchQuality.ordinal,
-                        onSelect = { settingsViewModel.setWatchQuality(DownloadQuality.entries[it]) },
+            SettingsHubPage.Playback -> SettingsPage(stringResource(R.string.hub_playback), toMain, modifier) {
+                PlaybackPage(settings, settingsViewModel, onOpenAudio, onOpenSubtitles) { sheet = it }
+            }
+
+            SettingsHubPage.Notifications -> SettingsPage(stringResource(R.string.hub_notifications), toMain, modifier) {
+                NotificationsPage(settings, settingsViewModel, ::setNotify, onOpenNotifications) { sheet = it }
+            }
+
+            SettingsHubPage.Content -> SettingsPage(stringResource(R.string.hub_content), toMain, modifier) {
+                ContentPage(settings, settingsViewModel) { sheet = it }
+            }
+
+            SettingsHubPage.About -> SettingsPage(stringResource(R.string.hub_about), toMain, modifier) {
+                SettingsGroup {
+                    SettingRow(
+                        if (version.isEmpty()) stringResource(R.string.app_name) else stringResource(R.string.settings_version, version),
+                        note = stringResource(R.string.settings_data_note),
+                        icon = R.drawable.ic_info,
                     )
+                    RowDivider(afterIcon = true)
+                    LinkRow(stringResource(R.string.privacy_title), onOpenPrivacy, stringResource(R.string.privacy_note), R.drawable.ic_info)
                 }
-                RowDivider()
-                LinkRow(stringResource(R.string.settings_subtitles), onOpenSubtitles, "English \u00B7 " + settings.subtitles.label, R.drawable.ic_subs)
-            }
-        }
-
-        SettingsHubPage.Notifications -> SettingsPage(stringResource(R.string.hub_notifications), toMain, modifier) {
-            SettingsGroup {
-                SwitchRow(
-                    stringResource(R.string.settings_new_episodes), stringResource(R.string.settings_new_episodes_note), R.drawable.ic_bell,
-                    settings.isOn(Toggle.NewEpisodes),
-                ) { setNotify(Toggle.NewEpisodes, it) }
-                RowDivider(afterIcon = true)
-                SwitchRow(
-                    stringResource(R.string.settings_season_starts), stringResource(R.string.settings_season_starts_note), R.drawable.ic_schedule,
-                    settings.isOn(Toggle.SeasonStarts),
-                ) { setNotify(Toggle.SeasonStarts, it) }
-                RowDivider(afterIcon = true)
-                SwitchRow(
-                    stringResource(R.string.settings_reminders), stringResource(R.string.settings_reminders_note), R.drawable.ic_star,
-                    settings.isOn(Toggle.Reminders),
-                ) { setNotify(Toggle.Reminders, it) }
-                RowDivider(afterIcon = true)
-                LinkRow(stringResource(R.string.settings_all_notifications), onOpenNotifications, stringResource(R.string.settings_all_notifications_note), R.drawable.ic_bell)
-            }
-        }
-
-        SettingsHubPage.Content -> SettingsPage(stringResource(R.string.hub_content), toMain, modifier) {
-            SettingsGroup {
-                SwitchRow(
-                    stringResource(R.string.settings_adult), stringResource(R.string.settings_adult_note), R.drawable.ic_eye,
-                    settings.isOn(Toggle.Adult),
-                ) { settingsViewModel.setToggle(Toggle.Adult, it) }
-                RowDivider(afterIcon = true)
-                SwitchRow(
-                    stringResource(R.string.settings_reduce_motion), stringResource(R.string.settings_reduce_motion_note), R.drawable.ic_speed,
-                    settings.reduceMotion, settingsViewModel::setReduceMotion,
-                )
-            }
-        }
-
-        SettingsHubPage.About -> SettingsPage(stringResource(R.string.hub_about), toMain, modifier) {
-            SettingsGroup {
-                SettingRow(
-                    if (version.isEmpty()) stringResource(R.string.app_name) else stringResource(R.string.settings_version, version),
-                    note = stringResource(R.string.settings_data_note),
-                    icon = R.drawable.ic_info,
-                )
-                RowDivider(afterIcon = true)
-                LinkRow(stringResource(R.string.privacy_title), onOpenPrivacy, stringResource(R.string.privacy_note), R.drawable.ic_info)
             }
         }
     }

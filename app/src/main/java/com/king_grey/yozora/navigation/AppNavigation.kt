@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import android.content.Intent
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
@@ -151,7 +152,7 @@ fun AppNavigation(
     fun openTitle(id: Long) = go(Routes.title(id))
 
     // singleTask: a link tapped while the app is open arrives here as a new intent, not through the graph's first start.
-    val activity = LocalContext.current as? ComponentActivity
+    val activity = LocalActivity.current as? ComponentActivity
     DisposableEffect(navController, activity) {
         val listener = Consumer<Intent> { intent -> navController.handleDeepLink(intent) }
         activity?.addOnNewIntentListener(listener)
@@ -272,6 +273,7 @@ fun AppNavigation(
                 route = Routes.Titles,
                 arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
@@ -280,6 +282,7 @@ fun AppNavigation(
             composable(
                 route = Routes.Genres,
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
@@ -294,6 +297,7 @@ fun AppNavigation(
                 route = Routes.SeeAll,
                 arguments = listOf(navArgument(Routes.SeeAllArg) { type = NavType.StringType }),
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = {
                     if (initialState.destination.route == Routes.Title) EnterTransition.None else NavTransitions.DetailPopEnter
                 },
@@ -360,6 +364,7 @@ fun AppNavigation(
                 route = Routes.Cast,
                 arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
@@ -373,6 +378,7 @@ fun AppNavigation(
                 route = Routes.Character,
                 arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
@@ -387,6 +393,7 @@ fun AppNavigation(
                 route = Routes.Actor,
                 arguments = listOf(navArgument(Routes.TitleArg) { type = NavType.LongType }),
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
@@ -395,6 +402,7 @@ fun AppNavigation(
             composable(
                 route = Routes.Settings,
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
@@ -415,6 +423,7 @@ fun AppNavigation(
             composable(
                 route = Routes.Privacy,
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
@@ -423,6 +432,7 @@ fun AppNavigation(
             composable(
                 route = Routes.Audio,
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
@@ -431,6 +441,7 @@ fun AppNavigation(
             composable(
                 route = Routes.Subtitles,
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
@@ -439,6 +450,7 @@ fun AppNavigation(
             composable(
                 route = Routes.Downloads,
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
@@ -447,6 +459,7 @@ fun AppNavigation(
             composable(
                 route = Routes.Notifications,
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) {
@@ -456,6 +469,7 @@ fun AppNavigation(
                 route = Routes.License,
                 arguments = listOf(navArgument(Routes.LicenseArg) { type = NavType.StringType }),
                 enterTransition = { NavTransitions.DetailEnter },
+                exitTransition = { NavTransitions.BackdropExit },
                 popEnterTransition = { NavTransitions.DetailPopEnter },
                 popExitTransition = { NavTransitions.DetailPopExit },
             ) { entry ->

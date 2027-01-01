@@ -157,14 +157,11 @@ fun StreamSheet(
                             stream.megabytes?.let { stringResource(R.string.stream_size, it) },
                         ).joinToString(" · ")
                         ListItem(
-                            headlineContent = {
-                                Text(
-                                    stream.height?.let { "${it}p" } ?: stream.label,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
+                            modifier = Modifier
+                                // With the item's own 16, the text lines up with the title above.
+                                .padding(horizontal = Space.Page - 16.dp)
+                                .clip(RoundedCornerShape(Corners.Control))
+                                .clickable { if (downloading) onDownload(stream.video, always) else onPlay(stream.video, always) },
                             supportingContent = if (detail.isEmpty()) {
                                 null
                             } else {
@@ -189,12 +186,14 @@ fun StreamSheet(
                                 supportingColor = c.text2,
                                 trailingIconColor = c.text,
                             ),
-                            modifier = Modifier
-                                // With the item's own 16, the text lines up with the title above.
-                                .padding(horizontal = Space.Page - 16.dp)
-                                .clip(RoundedCornerShape(Corners.Control))
-                                .clickable { if (downloading) onDownload(stream.video, always) else onPlay(stream.video, always) }
-                        )
+                        ) {
+                            Text(
+                                stream.height?.let { "${it}p" } ?: stream.label,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     Row(
                         Modifier.fillMaxWidth()

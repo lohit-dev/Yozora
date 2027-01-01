@@ -1,5 +1,8 @@
 package com.king_grey.yozora.notifications
 
+import com.king_grey.yozora.data.models.CurrentSettings
+import com.king_grey.yozora.data.models.Toggle
+import java.time.LocalTime
 import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
@@ -53,6 +56,8 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val cover = picture(item.cover)
+        val settings = CurrentSettings.value
+        val quiet = settings.isOn(Toggle.QuietHours) && LocalTime.now().hour in settings.quietRange
         val text = context.getString(R.string.notification_aired, item.episode)
         manager.notify(
             notificationId,
@@ -67,6 +72,7 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
                 .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
                 .setContentIntent(tap)
                 .setAutoCancel(true)
+                .setSilent(quiet)
                 .build(),
         )
     }

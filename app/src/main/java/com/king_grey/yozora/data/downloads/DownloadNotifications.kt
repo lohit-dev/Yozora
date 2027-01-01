@@ -1,5 +1,7 @@
 package com.king_grey.yozora.data.downloads
 
+import com.king_grey.yozora.data.models.CurrentSettings
+import com.king_grey.yozora.data.models.Toggle
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -76,7 +78,8 @@ internal object DownloadNotifications {
         val metadata = metadataOf(download)
         val state = download.state
         val ended = state == Download.STATE_COMPLETED || state == Download.STATE_FAILED || state == Download.STATE_STOPPED
-        if (metadata == null || !ended) {
+        val unwanted = state == Download.STATE_COMPLETED && !CurrentSettings.value.isOn(Toggle.NotifyDownloads)
+        if (metadata == null || !ended || unwanted) {
             manager.cancel(id.hashCode())
             return
         }
