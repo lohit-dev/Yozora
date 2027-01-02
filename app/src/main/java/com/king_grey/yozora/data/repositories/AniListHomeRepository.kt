@@ -134,7 +134,6 @@ class AniListHomeRepository @Inject constructor(
             season = SeasonSpotlight(
                 Season.of(today),
                 seasonYear(today),
-                browse.seasonCount,
                 browse.seasonCover
             ),
             genres = browse.genres,

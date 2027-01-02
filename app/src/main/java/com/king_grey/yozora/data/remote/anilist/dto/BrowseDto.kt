@@ -20,6 +20,7 @@ class BrowseMedia(
     val genres: List<String> = emptyList(),
     val title: MediaTitle = MediaTitle(),
     val coverImage: MediaCover? = null,
+    val bannerImage: String? = null,
     /** Only asked for where the list can hold manga too. */
     val type: String? = null,
 )

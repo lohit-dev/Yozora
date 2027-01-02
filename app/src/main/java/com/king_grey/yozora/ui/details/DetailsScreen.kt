@@ -380,7 +380,6 @@ private fun CandidateSheet(candidates: List<SourceTitleMatch>, onPick: (SourceTi
                         found.title,
                         style = MaterialTheme.typography.titleSmall,
                         color = c.text,
-                        minLines = 2,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 8.dp),

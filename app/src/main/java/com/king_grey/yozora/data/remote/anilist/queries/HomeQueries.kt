@@ -7,7 +7,7 @@ private const val Fields = "id format averageScore duration genres title { romaj
 
 /**
  * All of Home's public shelves in one request: trending, top-rated, popular (the fallback recommendations),
- * how many shows the season has, and one poster per genre. Each genre is its own alias, g0, g1 and so on.
+ * art for the season card, and one poster per genre. Each genre is its own alias, g0, g1 and so on.
  */
 val BrowseQuery: String = $$"""
 query Browse($season: MediaSeason, $year: Int) {
@@ -20,9 +20,8 @@ query Browse($season: MediaSeason, $year: Int) {
   popular: Page(perPage: 12) {
     media(type: ANIME, sort: POPULARITY_DESC, isAdult: false) { $$Fields }
   }
-  season: Page(perPage: 1) {
-    pageInfo { total }
-    media(type: ANIME, season: $season, seasonYear: $year, sort: POPULARITY_DESC, isAdult: false) { coverImage { extraLarge } }
+  season: Page(perPage: 10) {
+    media(type: ANIME, season: $season, seasonYear: $year, sort: POPULARITY_DESC, isAdult: false) { bannerImage coverImage { extraLarge } }
   }
 $${HomeGenres.mapIndexed { i, genre -> "  g$i: Page(perPage: 10) {\n    media(type: ANIME, genre: \"$genre\", sort: POPULARITY_DESC, isAdult: false) { coverImage { extraLarge } }\n  }" }.joinToString("\n")}
 }

@@ -62,7 +62,7 @@ class SnapshotRoundTripTest {
             trending = listOf(RankedTitle(title, rank = 1, change = -2)),
             recommendedFor = null,
             recommended = listOf(title),
-            season = SeasonSpotlight(season = Season.entries.first(), year = 2026, seriesCount = 40, cover = "c"),
+            season = SeasonSpotlight(season = Season.entries.first(), year = 2026, cover = "c"),
             genres = listOf(GenreTile("Drama", "c")),
             topRated = listOf(title),
         )

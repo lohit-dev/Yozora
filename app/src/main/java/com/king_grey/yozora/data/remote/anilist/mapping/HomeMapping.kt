@@ -17,7 +17,6 @@ class Browse(
     val trending: List<BrowseMedia>,
     val top: List<BrowseMedia>,
     val popular: List<BrowseMedia>,
-    val seasonCount: Int,
     val seasonCover: String,
     val genres: List<GenreTile>,
 )
@@ -31,8 +30,9 @@ fun JsonObject.toBrowse(json: Json, genres: List<String>): Browse {
         trending = page("trending").media,
         top = page("top").media,
         popular = page("popular").media,
-        seasonCount = season.pageInfo.total,
-        seasonCover = season.media.firstOrNull()?.coverImage?.extraLarge.orEmpty(),
+        // The banner card is wide, so wide art comes first; a poster cut down to that shape shows only its middle.
+        seasonCover = season.media.firstNotNullOfOrNull { it.bannerImage }
+            ?: season.media.firstOrNull()?.coverImage?.extraLarge.orEmpty(),
         genres = genres.mapIndexedNotNull { i, name ->
             // The first of its posters no tile has yet.
             val cover = page("g$i").media.mapNotNull { it.coverImage?.extraLarge }.firstOrNull { usedCovers.add(it) }

@@ -51,7 +51,6 @@ data class Featured(
 data class SeasonSpotlight(
     val season: Season,
     val year: Int,
-    val seriesCount: Int,
     val cover: String,
 )
 

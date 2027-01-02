@@ -26,7 +26,7 @@ class HomeMappingTest {
            {"id":2,"format":"MOVIE","averageScore":88,"genres":["Drama"],"title":{"romaji":"Kimi no Na wa."},"coverImage":{"large":"https://img/2l.jpg"}},
            {"id":3,"genres":[],"title":{}}]},
          "top":{"media":[]},"popular":{"media":[]},
-         "season":{"pageInfo":{"total":64},"media":[{"coverImage":{"extraLarge":"https://img/season.jpg"}}]},
+         "season":{"media":[{"coverImage":{"extraLarge":"https://img/season.jpg"}},{"bannerImage":"https://img/wide.jpg"}]},
          "g0":{"media":[{"coverImage":{"extraLarge":"https://img/adventure.jpg"}}]},
          "g1":{"media":[]}}
     """.trimIndent()
@@ -36,8 +36,7 @@ class HomeMappingTest {
         val browse = json.decodeFromString(JsonObject.serializer(), reply).toBrowse(json, genres)
 
         assertEquals(3, browse.trending.size)
-        assertEquals(64, browse.seasonCount)
-        assertEquals("https://img/season.jpg", browse.seasonCover)
+        assertEquals("https://img/wide.jpg", browse.seasonCover)
         // A genre with no show to borrow a poster from is left out, not shown blank.
         assertEquals(listOf("Adventure"), browse.genres.map { it.name })
     }

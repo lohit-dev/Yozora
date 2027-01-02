@@ -200,20 +200,20 @@ fun SeasonBanner(
         interactionSource = press.interactionSource,
     ) {
         Box(Modifier.fillMaxSize()) {
-            Poster(url = season.cover, radius = 20.dp, modifier = Modifier.fillMaxSize())
+            Poster(url = season.cover, radius = Corners.Card, modifier = Modifier.fillMaxSize())
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.horizontalGradient(0f to Color(0xEB0B0B0A), 0.25f to Color(0xEB0B0B0A), 1f to Color(0x330B0B0A)),
                 ),
             )
-            Column(Modifier.padding(start = 20.dp, top = 22.dp, end = 130.dp)) {
+            Column(Modifier.align(Alignment.CenterStart).padding(start = 20.dp, end = 130.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(c.ok))
                     Text(stringResource(R.string.home_new_season), style = MaterialTheme.typography.bodySmall, color = OnArtQuiet)
                 }
                 Text(stringResource(R.string.home_season_name, stringResource(season.season.label()), season.year), style = MaterialTheme.typography.headlineMedium, color = OnArt, modifier = Modifier.padding(top = 8.dp))
                 Text(
-                    text = stringResource(R.string.home_series_airing, season.seriesCount),
+                    text = stringResource(R.string.home_season_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = OnArtQuiet,
                     modifier = Modifier.padding(top = 4.dp),

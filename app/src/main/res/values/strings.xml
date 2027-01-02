@@ -30,7 +30,7 @@
     <string name="season_spring">Spring</string>
     <string name="season_summer">Summer</string>
     <string name="season_fall">Fall</string>
-    <string name="home_series_airing">%1$d series airing now</string>
+    <string name="home_season_subtitle">This season\'s shows</string>
     <string name="home_browse_season">Browse season</string>
     <string name="home_browse_genre">Browse by genre</string>
     <string name="home_top_rated">Top rated</string>
