@@ -73,6 +73,8 @@ import com.king_grey.yozora.ui.sources.AnimeSourcesViewModel
 import com.king_grey.yozora.data.downloads.AnimeDownloadsViewModel
 import com.king_grey.yozora.ui.sources.SourceHealth
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.library.PageHistory
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
  * Root of the app: Onboarding, then the four tabs with the bottom bar.
@@ -98,6 +100,8 @@ fun AppNavigation(
     val sourcesViewModel: AnimeSourcesViewModel = hiltViewModel()
     val sources by sourcesViewModel.state.collectAsStateWithLifecycle()
     val downloadsViewModel: AnimeDownloadsViewModel = hiltViewModel()
+    // The Library tab to show next, set by a link that means one in particular.
+    var libraryPage by rememberSaveable { mutableStateOf<Int?>(null) }
     val downloads by downloadsViewModel.downloads.collectAsStateWithLifecycle()
 
     // Asked once, on reaching the app: with no permission, not one notification is shown.
@@ -232,7 +236,10 @@ fun AppNavigation(
                 HomeScreen(
                     onOpenTitle = ::openTitle,
                     onOpenProfile = { go(Routes.Settings) },
-                    onOpenLibrary = { openTab(Tab.Library) },
+                    onOpenLibrary = {
+                        libraryPage = PageHistory
+                        openTab(Tab.Library)
+                    },
                     onOpenSearch = { openTab(Tab.Search) },
                     onOpenAiring = { openTab(Tab.Airing) },
                     onOpenSeeAll = { source -> go(Routes.seeAll(source)) },
@@ -480,6 +487,8 @@ fun AppNavigation(
                 val context = LocalContext.current
                 StreamHost(sourcesViewModel, onPlay = { go(Routes.AnimePlayer) }) { streams ->
                     LibraryScreen(
+                        openPage = libraryPage,
+                        onPageOpened = { libraryPage = null },
                         onOpenTitle = ::openTitle,
                         onAddAnime = { openTab(Tab.Search) },
                         onSignIn = signIn,

@@ -16,8 +16,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -106,6 +104,8 @@ import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
 import java.text.NumberFormat
+import com.king_grey.yozora.ui.components.YozoraMenu
+import com.king_grey.yozora.ui.components.YozoraMenuItem
 
 private const val PrefetchDistance = 6
 
@@ -564,15 +564,16 @@ private fun SortMenu(sort: CatalogSort?, bestMatch: Boolean, onPick: (CatalogSor
             val turn by animateFloatAsState(if (open) 270f else 90f, tween(Motion.Short, easing = Motion.Standard), label = "sortArrow")
             MotionIcon(R.drawable.ic_next, null, modifier = Modifier.graphicsLayer { rotationZ = turn }, size = 16.dp, tint = c.text2)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.surface2) {
+        YozoraMenu(open, onDismiss = { open = false }) {
             val all = (if (bestMatch) listOf<CatalogSort?>(null, CatalogSort.Popular) else listOf<CatalogSort?>(CatalogSort.Popular)) + listOf(CatalogSort.TopRated, CatalogSort.New, CatalogSort.Title)
             all.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(label(option)), style = MaterialTheme.typography.bodyMedium, color = if (option == shown) c.text else c.text2) },
+                YozoraMenuItem(
+                    stringResource(label(option)),
                     onClick = {
                         open = false
                         onPick(option)
                     },
+                    selected = option == shown,
                 )
             }
         }

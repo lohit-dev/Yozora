@@ -45,6 +45,8 @@ import com.king_grey.yozora.ui.sources.episodeLabel
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 
 private val PanelRadius = 26.dp
 private val PanelInset = 8.dp
@@ -141,6 +143,8 @@ internal fun EpisodeList(episodes: List<SourceEpisodeUi>, current: Int, onPlay: 
                 Poster(url = episode.thumbnail, radius = PanelRadius - PanelInset - RowInset, modifier = Modifier.size(width = 112.dp, height = 63.dp).alpha(if (episode.watched && index != current) 0.4f else 1f)) {
                     // A source without pictures still says which episode the tile is, instead of an empty box.
                     if (episode.thumbnail.isEmpty()) {
+                        // The selected row is the tile's own colour, so there the tile takes the panel's.
+                        if (index == current) Box(Modifier.fillMaxSize().background(c.surface))
                         Text(
                             episode.number.toString(),
                             style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),

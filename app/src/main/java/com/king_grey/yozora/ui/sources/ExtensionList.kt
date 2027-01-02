@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +40,8 @@ import com.king_grey.yozora.ui.theme.Space
 import coil3.compose.AsyncImage
 import com.king_grey.yozora.ui.theme.Yozora
 import java.util.Locale
+import com.king_grey.yozora.ui.components.YozoraMenu
+import com.king_grey.yozora.ui.components.YozoraMenuItem
 
 /** A filter over a repository's extensions: everything, what is installed, or one language. */
 // Not "all": that is the language code of multi-language extensions, and the two chips lit up together.
@@ -95,19 +95,15 @@ private fun LanguageChip(languages: List<String>, selected: String, onSelect: (S
     val label = if (chosen != null) languageLabel(chosen) else stringResource(R.string.catalog_language)
     Box {
         YozoraFilterChip("$label \u25BE", chosen != null, { open = true })
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.surface2) {
+        YozoraMenu(open, onDismiss = { open = false }) {
             languages.forEach { code ->
-                DropdownMenuItem(
-                    text = { Text(languageLabel(code), style = MaterialTheme.typography.bodyMedium, color = c.text) },
-                    trailingIcon = if (code == selected) {
-                        { MotionIcon(R.drawable.ic_check, null, size = 18.dp, tint = c.text) }
-                    } else {
-                        null
-                    },
+                YozoraMenuItem(
+                    languageLabel(code),
                     onClick = {
                         open = false
                         onSelect(code)
                     },
+                    selected = code == selected,
                 )
             }
         }

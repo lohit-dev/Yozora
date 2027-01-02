@@ -2,8 +2,6 @@ package com.king_grey.yozora.ui.downloads
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,6 +46,8 @@ import com.king_grey.yozora.ui.components.LocalIconTaps
 import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.rememberIconTaps
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.components.YozoraMenu
+import com.king_grey.yozora.ui.components.YozoraMenuItem
 
 private enum class Saving { No, Waiting, Running, Paused, Done, Failed }
 
@@ -97,32 +97,32 @@ fun DownloadButton(
         contentAlignment = Alignment.Center,
     ) {
         if (record != null && controls != null) {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface2) {
+            YozoraMenu(menu, onDismiss = { menu = false }) {
                 fun act(action: () -> Unit) {
                     menu = false
                     action()
                 }
                 if (record.completed) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.download_remove_one), color = c.text) },
+                    YozoraMenuItem(
+                        stringResource(R.string.download_remove_one),
                         onClick = { act { controls.remove(record.id) } },
-                        leadingIcon = { MotionIcon(R.drawable.ic_trash, null, size = 20.dp, tint = c.text) },
+                        icon = R.drawable.ic_trash,
+                        destructive = true,
                     )
                 } else {
                     if (!record.preparing) {
                         val paused = record.state == Download.STATE_STOPPED
-                        DropdownMenuItem(
-                            text = { Text(stringResource(if (paused) R.string.download_resume else R.string.download_pause), color = c.text) },
+                        YozoraMenuItem(
+                            stringResource(if (paused) R.string.download_resume else R.string.download_pause),
                             onClick = { act { controls.setPaused(record.id, !paused) } },
-                            leadingIcon = {
-                                MotionIcon(if (paused) R.drawable.ic_play else R.drawable.ic_pause, null, size = 20.dp, tint = c.text)
-                            },
+                            icon = if (paused) R.drawable.ic_play else R.drawable.ic_pause,
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.download_cancel_one), color = c.text) },
+                    YozoraMenuItem(
+                        stringResource(R.string.download_cancel_one),
                         onClick = { act { controls.remove(record.id) } },
-                        leadingIcon = { MotionIcon(R.drawable.ic_close, null, size = 20.dp, tint = c.text) },
+                        icon = R.drawable.ic_close,
+                        destructive = true,
                     )
                 }
             }

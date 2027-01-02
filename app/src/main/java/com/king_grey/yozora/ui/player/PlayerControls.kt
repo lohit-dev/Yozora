@@ -72,7 +72,7 @@ internal fun BareIcon(
     box: Dp = 48.dp,
 ) {
     MotionIconButton(onClick = onClick, modifier = modifier.size(box)) {
-        MotionIcon(icon, label, modifier = Modifier.size(size), tint = OnVideo)
+        MotionIcon(icon, label, size = size, tint = OnVideo)
     }
 }
 
@@ -103,7 +103,7 @@ internal fun PlayerTopBar(title: String, subtitle: String?, onBack: () -> Unit, 
 @Composable
 internal fun Transport(playing: Boolean, onToggle: () -> Unit, onBack10: () -> Unit, onForward10: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(64.dp), verticalAlignment = Alignment.CenterVertically) {
-        BareIcon(R.drawable.ic_replay10, stringResource(R.string.player_back_10), onBack10, size = 40.dp, box = 64.dp)
+        BareIcon(R.drawable.ic_replay10, stringResource(R.string.player_back_10), onBack10, size = 36.dp, box = 64.dp)
         MotionIconButton(onClick = onToggle, modifier = Modifier.size(96.dp)) {
             MotionIcon(
                 if (playing) R.drawable.ic_pause else R.drawable.ic_play,
@@ -112,7 +112,7 @@ internal fun Transport(playing: Boolean, onToggle: () -> Unit, onBack10: () -> U
                 tint = OnVideo,
             )
         }
-        BareIcon(R.drawable.ic_forward10, stringResource(R.string.player_forward_10), onForward10, size = 40.dp, box = 64.dp)
+        BareIcon(R.drawable.ic_forward10, stringResource(R.string.player_forward_10), onForward10, size = 36.dp, box = 64.dp)
     }
 }
 

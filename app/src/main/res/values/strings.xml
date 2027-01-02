@@ -551,6 +551,7 @@
     <string name="library_sync">Sync with AniList</string>
     <string name="settings_watch_quality">Watching quality</string>
     <string name="details_names_try">Try other names</string>
+    <string name="details_names_wrong">Wrong show?</string>
     <string name="details_names_searching">Searching\u2026</string>
     <string name="details_names_none">Not found under its other names either</string>
     <string name="details_names_pick">Is it one of these?</string>

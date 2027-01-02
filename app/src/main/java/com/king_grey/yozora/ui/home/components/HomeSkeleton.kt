@@ -77,10 +77,7 @@ private fun HeroSkeleton() {
             SkeletonLine(width = 130.dp, height = 12.dp)
             SkeletonLine(width = 250.dp, height = 36.dp, modifier = Modifier.padding(top = 10.dp))
             SkeletonLine(width = 190.dp, height = 14.dp, modifier = Modifier.padding(top = 10.dp))
-            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).height(48.dp).skeleton(CircleShape))
-                SkeletonCircle(48.dp)
-            }
+            Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(48.dp).skeleton(CircleShape))
         }
     }
 }

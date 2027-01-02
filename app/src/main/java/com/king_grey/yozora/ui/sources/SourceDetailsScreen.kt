@@ -20,8 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +55,8 @@ import com.king_grey.yozora.ui.settings.components.YozoraSwitch
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
+import com.king_grey.yozora.ui.components.YozoraMenu
+import com.king_grey.yozora.ui.components.YozoraMenuItem
 
 /** One source: whether it works, what it holds, and the things you can do with it. */
 @Composable
@@ -89,20 +89,23 @@ fun SourceDetailsScreen(
         SettingsTopBar(source.name, onBack) {
             Box {
                 SurfaceIconButton(R.drawable.ic_more, stringResource(R.string.library_more), onClick = { menu = true })
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.source_refresh)) },
+                YozoraMenu(menu, onDismiss = { menu = false }) {
+                    YozoraMenuItem(
+                        stringResource(R.string.source_refresh),
                         onClick = {
                             menu = false
                             onRefresh()
                         },
+                        icon = R.drawable.ic_retry,
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.source_remove), color = c.err) },
+                    YozoraMenuItem(
+                        stringResource(R.string.source_remove),
                         onClick = {
                             menu = false
                             onRemove()
                         },
+                        icon = R.drawable.ic_trash,
+                        destructive = true,
                     )
                 }
             }

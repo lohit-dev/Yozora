@@ -63,7 +63,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.king_grey.yozora.data.models.Featured
 import com.king_grey.yozora.ui.components.Poster
-import com.king_grey.yozora.ui.components.SurfaceIconButton
 import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Space
 import com.king_grey.yozora.ui.theme.Yozora
@@ -338,7 +337,7 @@ private fun HeroText(entry: Featured, pagerState: PagerState, page: Int, onOpen:
 @Composable
 private fun HeroActions(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yozora.colors
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth()) {
         // Material's Button in the white pill look: 48 dp tall, icon then label.
         IconMoves { tap ->
             Button(
@@ -354,13 +353,6 @@ private fun HeroActions(onOpen: () -> Unit, modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.home_view), style = MaterialTheme.typography.labelLarge)
             }
         }
-        SurfaceIconButton(
-            icon = R.drawable.ic_more,
-            contentDescription = stringResource(R.string.home_details),
-            onClick = onOpen,
-            size = 48.dp,
-            iconSize = 22.dp,
-        )
     }
 }
 

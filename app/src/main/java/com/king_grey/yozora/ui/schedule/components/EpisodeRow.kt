@@ -1,11 +1,5 @@
 package com.king_grey.yozora.ui.schedule.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +32,6 @@ import com.king_grey.yozora.ui.components.IconMoves
 import com.king_grey.yozora.ui.components.MotionIcon
 import com.king_grey.yozora.ui.components.Poster
 import com.king_grey.yozora.ui.components.pressable
-import com.king_grey.yozora.ui.theme.Motion
 import com.king_grey.yozora.ui.theme.Corners
 import com.king_grey.yozora.ui.theme.Yozora
 import com.king_grey.yozora.ui.theme.YozoraText
@@ -119,7 +112,7 @@ fun EpisodeRow(
             // Room for the bell, which sits over the row rather than in it (see below).
             Spacer(Modifier.width(48.dp))
         }
-        // A sibling of the row, drawn after it, so the row's own tap can never take the bell's touch. Material 3 toggle button: the bell turns into a check with a small pop when the reminder is set.
+        // A sibling of the row, drawn after it, so the row's own tap can never take the bell's touch. Material 3 toggle button: the button fills and the bell rings when the reminder is set.
         IconMoves { tap ->
             FilledIconToggleButton(
                 checked = reminded,
@@ -138,16 +131,8 @@ fun EpisodeRow(
                     disabledContentColor = c.text2.copy(alpha = 0.5f),
                 ),
             ) {
-                AnimatedContent(
-                    targetState = reminded,
-                    transitionSpec = {
-                        (fadeIn(tween(Motion.Short)) + scaleIn(tween(Motion.Medium, easing = Motion.Decelerate), initialScale = 0.6f)) togetherWith
-                            fadeOut(tween(Motion.Short))
-                    },
-                    label = "bell",
-                ) { on ->
-                    MotionIcon(if (on) R.drawable.ic_check else R.drawable.ic_bell, stringResource(if (on) R.string.schedule_reminder_on else R.string.schedule_remind_me), size = 22.dp)
-                }
+                // The bell stays so it can ring; the filled button is what says the reminder is set.
+                MotionIcon(R.drawable.ic_bell, stringResource(if (reminded) R.string.schedule_reminder_on else R.string.schedule_remind_me), size = 22.dp)
             }
         }
     }

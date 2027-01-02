@@ -248,8 +248,11 @@ class AnimeSourcesViewModel @Inject constructor(
         }
     }
 
-    /** Searches one source by each name a show goes by, for when its main title found nothing. */
-    suspend fun searchOtherNames(names: List<String>, sourceId: String): OtherNames {
+    /**
+     * Searches one source by each name a show goes by. With [all] an exact name does not end the search, so the user
+     * gets every result to choose from, for putting a wrong match right.
+     */
+    suspend fun searchOtherNames(names: List<String>, sourceId: String, all: Boolean = false): OtherNames {
         val (extension, source) = resolveSource(sourceId) ?: return OtherNames(null, emptyList())
         val sourceName = source.name.withoutAniyomiPrefix()
         val wanted = names.map(::looseKey).filter(String::isNotEmpty).toSet()
@@ -266,7 +269,7 @@ class AnimeSourcesViewModel @Inject constructor(
                 emptyList()
             }
             val hit = found.firstOrNull { looseKey(it.title) in wanted }
-            if (hit != null) {
+            if (hit != null && !all) {
                 keepTitle(sourceId, hit)
                 publish()
                 return OtherNames(SourceTitleMatch(sourceId, sourceName, hit.url, query, hit.title), emptyList())

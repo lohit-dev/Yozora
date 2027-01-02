@@ -227,11 +227,13 @@ fun DetailsScreen(
         if (shown != null && !searchingNames) {
             searchingNames = true
             scope.launch {
-                val ids = picked?.takeIf { it in enabledIds }?.let(::listOf) ?: enabledIds
+                // A match already showing is being questioned: list its source's results and take none of them unasked.
+                val current = match
+                val ids = current?.sourceId?.let(::listOf) ?: picked?.takeIf { it in enabledIds }?.let(::listOf) ?: enabledIds
                 val others = mutableListOf<SourceTitleMatch>()
                 var found: SourceTitleMatch? = null
                 for (id in ids) {
-                    val result = sourcesViewModel.searchOtherNames(listOf(shown.title) + shown.names, id)
+                    val result = sourcesViewModel.searchOtherNames(listOf(shown.title) + shown.names, id, all = current != null)
                     found = result.match
                     if (found != null) break
                     others += result.candidates
@@ -367,7 +369,10 @@ private fun CandidateSheet(candidates: List<SourceTitleMatch>, onPick: (SourceTi
             Text(stringResource(R.string.details_names_pick), style = MaterialTheme.typography.titleLarge, color = c.text)
             Text(sources.joinToString(), style = MaterialTheme.typography.bodySmall, color = c.text2)
         }
+        // Part of the screen only: the page stays in sight behind, and the rest of the results scroll.
+        val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.5f).toDp() }
         LazyVerticalGrid(
+            modifier = Modifier.heightIn(max = maxHeight),
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(start = Space.Page, end = Space.Page, top = 16.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(Space.Gap),
@@ -625,7 +630,8 @@ private fun Body(
                         watching.selected,
                         watching.onPickSource,
                         searchingNames = watching.searchingNames,
-                        onTryOtherNames = watching.onTryOtherNames.takeIf { !watching.looking && match == null && watching.sources.isNotEmpty() },
+                        onTryOtherNames = watching.onTryOtherNames.takeIf { !watching.looking && watching.sources.isNotEmpty() },
+                        matched = match != null,
                         modifier = Modifier.padding(top = Space.Header),
                     )
                     val missing = watching.sources.firstOrNull { it.id == watching.selected }
@@ -727,8 +733,10 @@ private fun WatchLinks(
     selected: String?,
     onPickSource: (String) -> Unit,
     searchingNames: Boolean,
-    /** Null unless a source was searched and did not have the show. */
+    /** Null while sources are still being asked. */
     onTryOtherNames: (() -> Unit)?,
+    /** Whether a source's title is in use, which the first chip then offers to change. */
+    matched: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -739,7 +747,13 @@ private fun WatchLinks(
         // First, so it is seen without scrolling the row.
         if (onTryOtherNames != null) {
             YozoraFilterChip(
-                label = stringResource(if (searchingNames) R.string.details_names_searching else R.string.details_names_try),
+                label = stringResource(
+                    when {
+                        searchingNames -> R.string.details_names_searching
+                        matched -> R.string.details_names_wrong
+                        else -> R.string.details_names_try
+                    },
+                ),
                 selected = false,
                 onClick = onTryOtherNames,
             )

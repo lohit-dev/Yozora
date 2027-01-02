@@ -48,7 +48,8 @@ class IconTaps {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             // A finger that turns into a scroll cancels, so dragging over a row does not set its icon off.
-            if (waitForUpOrCancellation() != null) count++
+            // Looked at on the way down the tree, before a button's own tap handling uses the up up.
+            if (waitForUpOrCancellation(PointerEventPass.Initial) != null) count++
         }
     }
 }

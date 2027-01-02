@@ -92,7 +92,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val PageLists = 0
-private const val PageHistory = 1
+internal const val PageHistory = 1
 private const val PageCount = 3
 
 /** How long the first reveal lasts; rows that scroll in after it just appear. */
@@ -117,6 +117,9 @@ fun LibraryScreen(
     onUndoRemoveDownload: (String) -> Unit = {},
     onRemoveAllDownloads: () -> Unit = {},
     onResume: (WatchedEpisode, () -> Unit) -> Unit = { _, done -> done() },
+    /** A tab to jump to, for a link from elsewhere; null leaves the one the user was on. */
+    openPage: Int? = null,
+    onPageOpened: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -143,6 +146,8 @@ fun LibraryScreen(
         onRemoveHistory = viewModel::removeHistory,
         onRestoreHistory = viewModel::restoreHistory,
         onClearHistory = viewModel::clearHistory,
+        openPage = openPage,
+        onPageOpened = onPageOpened,
         modifier = modifier,
     )
 }
@@ -170,11 +175,19 @@ internal fun LibraryContent(
     history: List<WatchedEpisode> = emptyList(),
     onResume: (WatchedEpisode, () -> Unit) -> Unit = { _, done -> done() },
     onRemoveHistory: (WatchedEpisode) -> Unit = {},
+    openPage: Int? = null,
+    onPageOpened: () -> Unit = {},
     onRestoreHistory: (WatchedEpisode) -> Unit = {},
     onClearHistory: () -> Unit = {},
 ) {
     val c = Yozora.colors
     val pagerState = rememberPagerState(pageCount = { PageCount })
+    LaunchedEffect(openPage) {
+        if (openPage != null) {
+            pagerState.scrollToPage(openPage)
+            onPageOpened()
+        }
+    }
     val scope = rememberCoroutineScope()
     // True for the first moments only: the staggered reveal plays then, and never again as rows scroll in.
     // Saved with the screen, like its scroll position: coming back to the tab must not play the entrance again.
